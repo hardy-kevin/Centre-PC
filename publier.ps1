@@ -37,10 +37,21 @@ $proj = $proj -replace '<Version>\d+\.\d+\.\d+</Version>', "<Version>$ver</Versi
 [IO.File]::WriteAllText((Join-Path $PSScriptRoot 'CentrePC.csproj'), $proj, [Text.UTF8Encoding]::new($false))
 
 Write-Host "`n  Publication de Centre PC $ver" -ForegroundColor Green
-$notes = Read-Host "  Qu'est-ce qui change dans cette version ? (Entrée pour passer)"
-if ([string]::IsNullOrWhiteSpace($notes)) { $notes = 'Améliorations et corrections.' }
-[IO.File]::WriteAllText((Join-Path $PSScriptRoot 'NOTES_VERSION.md'), "## Centre PC $ver`n`n- $notes`n", [Text.UTF8Encoding]::new($false))
 
+# Nouveautés : rédigées au fil des modifications dans NOUVEAUTES.md, vérifiées (rien de sensible sur le dépôt ni le Store)
+. (Join-Path $PSScriptRoot 'Outils\nouveautes.ps1')
+$tri = Split-Nouveautes (Get-Nouveautes)
+$notesStore = Format-NotesStore $ver $tri.Publiables
+Write-Host "`n  Nouveautés publiées (GitHub et Microsoft Store) :" -ForegroundColor Cyan
+if ($tri.Publiables.Count -eq 0) { Write-Host "   - Améliorations et corrections." }
+foreach ($n in $tri.Publiables) { Write-Host "   - $($n -replace '\*\*', '')" }
+foreach ($r in $tri.Retirees) { Write-Host "   Retirée ($($r.Raison)) : $($r.Texte)" -ForegroundColor Yellow }
+Read-Host "`n  Entrée pour publier (fermer la fenêtre pour annuler)" | Out-Null
+[IO.File]::WriteAllText((Join-Path $PSScriptRoot 'NOTES_VERSION.md'), (Format-NotesGitHub $ver $tri.Publiables), [Text.UTF8Encoding]::new($false))
+Clear-Nouveautes   # la liste repart vide pour la version suivante (dans le même envoi)
+
+# Journaux de travail publiés par erreur dans d'anciennes versions : retirés du dépôt (gardés sur ce PC)
+git rm -r --cached --quiet --ignore-unmatch -- '*.log' | Out-Null
 git add -A
 git commit -m "Centre PC $ver" | Out-Null
 
@@ -55,12 +66,47 @@ git tag -a "v$ver" -m "Centre PC $ver"
 git push origin "v$ver"
 if ($LASTEXITCODE -ne 0) { Stop-WithError "La création de la version a échoué." }
 
-Write-Host "`n  C'est envoyé ! GitHub fabrique CentrePC.exe (environ 5 minutes)." -ForegroundColor Green
-Write-Host "  La version apparaîtra ici : $page/releases" -ForegroundColor Green
-Start-Process "$page/actions"
+Write-Host "`n  C'est envoyé ! GitHub teste et fabrique la version (environ 5 minutes) : gardez cette fenêtre ouverte." -ForegroundColor Green
+
+# Suivi de la fabrication sur GitHub (lecture publique, sans compte) : arrêt net si un test échoue
+function Wait-Fabrication([string]$tag, [int]$minutes = 30) {
+    $fin = (Get-Date).AddMinutes($minutes)
+    $etat = ''
+    while ((Get-Date) -lt $fin) {
+        try {
+            $runs = Invoke-RestMethod -Uri 'https://api.github.com/repos/hardy-kevin/Centre-PC/actions/runs?event=push&per_page=20' -TimeoutSec 20
+            $run = @($runs.workflow_runs | Where-Object { $_.head_branch -eq $tag -and $_.name -eq 'Publier une version' })[0]
+            if ($run) {
+                $libelle = if ($run.status -eq 'completed') { $run.conclusion } else { $run.status }
+                if ($libelle -ne $etat) {
+                    $etat = $libelle
+                    $texte = @{ queued = 'en attente'; in_progress = 'tests et fabrication en cours'; success = 'terminée'; failure = 'échec'; cancelled = 'annulée' }[$libelle]
+                    Write-Host ("  [{0:HH:mm}] Fabrication : {1}" -f (Get-Date), $(if ($texte) { $texte } else { $libelle }))
+                }
+                if ($run.status -eq 'completed') {
+                    if ($run.conclusion -eq 'success') { return $true }
+                    Start-Process $run.html_url
+                    return $false
+                }
+            }
+        } catch { }
+        Start-Sleep -Seconds 20
+    }
+    Write-Host "  Fabrication toujours en cours après $minutes minutes : $page/actions" -ForegroundColor Yellow
+    return $false
+}
+
+if (-not (Wait-Fabrication "v$ver")) {
+    Stop-WithError "La version $ver n'a pas été publiée (détail ouvert dans le navigateur). Après correction, relancez Publier.bat."
+}
 
 # Signature de l'empreinte avec la clé de l'auteur : sans elle, Centre PC ne propose pas cette version aux utilisateurs
-Write-Host "`n  Signature de la version (gardez cette fenêtre ouverte)..." -ForegroundColor Cyan
+Write-Host "`n  Signature de la version..." -ForegroundColor Cyan
 try { & (Join-Path $PSScriptRoot 'Outils\signer-version.ps1') -Version $ver }
 catch { Write-Host "`n  $($_.Exception.Message)" -ForegroundColor Red; Write-Host "  À relancer : .\Outils\signer-version.ps1 -Version $ver" -ForegroundColor Yellow }
+
+# Microsoft Store : paquet et nouveautés envoyés, certification lancée (ou étapes manuelles préparées)
+Write-Host "`n  Microsoft Store..." -ForegroundColor Cyan
+try { & (Join-Path $PSScriptRoot 'Outils\store-soumettre.ps1') -Version $ver -Notes $notesStore }
+catch { Write-Host "`n  $($_.Exception.Message)" -ForegroundColor Red; Write-Host "  À relancer : .\Outils\store-soumettre.ps1 -Version $ver" -ForegroundColor Yellow }
 Read-Host "`n  Entrée pour fermer"
