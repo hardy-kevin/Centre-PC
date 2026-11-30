@@ -47,32 +47,55 @@ function ConvertTo-ArgumentNatif([string]$s) {
     return '"' + $s + '"'
 }
 
+# msstore écrit aussi sur le flux d'erreur (titres, progression) : avec ErrorActionPreference = Stop,
+# Windows PowerShell 5.1 en fait une erreur bloquante (« Current Config »). Seul le code de sortie fait foi.
+# Sortie gardée dans Outils\store-soumettre.log (ignoré par git) pour comprendre un échec. Aucun secret n'y passe.
+$JournalStore = Join-Path $PSScriptRoot 'store-soumettre.log'
+function Invoke-Msstore {
+    $ancien = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        Add-Content -Path $JournalStore -Encoding UTF8 -Value ("`n=== " + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + " msstore " + $args[0] + " " + $args[1])
+        & msstore @args 2>&1 | ForEach-Object { $ligne = "$_"; Add-Content -Path $JournalStore -Encoding UTF8 -Value $ligne; $ligne }
+        Add-Content -Path $JournalStore -Encoding UTF8 -Value ("=== code " + $LASTEXITCODE)
+    }
+    finally { $ErrorActionPreference = $ancien }
+}
+
+# Le JSON renvoyé peut être précédé d'une ligne d'état : on garde du premier « { » au dernier « } »
+function Get-JsonSeul([string]$texte) {
+    $debut = $texte.IndexOf('{'); $fin = $texte.LastIndexOf('}')
+    if ($debut -lt 0 -or $fin -le $debut) { return $null }
+    return $texte.Substring($debut, $fin - $debut + 1)
+}
+
 function Test-Msstore {
     if (-not (Get-Command msstore -ErrorAction SilentlyContinue)) { return $false }
-    $info = (& msstore info 2>&1 | Out-String)
+    $info = (Invoke-Msstore info | Out-String)
     return ($LASTEXITCODE -eq 0 -and $info -match 'Seller|Tenant|Vendeur')
 }
 
 function Send-Automatique {
     Write-Host "Création de la soumission et envoi du paquet (outil msstore)..." -ForegroundColor Cyan
-    & msstore publish $dossier --inputFile $msix --appId $ProduitStore --noCommit
+    # Le paquet se donne directement en argument : --inputFile sert à chercher un paquet dans un projet à fabriquer
+    Invoke-Msstore publish $msix --appId $ProduitStore --noCommit | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "msstore n'a pas pu créer la soumission." }
 
     if ($Notes) {
-        $json = (& msstore submission get $ProduitStore | Out-String)
-        if ($LASTEXITCODE -ne 0 -or -not $json.Trim().StartsWith('{')) { throw "Lecture de la soumission impossible." }
+        $json = Get-JsonSeul (Invoke-Msstore submission get $ProduitStore | Out-String)
+        if ($LASTEXITCODE -ne 0 -or -not $json) { throw "Lecture de la soumission impossible." }
         $sub = $json | ConvertFrom-Json
         $langues = @($sub.Listings.PSObject.Properties | Where-Object { $_.Name -like 'fr*' })
         if ($langues.Count -eq 0) { throw "Aucune fiche en français dans la soumission." }
         foreach ($l in $langues) { $l.Value.BaseListing.ReleaseNotes = $Notes }
         if (-not $sub.Pricing.PriceId) { $sub.Pricing.PriceId = 'Free' }   # exigé par l'outil pour une mise à jour
         $nouveau = $sub | ConvertTo-Json -Depth 50 -Compress
-        & msstore submission update $ProduitStore (ConvertTo-ArgumentNatif $nouveau)
+        Invoke-Msstore submission update $ProduitStore (ConvertTo-ArgumentNatif $nouveau) | Out-Host
         if ($LASTEXITCODE -ne 0) { throw "Les nouveautés n'ont pas pu être ajoutées à la soumission." }
         Write-Host "Nouveautés ajoutées à la fiche." -ForegroundColor Green
     }
 
-    & msstore submission publish $ProduitStore
+    Invoke-Msstore submission publish $ProduitStore | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "La soumission n'a pas pu être envoyée en certification." }
 }
 

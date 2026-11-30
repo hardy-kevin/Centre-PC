@@ -648,12 +648,31 @@ public static class OnlineClassifier
             if (!string.IsNullOrEmpty(win) && exe.StartsWith(win + "\\", StringComparison.OrdinalIgnoreCase)) return default;
             var info = new FileInfo(exe);
             if (info.Length > 64L * 1024 * 1024) return default;
-            var text = System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(exe));
+            var bytes = ReadProgram(exe);
+            if (bytes == null) return default;
+            var text = System.Text.Encoding.Latin1.GetString(bytes);
             var hosts = HostRx.Matches(text).Select(m => m.Groups[1].Value.ToLowerInvariant())
                 .Where(h => !CommonHosts.Any(c => h == c || h.EndsWith("." + c))).Distinct().Take(400).ToList();
             return AnalyzeHosts(app.Name, hosts);
         }
-        catch (Exception ex) { Log.Error("Lecture des indices de " + app.Name, ex); return default; }
+        // Sans le nom de l'application : il peut avoir été choisi par l'utilisateur
+        catch (Exception ex) { Log.Error("Lecture des indices d'une application", ex); return default; }
+    }
+
+    /// <summary>
+    /// Contenu d'un programme, ou null s'il est ouvert en exclusivité par un autre logiciel (mise à jour, antivirus)
+    /// ou interdit en lecture : c'est un cas normal, l'indice est simplement ignoré et rien n'est signalé.
+    /// </summary>
+    internal static byte[] ReadProgram(string path)
+    {
+        try
+        {
+            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            var data = new byte[fs.Length];
+            fs.ReadExactly(data);
+            return data;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
 
     /// <summary>Site officiel et éventuel jeu cité, d'après la liste des sites cités par le programme.</summary>

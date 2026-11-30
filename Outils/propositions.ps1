@@ -93,6 +93,9 @@ $entete = "# Propositions du $(Get-Date -Format 'dd/MM/yyyy')`n`nDonnées agrég
 $fichier = Join-Path $racine 'Catalogue\propositions.md'
 $corps = ($rapport -join "`n") + "`n"
 $ancien = if (Test-Path $fichier) { (Get-Content $fichier -Raw -Encoding UTF8) -replace "`r`n", "`n" } else { '' }
+# Rien à relire (aucun ajout, désaccord ni logiciel à classer) : pas de rapport, donc pas de demande de fusion vide.
+$aRelire = @($rapport | Where-Object { $_ -like '- *' }).Count
+if ($aRelire -eq 0) { Write-Host 'Rien à proposer cette semaine.'; exit 0 }
 if ($ajouts -gt 0 -or -not $ancien.EndsWith("`n" + $corps)) {
     [IO.File]::WriteAllText($fichier, $entete + "`n" + $corps, (New-Object Text.UTF8Encoding($false)))
 }

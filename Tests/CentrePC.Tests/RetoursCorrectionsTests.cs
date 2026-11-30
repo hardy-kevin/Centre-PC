@@ -42,4 +42,23 @@ public class RetoursCorrectionsTests
         // Refus persistant : pas de plantage, la liste est simplement indisponible
         Assert.Null(await DeviceHealth.ActiveAdaptersAsync(() => throw new NetworkInformationException(1236)));
     }
+
+    [Fact]
+    public void Programme_ouvert_en_exclusivite_ignore_sans_erreur()
+    {
+        var path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "centrepc-test-" + Guid.NewGuid().ToString("N") + ".exe");
+        System.IO.File.WriteAllBytes(path, new byte[] { 1, 2, 3 });
+        try
+        {
+            // Un autre logiciel tient le fichier sans partage (mise à jour en cours, antivirus) : indice ignoré
+            using (new System.IO.FileStream(path, System.IO.FileMode.Open, System.IO.FileAccess.ReadWrite, System.IO.FileShare.None))
+                Assert.Null(OnlineClassifier.ReadProgram(path));
+            Assert.Equal(new byte[] { 1, 2, 3 }, OnlineClassifier.ReadProgram(path));
+            // Programme en cours d'exécution ou ouvert en lecture partagée : lu normalement
+            using (new System.IO.FileStream(path, System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.Read))
+                Assert.Equal(3, OnlineClassifier.ReadProgram(path).Length);
+            Assert.Null(OnlineClassifier.ReadProgram(path + ".absent"));
+        }
+        finally { System.IO.File.Delete(path); }
+    }
 }

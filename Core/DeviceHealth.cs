@@ -125,12 +125,21 @@ public static partial class DeviceHealth
     // ------------------------------------------------------------------ outils communs
     private static List<ManagementBaseObject> Query(string wql, string scope = null)
     {
-        try
-        {
-            using var s = scope == null ? new ManagementObjectSearcher(wql) : new ManagementObjectSearcher(new ManagementScope(scope), new ObjectQuery(wql));
-            return s.Get().Cast<ManagementBaseObject>().ToList();
-        }
-        catch (Exception ex) { Log.Error("Périphériques : " + wql, ex); return new(); }
+        for (int attempt = 0; ; attempt++)
+            try
+            {
+                using var s = scope == null ? new ManagementObjectSearcher(wql) : new ManagementObjectSearcher(new ManagementScope(scope), new ObjectQuery(wql));
+                return s.Get().Cast<ManagementBaseObject>().ToList();
+            }
+            catch (ManagementException ex) when (ex.ErrorCode == ManagementStatus.CallCanceled)
+            {
+                // « Appel annulé » : Windows a interrompu la lecture (service redémarré, mise en veille, fermeture de session).
+                // Un nouvel essai ; si Windows refuse encore, la carte s'affiche sans ces données, sans erreur à signaler.
+                if (attempt == 0) { Thread.Sleep(500); continue; }
+                Log.Info("Périphériques : lecture interrompue par Windows (" + wql + ")");
+                return new();
+            }
+            catch (Exception ex) { Log.Error("Périphériques : " + wql, ex); return new(); }
     }
 
     private static string Str(ManagementBaseObject o, string p) { try { return o[p]?.ToString(); } catch { return null; } }
