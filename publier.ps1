@@ -3,7 +3,11 @@ $ErrorActionPreference = 'Continue'
 Set-Location $PSScriptRoot
 $repoUrl = 'https://github.com/hardy-kevin/Centre-PC.git'
 $page = 'https://github.com/hardy-kevin/Centre-PC'
-function Stop-WithError($msg) { Write-Host "`n  $msg" -ForegroundColor Red; Read-Host "`n  Entrée pour fermer"; exit 1 }
+# Lancé depuis l'Atelier (entrée redirigée) : la confirmation est donnée dans l'Atelier, et une pause attendrait une
+# touche qu'aucune fenêtre ne peut recevoir. Lancé par Publier.bat : confirmation et pauses comme avant.
+$script:DepuisAtelier = [Console]::IsInputRedirected
+function Wait-Entree([string]$texte) { if (-not $script:DepuisAtelier) { Read-Host $texte | Out-Null } }
+function Stop-WithError($msg) { Write-Host "`n  $msg" -ForegroundColor Red; Wait-Entree "`n  Entrée pour fermer"; exit 1 }
 
 # Git
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
@@ -46,7 +50,8 @@ Write-Host "`n  Nouveautés publiées (GitHub et Microsoft Store) :" -Foreground
 if ($tri.Publiables.Count -eq 0) { Write-Host "   - Améliorations et corrections." }
 foreach ($n in $tri.Publiables) { Write-Host "   - $($n -replace '\*\*', '')" }
 foreach ($r in $tri.Retirees) { Write-Host "   Retirée ($($r.Raison)) : $($r.Texte)" -ForegroundColor Yellow }
-Read-Host "`n  Entrée pour publier (fermer la fenêtre pour annuler)" | Out-Null
+if ($script:DepuisAtelier) { Write-Host "`n  Publication confirmée dans l'Atelier." -ForegroundColor Cyan }
+else { Wait-Entree "`n  Entrée pour publier (fermer la fenêtre pour annuler)" }
 [IO.File]::WriteAllText((Join-Path $PSScriptRoot 'NOTES_VERSION.md'), (Format-NotesGitHub $ver $tri.Publiables), [Text.UTF8Encoding]::new($false))
 Clear-Nouveautes   # la liste repart vide pour la version suivante (dans le même envoi)
 
@@ -109,4 +114,4 @@ catch { Write-Host "`n  $($_.Exception.Message)" -ForegroundColor Red; Write-Hos
 Write-Host "`n  Microsoft Store..." -ForegroundColor Cyan
 try { & (Join-Path $PSScriptRoot 'Outils\store-soumettre.ps1') -Version $ver -Notes $notesStore }
 catch { Write-Host "`n  $($_.Exception.Message)" -ForegroundColor Red; Write-Host "  À relancer : .\Outils\store-soumettre.ps1 -Version $ver" -ForegroundColor Yellow }
-Read-Host "`n  Entrée pour fermer"
+Wait-Entree "`n  Entrée pour fermer"

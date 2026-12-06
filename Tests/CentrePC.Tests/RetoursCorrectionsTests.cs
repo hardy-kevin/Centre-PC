@@ -61,4 +61,25 @@ public class RetoursCorrectionsTests
         }
         finally { System.IO.File.Delete(path); }
     }
+
+    [Theory]
+    [InlineData(@"C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Atelier.lnk", true)]
+    [InlineData(@"C:\Users\x\Desktop\Site.url", true)]
+    [InlineData(@"C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Nouveau logiciel", true)]
+    [InlineData(@"C:\Users\x\Desktop\Facture.pdf", false)]
+    [InlineData(@"C:\Users\x\Desktop\desktop.ini", false)]
+    [InlineData(@"C:\Users\x\Desktop\~lock", false)]
+    [InlineData(null, false)]
+    public void Changement_qui_peut_modifier_la_liste_des_applications(string path, bool expected) =>
+        Assert.Equal(expected, AppScanner.IsAppListChange(path));
+
+    [Theory]
+    [InlineData("Microsoft.ScreenSketch_8wekyb3d8bbwe!App", null, "Outils Windows")]
+    [InlineData(null, "Microsoft.YourPhone_8wekyb3d8bbwe!App | Microsoft Corporation", "Communication")]
+    [InlineData("Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic", null, "Musique et audio")]
+    [InlineData("Contoso.Microsoft.ScreenSketch_abc!App", null, null)]
+    [InlineData("Microsoft.ScreenSketchPro_abc!App", null, null)]
+    [InlineData(null, null, null)]
+    public void Application_integree_a_Windows_reconnue_quelle_que_soit_la_langue(string target, string context, string expected) =>
+        Assert.Equal(expected, Settings.InboxPackageCategory(target, context));
 }

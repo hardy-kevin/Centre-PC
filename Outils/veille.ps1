@@ -52,6 +52,8 @@ $icone.Visible = $true
 $script:LienNotification = $null
 
 function Show-Notification([string]$titre, [string]$texte, [string]$lien, [Windows.Forms.ToolTipIcon]$type = 'Info') {
+    # Windows refuse une info-bulle sans texte
+    if ([string]::IsNullOrWhiteSpace($texte)) { $texte = $titre }
     $script:LienNotification = $lien
     $icone.ShowBalloonTip(10000, $titre, $texte, $type)
     Write-Journal "Notification : $titre - $texte"
@@ -125,7 +127,8 @@ function Test-Workflows {
 }
 
 function Test-Propositions {
-    $pulls = @(Get-Json "$Api/pulls?state=open&per_page=20")
+    # Aucune proposition ouverte : Windows PowerShell 5.1 renvoie un tableau vide « emballé », sans numéro : ignoré
+    $pulls = @(Get-Json "$Api/pulls?state=open&per_page=20" | ForEach-Object { $_ } | Where-Object { $_ -and $_.number })
     $vues = @($script:Etat.PropositionsVues)
     foreach ($p in $pulls) {
         if ($vues -notcontains $p.number) {

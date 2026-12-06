@@ -614,6 +614,17 @@ public static class AppScanner
     /// exactement le nom du paquet contenu dans l'identifiant de l'application (« …_8wekyb3d8bbwe!App »). Un vrai nom qui
     /// contient un point (« Paint.NET », « Node.js ») n'est jamais concerné.
     /// </summary>
+    /// <summary>
+    /// Fichier créé, supprimé ou renommé dans le menu Démarrer ou sur le bureau qui peut changer la liste des applications :
+    /// un raccourci, ou un dossier entier (programme d'installation, désinstallation). Les autres fichiers sont ignorés.
+    /// </summary>
+    internal static bool IsAppListChange(string path)
+    {
+        if (string.IsNullOrEmpty(path)) return false;
+        var ext = Path.GetExtension(path).ToLowerInvariant();
+        return ext is ".lnk" or ".url" or ".appref-ms" || (ext.Length == 0 && !Path.GetFileName(path).StartsWith("~"));
+    }
+
     internal static bool LooksLikePackageId(string name, string aumid)
     {
         if (string.IsNullOrWhiteSpace(name) || string.IsNullOrEmpty(aumid)) return false;

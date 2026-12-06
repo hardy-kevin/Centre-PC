@@ -659,6 +659,56 @@ public static class Settings
         RegexOptions.IgnoreCase);
 
     /// <summary>
+    /// Applications intégrées à Windows publiées en paquet : reconnues par l'identifiant du paquet, le même dans toutes
+    /// les langues (« Narzędzie Wycinanie », « Strumento di cattura » = Outil Capture d'écran). Seulement quand le nom
+    /// n'a rien donné : le classement par nom, déjà en place pour le français et l'anglais, ne change pas.
+    /// </summary>
+    private static readonly (string Package, string Category)[] InboxPackages =
+    {
+        ("Microsoft.ScreenSketch", "Outils Windows"),               // Outil Capture d'écran
+        ("Microsoft.GetHelp", "Outils Windows"),                    // Obtenir de l'aide
+        ("MicrosoftCorporationII.QuickAssist", "Outils Windows"),   // Assistance rapide
+        ("Microsoft.MixedReality.Portal", "Outils Windows"),        // Portail de réalité mixte
+        ("Microsoft.OneConnect", "Outils Windows"),                 // Forfaits mobiles
+        ("Microsoft.549981C3F5F10", "Outils Windows"),              // Cortana
+        ("Microsoft.YourPhone", "Communication"),                   // Lien avec le téléphone
+        ("Microsoft.People", "Communication"),
+        ("Microsoft.ZuneMusic", "Musique et audio"),                // Lecteur multimédia
+        ("Microsoft.ZuneVideo", "Vidéo et streaming"),              // Films et TV
+        ("Clipchamp.Clipchamp", "Vidéo et streaming"),
+        ("Microsoft.Print3D", "Ingénierie et CAO"),
+        ("Microsoft.Microsoft3DViewer", "Ingénierie et CAO"),
+        ("Microsoft.BingNews", "Internet"),                         // Actualités
+        ("Microsoft.BingWeather", "Utilitaires"),                   // Météo
+        ("Microsoft.Whiteboard", "Bureautique"),
+        ("Microsoft.MicrosoftStickyNotes", "Bureautique"),
+        ("Microsoft.Todos", "Bureautique"),
+        ("Microsoft.Office.OneNote", "Bureautique"),
+        ("Microsoft.Paint", "Photo et graphisme"),
+        ("Microsoft.MSPaint", "Photo et graphisme"),                // Paint 3D
+        ("Microsoft.MicrosoftSolitaireCollection", "Jeux"),
+        ("Microsoft.GamingApp", "Lanceurs de jeux"),                // Xbox
+        ("Microsoft.XboxApp", "Lanceurs de jeux"),
+        ("Microsoft.PowerAutomateDesktop", "Utilitaires")
+    };
+
+    /// <summary>Catégorie d'une application intégrée à Windows d'après son identifiant de paquet (cible ou contexte), sinon null.</summary>
+    internal static string InboxPackageCategory(string target, string context)
+    {
+        foreach (var text in new[] { target, context })
+        {
+            if (string.IsNullOrEmpty(text)) continue;
+            foreach (var (package, category) in InboxPackages)
+            {
+                // Identifiant complet suivi de « _ » (« Microsoft.ScreenSketch_8wekyb3d8bbwe!App »), en début de texte ou de partie
+                int i = text.IndexOf(package + "_", StringComparison.OrdinalIgnoreCase);
+                if (i >= 0 && (i == 0 || !(char.IsLetterOrDigit(text[i - 1]) || text[i - 1] == '.'))) return category;
+            }
+        }
+        return null;
+    }
+
+    /// <summary>
     /// 1) choix manuel  2) mots-clés dans le nom  3) détection de jeu (moteur, bibliothèque de jeux)
     /// 4) mots-clés dans la cible, le dossier du menu Démarrer et l'éditeur  5) outil Windows  6) Autres
     /// </summary>
@@ -684,6 +734,8 @@ public static class Settings
         var hay = Normalize($"{AppKinds.MatchableTarget(target)} {context}");
         var byContext = BestMatch(hay);
         if (byContext != null) return GameToolOr(byContext, hay);
+        // Application intégrée à Windows dans une autre langue : reconnue par son identifiant de paquet
+        if (InboxPackageCategory(target, context) is { } inbox && IsAvailable(inbox)) return inbox;
         var online = OnlineClassifier.Lookup(name);
         if (online != null) return online;
         // Description de l'application elle-même (exécutable, programme d'installation, paquet du Store, package.json)

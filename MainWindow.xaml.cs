@@ -89,6 +89,7 @@ public partial class MainWindow : Window
         // La liste s'affiche d'abord ; l'entretien du bureau se fait ensuite, sans faire attendre
         var sw = Stopwatch.StartNew();
         await ReloadAsync();
+        StartAppWatch();
         MaybeOfferQuickAccess();
         _ = ScanDevicesLaterAsync();   // pastille « Périphériques », sans faire attendre
         Accessibility.Watch(this);
@@ -178,7 +179,7 @@ public partial class MainWindow : Window
             IconLoader.Enqueue(desk);
             IconLoader.Enqueue(all);
         }
-        finally { _loading = false; }
+        finally { _loading = false; _lastAppReload = DateTime.Now; }
     }
 
     private void RefreshAll()

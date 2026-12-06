@@ -1,11 +1,15 @@
 ﻿# Envoie une version publiée sur GitHub au Microsoft Store : paquet .msix + « Nouveautés de cette version », puis certification.
 # Lancé par publier.ps1 ; à la main :   .\Outils\store-soumettre.ps1 -Version 1.2.14 -Notes "…"
+# Paquet déjà envoyé mais soumission inachevée :   .\Outils\store-soumettre.ps1 -Version 1.2.14 -Reprendre
 #
 # Automatique si l'outil officiel de Microsoft (msstore) est installé et relié au compte Partner Center
 # (une fois : .\Outils\store-configurer.ps1). Ses identifiants restent sur ce PC, jamais sur GitHub.
 # Sinon : le paquet est téléchargé et montré dans l'Explorateur, les nouveautés copiées, la page du Partner Center ouverte.
-param([Parameter(Mandatory)][string]$Version, [string]$Notes = '')
+param([Parameter(Mandatory)][string]$Version, [string]$Notes = '', [switch]$Reprendre)
 $ErrorActionPreference = 'Stop'
+# msstore écrit en UTF-8 : sans cela, Windows PowerShell lit « é » comme « ├® » et renverrait la fiche du Store abîmée
+[Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
+$OutputEncoding = [Console]::OutputEncoding
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $ProduitStore = '9PP71HDT2X5S'
 $Depot = 'hardy-kevin/Centre-PC'
@@ -40,13 +44,6 @@ if ("$($asset.digest)" -match '^sha256:([0-9a-f]{64})$') {
 }
 
 # ------------------------------------------------------------------ 2. envoi automatique (msstore)
-# Argument pour un programme Windows : guillemets et barres obliques inverses échappés (Windows PowerShell 5.1 ne le fait pas)
-function ConvertTo-ArgumentNatif([string]$s) {
-    $s = [regex]::Replace($s, '(\\*)"', { param($m) ($m.Groups[1].Value * 2) + '\"' })
-    $s = [regex]::Replace($s, '(\\+)$', { param($m) $m.Groups[1].Value * 2 })
-    return '"' + $s + '"'
-}
-
 # msstore écrit aussi sur le flux d'erreur (titres, progression) : avec ErrorActionPreference = Stop,
 # Windows PowerShell 5.1 en fait une erreur bloquante (« Current Config »). Seul le code de sortie fait foi.
 # Sortie gardée dans Outils\store-soumettre.log (ignoré par git) pour comprendre un échec. Aucun secret n'y passe.
@@ -76,22 +73,35 @@ function Test-Msstore {
 }
 
 function Send-Automatique {
-    Write-Host "Création de la soumission et envoi du paquet (outil msstore)..." -ForegroundColor Cyan
-    # Le paquet se donne directement en argument : --inputFile sert à chercher un paquet dans un projet à fabriquer
-    Invoke-Msstore publish $msix --appId $ProduitStore --noCommit | Out-Host
-    if ($LASTEXITCODE -ne 0) { throw "msstore n'a pas pu créer la soumission." }
+    if (-not $Reprendre) {
+        Write-Host "Création de la soumission et envoi du paquet (outil msstore)..." -ForegroundColor Cyan
+        # Le paquet se donne directement en argument : --inputFile sert à chercher un paquet dans un projet à fabriquer
+        Invoke-Msstore publish $msix --appId $ProduitStore --noCommit | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw "msstore n'a pas pu créer la soumission." }
+    }
+    else { Write-Host "Reprise de la soumission en brouillon (paquet déjà envoyé)..." -ForegroundColor Cyan }
+    $script:Brouillon = $true
 
     if ($Notes) {
         $json = Get-JsonSeul (Invoke-Msstore submission get $ProduitStore | Out-String)
         if ($LASTEXITCODE -ne 0 -or -not $json) { throw "Lecture de la soumission impossible." }
+        # Accents mal lus : ne jamais renvoyer une fiche abîmée au Store
+        if ($json -match '├|Ã[©¨ ª§]') { throw "Texte de la fiche mal décodé : rien n'est modifié." }
         $sub = $json | ConvertFrom-Json
         $langues = @($sub.Listings.PSObject.Properties | Where-Object { $_.Name -like 'fr*' })
         if ($langues.Count -eq 0) { throw "Aucune fiche en français dans la soumission." }
         foreach ($l in $langues) { $l.Value.BaseListing.ReleaseNotes = $Notes }
         if (-not $sub.Pricing.PriceId) { $sub.Pricing.PriceId = 'Free' }   # exigé par l'outil pour une mise à jour
         $nouveau = $sub | ConvertTo-Json -Depth 50 -Compress
-        Invoke-Msstore submission update $ProduitStore (ConvertTo-ArgumentNatif $nouveau) | Out-Host
-        if ($LASTEXITCODE -ne 0) { throw "Les nouveautés n'ont pas pu être ajoutées à la soumission." }
+        # Fiche transmise par un fichier (--payload) : trop longue et pleine d'espaces pour une ligne de commande.
+        # Fichier effacé aussitôt : il contient l'adresse temporaire d'envoi du paquet.
+        $charge = Join-Path $dossier "soumission-$Version.json"
+        try {
+            [IO.File]::WriteAllText($charge, $nouveau, (New-Object Text.UTF8Encoding($false)))
+            Invoke-Msstore submission update $ProduitStore --payload $charge | Out-Host
+            if ($LASTEXITCODE -ne 0) { throw "Les nouveautés n'ont pas pu être ajoutées à la soumission." }
+        }
+        finally { Remove-Item $charge -Force -ErrorAction SilentlyContinue }
         Write-Host "Nouveautés ajoutées à la fiche." -ForegroundColor Green
     }
 
@@ -117,6 +127,16 @@ if (Test-Msstore) {
         Write-Host "  La veille Centre PC vous préviendra dès qu'elle est publiée."
         exit 0
     }
-    catch { Show-Manuel ("Envoi automatique interrompu : " + $_.Exception.Message + " La soumission est peut-être restée en brouillon.") }
+    catch {
+        if ($script:Brouillon) {
+            # Brouillon créé par l'outil : il doit être terminé par l'outil (le modifier dans l'Espace partenaires bloquerait l'envoi)
+            Write-Host "`n  Envoi automatique interrompu : $($_.Exception.Message)" -ForegroundColor Yellow
+            Write-Host "  Le paquet est envoyé, la soumission attend en brouillon. Ne la modifiez pas dans l'Espace partenaires ;"
+            Write-Host "  une fois le problème réglé :   .\Outils\store-soumettre.ps1 -Version $Version -Reprendre" -ForegroundColor Cyan
+            Write-Host "  Détail : Outils\store-soumettre.log"
+            exit 1
+        }
+        Show-Manuel ("Envoi automatique interrompu : " + $_.Exception.Message)
+    }
 }
 else { Show-Manuel "" }
