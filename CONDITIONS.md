@@ -1,6 +1,6 @@
 # Conditions d'utilisation de Centre PC
 
-*Version du 22 novembre 2026.*
+*Version du 11 décembre 2026.*
 
 Centre PC est un logiciel **gratuit et libre**, publié par Kevin Hardy sous licence **GNU GPL version 3** (fichier `LICENSE`).
 
@@ -30,7 +30,7 @@ Centre PC classe et lance vos applications, range le bureau et vos documents, in
 - **Réglages du BIOS** (XMP, mise à jour du BIOS) : Centre PC informe et renvoie vers le fabricant ; il ne modifie jamais le BIOS. Ces opérations se font sous votre responsabilité.
 - **Mises à jour et pilotes** : elles proviennent de Windows Update, de winget et des éditeurs. Un point de restauration est proposé avant installation.
 - **Sauvegardes** : gardez une sauvegarde de vos fichiers importants, comme avec tout logiciel.
-- **PC d'un tiers** : sur un ordinateur qui n'est pas le vôtre (client, famille, entreprise), laissez son utilisateur accepter lui-même ces conditions et décider des retours anonymes. Voir la section 7.
+- **PC d'un tiers** : sur un ordinateur qui n'est pas le vôtre (client, famille, entreprise), laissez son utilisateur accepter lui-même ces conditions et décider de la recherche en ligne et des retours anonymes. Voir la section 7.
 
 ## 4. Logiciels tiers
 
@@ -42,7 +42,7 @@ Centre PC est fourni « en l'état », sans garantie d'aucune sorte, dans les li
 
 ## 6. Données personnelles
 
-Rien de personnel ne quitte votre PC sans votre accord. Les retours anonymes sont facultatifs : vous les acceptez ou les refusez à la première ouverture, refuser ne retire aucune fonction, et le choix se change à tout moment dans Réglages. Le détail complet, [CONFIDENTIALITE.md](CONFIDENTIALITE.md), fait partie de ces conditions : Centre PC l'affiche en entier à cet endroit, avant que vous les acceptiez.
+Rien de personnel ne quitte votre PC sans votre accord. La recherche en ligne des applications inconnues et les retours anonymes sont facultatifs : vous les acceptez ou les refusez à la première ouverture, refuser ne retire aucune fonction, et le choix se change à tout moment dans Réglages. Le détail complet, [CONFIDENTIALITE.md](CONFIDENTIALITE.md), fait partie de ces conditions : Centre PC l'affiche en entier à cet endroit, avant que vous les acceptiez.
 
 ## 7. Usage professionnel
 
@@ -50,6 +50,6 @@ Centre PC est gratuit aussi pour les professionnels. Ce qu'il faut avoir en règ
 
 ## 8. Évolution et contact
 
-Ces conditions peuvent évoluer avec le logiciel ; la version en vigueur est celle publiée avec le code source, et toute nouvelle version vous est présentée pour acceptation avant de continuer à utiliser Centre PC. Questions et signalements : page « Issues » du dépôt GitHub du projet.
+Ces conditions peuvent évoluer avec le logiciel ; la version en vigueur est celle publiée avec le code source, et toute nouvelle version vous est présentée pour acceptation avant de continuer à utiliser Centre PC. Questions et signalements : page « Issues » du dépôt GitHub du projet. Pour vos données personnelles : centrepc.confidentialite@gmail.com.
 
 Droit applicable : droit français.

@@ -1050,7 +1050,7 @@
                             <Border Style="{StaticResource Card}" Margin="0,10,0,0">
                                 <StackPanel>
                                     <TextBlock Text="Tri automatique" Style="{StaticResource SectionTitle}"/>
-                                    <CheckBox x:Name="AutoOnlineCheck" Margin="0,14,0,0" ToolTip="Seul le nom de l'application est envoyé à des catalogues publics : winget, Steam, Google Play, Wikidata." Checked="AutoOnline_Changed" Unchecked="AutoOnline_Changed">
+                                    <CheckBox x:Name="AutoOnlineCheck" Margin="0,14,0,0" ToolTip="Seul le nom de l'application est envoyé à des catalogues publics (winget, Flathub, Steam, Google Play, Wikidata, GitHub) et au site de l'application. Jamais un nom de personne, un document ni une application liée à la santé, à la religion ou à la vie privée." Checked="AutoOnline_Changed" Unchecked="AutoOnline_Changed">
                                         <TextBlock TextWrapping="Wrap" Text="Identifier en ligne les applications inconnues"/>
                                     </CheckBox>
                                     <TextBlock x:Name="OnlineSummary" Style="{StaticResource Subtle}" Margin="30,6,0,0" TextWrapping="Wrap"/>
@@ -1807,7 +1807,11 @@
                     </Grid>
 
                     <!-- Étape 3 : réglages recommandés (démarrage, raccourci, retours anonymes) -->
-                    <StackPanel x:Name="WelcomeSetupPanel" Visibility="Collapsed">
+                    <!-- Le bouton « Terminer » reste visible ; seules les cartes défilent sur un petit écran -->
+                    <Grid x:Name="WelcomeSetupPanel" Visibility="Collapsed">
+                    <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                    <ScrollViewer x:Name="WelcomeSetupScroll" VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <StackPanel>
                         <TextBlock Text="Réglez Centre PC en 30 secondes" FontFamily="{StaticResource DisplayFont}" FontSize="26" FontWeight="SemiBold"/>
                         <TextBlock Text="Nos réglages recommandés. Tout reste modifiable à tout moment dans Réglages." Style="{StaticResource Subtle}" FontSize="14" Margin="0,4,0,0"/>
 
@@ -1842,7 +1846,32 @@
                             </Grid>
                         </Border>
 
-                        <!-- 3. Retours anonymes : choix explicite, rien n'est coché d'avance -->
+                        <!-- 3. Recherche en ligne des applications inconnues : choix explicite, rien n'est coché d'avance -->
+                        <Border Style="{StaticResource Card}" Margin="0,10,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                <Border Width="38" Height="38" CornerRadius="11" Background="{StaticResource Surface2}" VerticalAlignment="Top">
+                                    <TextBlock Text="&#xE774;" Style="{StaticResource Glyph}" FontSize="16"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" Margin="16,0,0,0">
+                                    <TextBlock Text="Identifier en ligne les applications inconnues" FontWeight="SemiBold" FontSize="15"/>
+                                    <TextBlock Style="{StaticResource Subtle}" FontSize="13" TextWrapping="Wrap" Margin="0,4,0,0">Seul le nom d'une application que Centre PC ne connaît pas est cherché dans des catalogues publics. Sinon, le classement se fait sur votre PC.<InlineUIContainer BaselineAlignment="Center"><local:InfoTip Text="Catalogues consultés : winget, Flathub, Steam, Google Play, Wikidata, GitHub, et le site de l'application. Comme toute connexion, ils voient votre adresse IP. Jamais cherchés : un nom de personne, un document, un script personnel, une application liée à la santé, à la religion ou à la vie privée."/></InlineUIContainer></TextBlock>
+                                    <WrapPanel Margin="0,12,0,0">
+                                        <RadioButton x:Name="SetupOnlineYes" Style="{StaticResource Chip}" GroupName="setuponline" Checked="SetupFeedback_Checked">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="&#xE73E;" Style="{StaticResource Glyph}" FontSize="12"/>
+                                                <TextBlock Text="Oui, chercher en ligne" Margin="8,0,0,0"/>
+                                            </StackPanel>
+                                        </RadioButton>
+                                        <RadioButton x:Name="SetupOnlineNo" Style="{StaticResource Chip}" GroupName="setuponline" Checked="SetupFeedback_Checked">
+                                            <TextBlock Text="Non, seulement sur mon PC"/>
+                                        </RadioButton>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <!-- 4. Retours anonymes : choix explicite, rien n'est coché d'avance -->
                         <Border Style="{StaticResource Card}" Margin="0,10,0,0">
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
@@ -1866,14 +1895,15 @@
                                 </StackPanel>
                             </Grid>
                         </Border>
-
-                        <Grid Margin="0,22,0,0">
+                    </StackPanel>
+                    </ScrollViewer>
+                        <Grid Grid.Row="1" Margin="0,18,0,0">
                             <TextBlock x:Name="SetupHint" Style="{StaticResource Subtle}" FontSize="12.5" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,180,0"
-                                       Text="Choisissez une réponse pour les retours anonymes : refuser ne retire aucune fonction."/>
+                                       Text="Répondez aux deux questions : refuser ne retire aucune fonction."/>
                             <Button x:Name="SetupDoneButton" Style="{StaticResource AccentButton}" Content="Terminer" HorizontalAlignment="Right" Padding="32,12"
                                     IsEnabled="False" Click="SetupDone_Click"/>
                         </Grid>
-                    </StackPanel>
+                    </Grid>
                 </Grid>
             </Border>
         </Grid>

@@ -9,6 +9,21 @@ $script:DepuisAtelier = [Console]::IsInputRedirected
 function Wait-Entree([string]$texte) { if (-not $script:DepuisAtelier) { Read-Host $texte | Out-Null } }
 function Stop-WithError($msg) { Write-Host "`n  $msg" -ForegroundColor Red; Wait-Entree "`n  Entrée pour fermer"; exit 1 }
 
+# Envoi vers GitHub, réponse de git toujours affichée. Depuis l'Atelier (sans fenêtre), git ne peut pas montrer la
+# connexion à GitHub quand elle est à renouveler : en cas de refus, nouvel essai dans une fenêtre normale, où elle s'ouvre.
+function Invoke-GitPush([string[]]$gitArgs) {
+    $sortie = & git @gitArgs 2>&1 | ForEach-Object { "$_" }
+    $code = $LASTEXITCODE
+    foreach ($ligne in $sortie) { if ($ligne.Trim()) { Write-Host "  $ligne" } }
+    if ($code -eq 0) { return $true }
+    if ($script:DepuisAtelier) {
+        Write-Host "  Nouvel essai dans une fenêtre à part (connexion à GitHub si elle est demandée)..." -ForegroundColor Yellow
+        $p = Start-Process git -ArgumentList $gitArgs -WorkingDirectory $PSScriptRoot -Wait -PassThru
+        if ($p.ExitCode -eq 0) { Write-Host "  Envoi réussi." -ForegroundColor Green; return $true }
+    }
+    return $false
+}
+
 # Git
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
     Write-Host "Installation de Git (une seule fois)..." -ForegroundColor Cyan
@@ -35,6 +50,22 @@ $maj = [int]$Matches[1]; $min = [int]$Matches[2]; $pat = [int]$Matches[3]
 Write-Host "Connexion à GitHub (une fenêtre de connexion peut s'ouvrir la première fois)..." -ForegroundColor Cyan
 $tags = (git ls-remote --tags origin) -join "`n"
 if ($LASTEXITCODE -ne 0) { Stop-WithError "Impossible de joindre GitHub. Vérifie la connexion internet et ton accès au dépôt." }
+
+# Publication interrompue après son commit (envoi refusé, fenêtre fermée…) : elle est reprise telle quelle, avec ses
+# nouveautés déjà écrites dans NOTES_VERSION.md, au lieu d'en créer une nouvelle (qui partirait sans nouveautés).
+$reprise = $false
+$dernierCommit = git log -1 --format=%s 2>$null
+if ($dernierCommit -match '^Centre PC (\d+\.\d+\.\d+)$') {
+    $enCours = $Matches[1]
+    if ($tags -notmatch "refs/tags/v$([regex]::Escape($enCours))(\^\{\})?(\n|$)") { $reprise = $true; $ver = $enCours }
+}
+
+$notesStore = $null
+if ($reprise) {
+    Write-Host "`n  Reprise de la publication de Centre PC $ver (interrompue avant l'envoi sur GitHub)" -ForegroundColor Green
+    Write-Host "  Nouveautés : celles déjà préparées dans NOTES_VERSION.md." -ForegroundColor Cyan
+}
+else {
 while ($tags -match "refs/tags/v$maj\.$min\.$pat(\^\{\})?(\n|$)") { $pat++ }
 $ver = "$maj.$min.$pat"
 $proj = $proj -replace '<Version>\d+\.\d+\.\d+</Version>', "<Version>$ver</Version>"
@@ -59,17 +90,25 @@ Clear-Nouveautes   # la liste repart vide pour la version suivante (dans le mêm
 git rm -r --cached --quiet --ignore-unmatch -- '*.log' | Out-Null
 git add -A
 git commit -m "Centre PC $ver" | Out-Null
+}
+
+# Service des retours (Cloudflare) : redéployé s'il a changé, avant que la version qui s'en sert ne parte
+Write-Host "`n  Service des retours..." -ForegroundColor Cyan
+try { & (Join-Path $PSScriptRoot 'Outils\service-deployer.ps1') }
+catch { Stop-WithError "$($_.Exception.Message) Rien n'est publié : relancez la publication après correction, elle reprendra la version $ver." }
 
 # Si le dépôt GitHub contient déjà des fichiers (README créé sur le site…), on les fusionne en gardant les nôtres
 if (git ls-remote --heads origin main) {
     git pull origin main --no-rebase --allow-unrelated-histories -X ours --no-edit
 }
-git push -u origin main
-if ($LASTEXITCODE -ne 0) { Stop-WithError "L'envoi du code a échoué (droits sur le dépôt ?)." }
+if (-not (Invoke-GitPush @('push', '-u', 'origin', 'main'))) {
+    Stop-WithError "L'envoi du code a échoué (réponse de GitHub ci-dessus). Rien n'est perdu : relancez la publication, elle reprendra la version $ver là où elle s'est arrêtée."
+}
 
-git tag -a "v$ver" -m "Centre PC $ver"
-git push origin "v$ver"
-if ($LASTEXITCODE -ne 0) { Stop-WithError "La création de la version a échoué." }
+if (-not (git tag -l "v$ver")) { git tag -a "v$ver" -m "Centre PC $ver" }
+if (-not (Invoke-GitPush @('push', 'origin', "v$ver"))) {
+    Stop-WithError "La création de la version a échoué (réponse de GitHub ci-dessus). Relancez la publication : elle reprendra la version $ver."
+}
 
 Write-Host "`n  C'est envoyé ! GitHub teste et fabrique la version (environ 5 minutes) : gardez cette fenêtre ouverte." -ForegroundColor Green
 
@@ -112,6 +151,10 @@ catch { Write-Host "`n  $($_.Exception.Message)" -ForegroundColor Red; Write-Hos
 
 # Microsoft Store : paquet et nouveautés envoyés, certification lancée (ou étapes manuelles préparées)
 Write-Host "`n  Microsoft Store..." -ForegroundColor Cyan
-try { & (Join-Path $PSScriptRoot 'Outils\store-soumettre.ps1') -Version $ver -Notes $notesStore }
+try {
+    # En reprise, store-soumettre lit les nouveautés dans NOTES_VERSION.md
+    if ($notesStore) { & (Join-Path $PSScriptRoot 'Outils\store-soumettre.ps1') -Version $ver -Notes $notesStore }
+    else { & (Join-Path $PSScriptRoot 'Outils\store-soumettre.ps1') -Version $ver }
+}
 catch { Write-Host "`n  $($_.Exception.Message)" -ForegroundColor Red; Write-Host "  À relancer : .\Outils\store-soumettre.ps1 -Version $ver" -ForegroundColor Yellow }
 Wait-Entree "`n  Entrée pour fermer"

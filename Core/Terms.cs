@@ -8,15 +8,17 @@ namespace CentrePC.Core;
 public static class Terms
 {
     /// <summary>Version des conditions (date de CONDITIONS.md). La changer redemande l'accord à tous les utilisateurs.</summary>
-    public const string Version = "2026-11-22";
+    public const string Version = "2026-12-11";
 
     /// <summary>Résumé des changements depuis la version précédente, montré aux utilisateurs qui avaient déjà accepté.</summary>
     public static readonly string[] Changes =
     {
-        "Les conditions sont maintenant affichées en entier dans Centre PC, confidentialité et usage professionnel compris, et acceptées une fois, explicitement, au lieu de l'être par la simple utilisation.",
-        "Nouvelles fonctions décrites : renommage des documents avec un nom proposé d'après leur contenu (lu sur votre PC), "
-            + "lanceur d'applications au raccourci clavier, démarrage avec Windows en arrière-plan.",
-        "Retours anonymes : protection renforcée (un prénom suivi d'un nom n'est jamais envoyé), détail dans la page Confidentialité.",
+        "La recherche en ligne des applications inconnues devient un choix : Centre PC vous demande, juste après, si vous l'acceptez. "
+            + "Sans votre accord, aucun nom d'application ne part sans que vous le demandiez.",
+        "Retours anonymes : retirer votre accord efface aussi, automatiquement, ce qui avait déjà été envoyé. Les logiciels liés à la santé, "
+            + "à la religion ou à la vie privée ne sont jamais cités, et les identifiants techniques (adresses IP, identifiants du PC) sont retirés des erreurs.",
+        "La page Confidentialité précise qui est responsable des données, où elles sont gardées, combien de temps, et vos droits, dont celui de saisir la CNIL. "
+            + "Une adresse dédiée reçoit les demandes sur vos données : centrepc.confidentialite@gmail.com.",
     };
 
     /// <summary>Vrai si l'utilisateur doit (encore) accepter les conditions : jamais acceptées, ou version différente.</summary>

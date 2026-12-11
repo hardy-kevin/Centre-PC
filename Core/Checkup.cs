@@ -66,6 +66,64 @@ public sealed class CheckupReport
         return sb.ToString();
     }
 
+    /// <summary>
+    /// Bilan à partager (forum, Discord, personne qui aide) : configuration, chiffres clés et points relevés, sans rien
+    /// de personnel. Pas de nom du PC, de client, de technicien, de numéro de série, de chemin, d'e-mail, de nom
+    /// d'utilisateur ni de nom de personne (filtre des retours d'expérience). Seules des lignes choisies de
+    /// l'inventaire sont reprises : jamais la liste des applications, des réseaux ni des fichiers.
+    /// </summary>
+    public string ShareText(string storeLink = null)
+    {
+        static string Clean(string s) => Feedback.Clean(s ?? "").Trim();
+        string Row(string section, string key) =>
+            Inventory.FirstOrDefault(i => i.Section == section).Rows?.FirstOrDefault(r => r.Key == key).Value;
+
+        var sb = new StringBuilder();
+        sb.AppendLine($"Bilan de mon PC ({Start:d MMMM yyyy}, bilan {Level?.ToLowerInvariant()})");
+        sb.AppendLine($"Résultat : {VerdictTitle}.");
+
+        var config = new List<string>();
+        // « NOM-DU-PC · Fabricant Modèle » : seul le fabricant et le modèle sont gardés
+        var machine = Row("Système", "Machine");
+        if (machine != null && machine.Contains(" · ")) machine = machine[(machine.IndexOf(" · ", StringComparison.Ordinal) + 3)..].Trim();
+        else machine = null;
+        void Line(string label, string value) { if (!string.IsNullOrWhiteSpace(value) && value != "—") config.Add($"- {label} : {Clean(value)}"); }
+        Line("Windows", Row("Système", "Windows"));
+        Line("Modèle", machine);
+        Line("Carte mère", Row("Système", "Carte mère"));
+        Line("Processeur", Row("Processeur et mémoire", "Processeur"));
+        Line("Mémoire", Row("Processeur et mémoire", "Mémoire installée"));
+        foreach (var (name, value) in Inventory.FirstOrDefault(i => i.Section == "Cartes graphiques").Rows ?? new()) Line("Carte graphique", $"{name}, {value}");
+        foreach (var (name, value) in Inventory.FirstOrDefault(i => i.Section == "Disques").Rows ?? new()) Line("Disque", $"{name}, {value}");
+        if (config.Count > 0)
+        {
+            sb.AppendLine();
+            sb.AppendLine("Configuration");
+            foreach (var l in config) sb.AppendLine(l);
+        }
+
+        if (KeyFigures.Count > 0)
+        {
+            sb.AppendLine();
+            sb.AppendLine("Chiffres clés");
+            foreach (var (name, value) in KeyFigures) sb.AppendLine($"- {name} : {Clean(value)}");
+        }
+
+        sb.AppendLine();
+        sb.AppendLine("Points relevés");
+        var findings = Findings.Where(f => f.Level >= DeviceStatus.Info).OrderByDescending(f => f.Level).ThenBy(f => f.Area).ToList();
+        if (findings.Count == 0) sb.AppendLine("- Aucun problème détecté.");
+        foreach (var f in findings)
+            sb.AppendLine($"{Mark(f.Level)} {f.Area} : {Clean(f.Client)}" + (f.Advice != null ? $" → {Clean(f.Advice)}" : ""));
+
+        if (!string.IsNullOrEmpty(storeLink))
+        {
+            sb.AppendLine();
+            sb.AppendLine($"Bilan fait avec Centre PC (gratuit, sans publicité, logiciel libre) : {storeLink}");
+        }
+        return sb.ToString().TrimEnd() + Environment.NewLine;
+    }
+
     private static string Mark(DeviceStatus l) => l switch { DeviceStatus.Problem => "✗", DeviceStatus.Warning => "⚠", DeviceStatus.Info => "ℹ", _ => "✓" };
 
     /// <summary>Rapport HTML autonome et imprimable (PDF depuis le navigateur) : synthèse client, puis annexe technique.</summary>
@@ -268,7 +326,7 @@ public static class SystemInventory
         try
         {
             Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);   // sortie de powercfg dans la page de code de la console (accents)
-            var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(CentrePC.Core.Native.SystemTool("powercfg.exe"), "/getactivescheme")
+            var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("powercfg", "/getactivescheme")
             { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, StandardOutputEncoding = Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.OEMCodePage) });
             var o = p.StandardOutput.ReadToEnd();
             p.WaitForExit(5000);

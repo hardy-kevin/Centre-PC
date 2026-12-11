@@ -37,6 +37,10 @@ public static partial class Feedback
         if (string.IsNullOrWhiteSpace(name) || name.Length > 80) return false;
         // Nom d'une personne (prénom + nom de famille), ou listes de noms indisponibles : rien
         if (!PersonNames.Available || PersonNames.HasFullName(name)) return false;
+        // Logiciel qui révèle la santé, la religion, la vie sexuelle ou un engagement syndical : jamais, même anonyme
+        if (IsSensitiveName(name) || IsSensitiveName(publisher)) return false;
+        // Numéro, adresse, e-mail, identifiant technique dans le nom : rien
+        if (MaskIdentifiers(name) != name) return false;
         if (AppKinds.IsHosted(target) || AppKinds.IsPersonalScript(target)) return false;
         if (Regex.IsMatch(name, @"[\w.+-]+@[\w-]+\.|https?://|www\.", RegexOptions.IgnoreCase)) return false;
         if (packaged) return target == null || !target.Contains("_crx_", StringComparison.OrdinalIgnoreCase);   // applis web d'Edge et Chrome
@@ -128,6 +132,51 @@ public static partial class Feedback
         return Other;
     }
 
+    /// <summary>
+    /// Mots qui, dans un nom de logiciel, révèlent une donnée sensible au sens du RGPD (article 9) : santé, religion,
+    /// vie ou orientation sexuelle, engagement syndical, en français, anglais, allemand, espagnol, italien, portugais,
+    /// néerlandais et polonais. Racines sans accents, comparées au début des mots. La même
+    /// liste est appliquée par le service de réception (Serveur/retours-worker.js) et avant toute recherche en ligne.
+    /// </summary>
+    internal static readonly string[] SensitiveStems =
+    {
+        // santé
+        "diabet", "glycem", "insulin", "cancer", "oncolog", "chimiother", "psychiat", "psycholog", "therap", "depress", "anxiet",
+        "bipolai", "bipolar", "autis", "epilep", "alzheimer", "parkinson", "dialys", "pregnan", "grossesse", "enceinte", "fertil",
+        "ovulat", "contracept", "menstru", "avortement", "abortion", "addict", "sobriet", "alcoolique", "alcoholic", "seropositi",
+        // religion
+        "bible", "coran", "quran", "koran", "islam", "muslim", "musulman", "chretien", "christian", "catholi", "protestan", "evangel",
+        "eglise", "church", "mosque", "synagog", "torah", "talmud", "jewish", "hindou", "hindu", "bouddh", "buddhis", "priere",
+        "prayer", "ramadan", "jehovah", "mormon",
+        // vie et orientation sexuelles
+        "grindr", "tinder", "bumble", "meetic", "happn", "badoo", "okcupid", "dating", "lgbt", "lesbi", "porn", "onlyfans", "fetish",
+        // engagement syndical
+        "syndicat",
+        // mêmes thèmes en allemand, espagnol, italien, portugais, néerlandais et polonais
+        "schwanger", "verhutung", "abtreibung", "suchtberat", "alkoholiker", "bibel", "kirche", "moschee", "gebetszeit", "katholi",
+        "judisch", "partnersuche", "parship", "elitepartner", "lovoo", "schwul", "gewerkschaft", "embaraz", "anticoncep", "aborto",
+        "adicci", "biblia", "iglesia", "mezquita", "catolic", "cristian", "homosex", "transgen", "gravidanz", "incinta", "contracce",
+        "bibbia", "chiesa", "preghier", "moschea", "cattolic", "omosessual", "gravidez", "gestante", "igreja", "oracao", "mesquita",
+        "cristao", "namoro", "zwanger", "kerk", "bijbel", "moskee", "vakbond", "ciaza", "koscio", "modlitw", "meczet", "katolick",
+    };
+
+    /// <summary>Mots courts, comparés en entier.</summary>
+    internal static readonly string[] SensitiveWords = { "vih", "hiv", "sida", "ivg", "tdah", "adhd", "psy", "gay", "queer", "sex", "sexe", "xxx", "cgt", "cfdt", "krebs", "gebet", "oracion", "sexo", "seks", "sucht" };
+
+    private static readonly Lazy<Regex> SensitiveRegex = new(() => new Regex(
+        @"(?<![a-z0-9])(?:(?:" + string.Join("|", SensitiveStems) + @")|(?:" + string.Join("|", SensitiveWords) + @")(?![a-z0-9]))",
+        RegexOptions.Compiled, TimeSpan.FromMilliseconds(200)));
+
+    /// <summary>Vrai si le nom laisse deviner une donnée sensible (voir <see cref="SensitiveStems"/>).</summary>
+    public static bool IsSensitiveName(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return false;
+        // « MyBible » se lit « My Bible » : les mots collés comptent aussi
+        var spaced = Regex.Replace(text, @"(?<=\p{Ll})(?=\p{Lu})", " ");
+        try { return SensitiveRegex.Value.IsMatch(PersonNames.Fold(spaced)); }
+        catch (RegexMatchTimeoutException) { return true; }   // dans le doute, rien
+    }
+
     private static string YesNo(bool b) => b ? "oui" : "non";
 
     // ------------------------------------------------------------------ applications
@@ -209,6 +258,7 @@ public static partial class Feedback
             var s = Simple(k);
             if (s.Length < 3 || s.Length > 40) continue;
             if (!PersonNames.Available || PersonNames.HasFullName(k)) continue;   // jamais un nom de personne
+            if (IsSensitiveName(k) || MaskIdentifiers(k) != k) continue;
             int hits = installed.Count(i => i.Contains(s));
             if (hits == 0) continue;
             Record("mot-cle", new() { ["categorie"] = SafeCategory(category), ["mot"] = k.Trim().ToLowerInvariant(), ["applications"] = hits.ToString() });

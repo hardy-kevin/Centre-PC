@@ -10,9 +10,9 @@ namespace CentrePC;
 /// <summary>
 /// Accueil : au premier lancement, ou quand les conditions d'utilisation changent, l'utilisateur les accepte
 /// explicitement (ou quitte), puis règle en un écran ce qui rend Centre PC utile au quotidien : le lanceur au raccourci
-/// clavier, le démarrage avec Windows en arrière-plan et les retours anonymes. Les deux premiers sont cochés d'avance
-/// (recommandés, sans enjeu de confidentialité) ; pour les retours, rien n'est coché : il faut répondre oui ou non,
-/// et refuser ne retire aucune fonction.
+/// clavier, le démarrage avec Windows en arrière-plan, la recherche en ligne des applications inconnues et les retours
+/// anonymes. Les deux premiers sont cochés d'avance (recommandés, sans enjeu de confidentialité) ; pour la recherche en
+/// ligne et les retours, rien n'est coché : il faut répondre oui ou non, et refuser ne retire aucune fonction.
 /// </summary>
 public partial class MainWindow
 {
@@ -316,6 +316,7 @@ public partial class MainWindow
         WelcomeIntroPanel.Visibility = Visibility.Collapsed;
         WelcomeTermsPanel.Visibility = Visibility.Collapsed;
         WelcomeSetupPanel.Visibility = Visibility.Visible;
+        WelcomeSetupScroll.ScrollToTop();
         // Lanceur pas encore utilisé : le premier raccourci libre est proposé (Alt + Espace d'abord)
         if (!cfg.QuickAccess) ProposeFreeHotkey();
         // Recommandés : cochés d'avance s'ils n'ont jamais été refusés ; un choix déjà fait est respecté
@@ -325,6 +326,9 @@ public partial class MainWindow
         // Retours : jamais présélectionnés ; une réponse déjà donnée est reprise
         SetupFeedbackYes.IsChecked = cfg.FeedbackConsent == true;
         SetupFeedbackNo.IsChecked = cfg.FeedbackConsent == false;
+        // Recherche en ligne : jamais présélectionnée ; une réponse déjà donnée est reprise
+        SetupOnlineYes.IsChecked = cfg.OnlineAsked && cfg.AutoOnline;
+        SetupOnlineNo.IsChecked = cfg.OnlineAsked && !cfg.AutoOnline;
         RefreshSetupKeys();
         SetupLauncher_Changed(null, null);
         UpdateSetupDone();
@@ -377,10 +381,13 @@ public partial class MainWindow
 
     private void UpdateSetupDone()
     {
-        bool answered = SetupFeedbackYes.IsChecked == true || SetupFeedbackNo.IsChecked == true;
-        SetupDoneButton.IsEnabled = answered;
-        SetupHint.Text = answered ? "Modifiable à tout moment dans Réglages."
-                                  : "Choisissez une réponse pour les retours anonymes : refuser ne retire aucune fonction.";
+        bool feedback = SetupFeedbackYes.IsChecked == true || SetupFeedbackNo.IsChecked == true;
+        bool online = SetupOnlineYes?.IsChecked == true || SetupOnlineNo?.IsChecked == true;
+        SetupDoneButton.IsEnabled = feedback && online;
+        SetupHint.Text = feedback && online ? "Modifiable à tout moment dans Réglages."
+                         : !online && !feedback ? "Répondez aux deux questions : refuser ne retire aucune fonction."
+                         : !online ? "Choisissez une réponse pour la recherche en ligne : refuser ne retire aucune fonction."
+                         : "Choisissez une réponse pour les retours anonymes : refuser ne retire aucune fonction.";
     }
 
     private void SetupDone_Click(object sender, RoutedEventArgs e)
@@ -393,10 +400,12 @@ public partial class MainWindow
         cfg.StartWithWindows = CanStartWithWindows && launcher && SetupStartup.IsChecked == true;
         cfg.StartupAsked = true;
         cfg.SetupDone = true;
+        cfg.AutoOnline = SetupOnlineYes.IsChecked == true;
+        cfg.OnlineAsked = true;
         bool feedback = SetupFeedbackYes.IsChecked == true;
-        if (cfg.FeedbackConsent != feedback) Feedback.SetConsent(feedback);
+        if (cfg.FeedbackConsent != feedback) { Feedback.SetConsent(feedback); if (!feedback) _ = Feedback.EraseAsync(); }
         Settings.Save();
-        Log.Info($"Accueil : lanceur {(launcher ? "oui" : "non")}, démarrage avec Windows {(cfg.StartWithWindows ? "oui" : "non")}, retours {(feedback ? "oui" : "non")}");
+        Log.Info($"Accueil : lanceur {(launcher ? "oui" : "non")}, démarrage avec Windows {(cfg.StartWithWindows ? "oui" : "non")}, recherche en ligne {(cfg.AutoOnline ? "oui" : "non")}, retours {(feedback ? "oui" : "non")}");
 
         WelcomeOverlay.Visibility = Visibility.Collapsed;
         if (!launcher && HotkeyConflicts.RestoreAll() > 0) Log.Info("Accueil : réglages d'origine des raccourcis remis");

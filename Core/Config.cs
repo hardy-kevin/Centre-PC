@@ -63,8 +63,15 @@ public class Config
     public Dictionary<string, List<string>> AppFolders { get; set; } = new();
     /// <summary>Applications sorties à la main d'un regroupement automatique.</summary>
     public List<string> SuiteExcluded { get; set; } = new();
-    /// <summary>Identifier automatiquement en ligne les applications inconnues.</summary>
+    /// <summary>Identifier automatiquement en ligne les applications inconnues (si l'utilisateur l'a choisi, voir <see cref="OnlineAsked"/>).</summary>
     public bool AutoOnline { get; set; } = true;
+    /// <summary>
+    /// L'utilisateur a répondu à la question de la recherche en ligne (accueil, Réglages, import de ses réglages). Tant
+    /// qu'il n'a pas répondu, aucun nom d'application ne part sans action de sa part.
+    /// </summary>
+    public bool OnlineAsked { get; set; }
+    /// <summary>Recherche en ligne automatique permise : choisie explicitement.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public bool OnlineAllowed => AutoOnline && OnlineAsked;
     public bool OnboardingDone { get; set; }
     /// <summary>Version des conditions d'utilisation acceptée (voir <see cref="Terms.Version"/>) et date de l'acceptation.</summary>
     public string TermsAccepted { get; set; }
@@ -107,6 +114,10 @@ public class Config
     public DateTime? FeedbackLastSent { get; set; }
     /// <summary>Empreintes des retours signalés une seule fois (application non reconnue) : pour ne pas les renvoyer chaque jour.</summary>
     public List<string> FeedbackReported { get; set; } = new();
+    /// <summary>Identifiants des mois précédents (3 au plus, la durée de conservation) : pour effacer aussi leurs retours.</summary>
+    public List<string> FeedbackPastIds { get; set; } = new();
+    /// <summary>Identifiants dont l'effacement a été demandé (accord retiré) et pas encore confirmé par le service.</summary>
+    public List<string> FeedbackEraseIds { get; set; } = new();
     /// <summary>Mode technicien : nom et coordonnées repris dans chaque rapport de bilan.</summary>
     public string TechnicianName { get; set; }
     public string TechnicianContact { get; set; }
@@ -301,7 +312,7 @@ public static class Settings
         if (p.TidyMode != null) c.TidyMode = p.TidyMode;
         if (p.TidyFiles != null) c.TidyFiles = p.TidyFiles.Value;
         if (p.StyleFolders != null) c.StyleFolders = p.StyleFolders.Value;
-        if (p.AutoOnline != null) c.AutoOnline = p.AutoOnline.Value;
+        if (p.AutoOnline != null) { c.AutoOnline = p.AutoOnline.Value; c.OnlineAsked = true; }   // choix exporté par l'utilisateur (ou fixé par le déploiement)
         if (!c.KeepOnDesktop.Contains("Centre PC", StringComparer.OrdinalIgnoreCase)) c.KeepOnDesktop.Add("Centre PC");
         Rebuild();
         Save();

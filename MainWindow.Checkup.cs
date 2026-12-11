@@ -372,7 +372,7 @@ public partial class MainWindow
             // 2. Santé des périphériques
             n = names[1]; Begin(n);
             int healthIssues = 0;
-            foreach (var key in new[] { "problems", "storage", "memory", "display", "network", "battery", "audio" })
+            foreach (var key in new[] { "windows", "problems", "storage", "memory", "display", "network", "battery", "audio" })
             {
                 if (ct.IsCancellationRequested) break;
                 DeviceCard card = null;
@@ -884,6 +884,16 @@ public partial class MainWindow
         buttons.Children.Add(TestButton("", "Copier le résumé client", () =>
         {
             try { Clipboard.SetText(report.ClientText()); ShowToast("Résumé copié : collez-le dans un e-mail ou un ticket."); } catch { ShowToast("Copie impossible."); }
+        }));
+        // Bilan à partager : sans rien de personnel, à coller sur un forum ou à envoyer à la personne qui aide
+        buttons.Children.Add(TestButton("\uE72D", "Copier un bilan à partager", () =>
+        {
+            try
+            {
+                Clipboard.SetText(report.ShareText(Recommend.StoreLink("bilan")));
+                ShowToast("Bilan copié, sans nom ni donnée personnelle : collez-le sur un forum ou envoyez-le à la personne qui vous aide.");
+            }
+            catch { ShowToast("Copie impossible."); }
         }));
         buttons.Children.Add(TestButton("", "Nouveau bilan", () => OpenDeviceTest("checkup")));
         DeviceTestHost.Children.Add(buttons);

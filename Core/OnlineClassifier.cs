@@ -218,12 +218,36 @@ public static class OnlineClassifier
     private static string Key(string name) => Settings.Normalize(name).ToLowerInvariant();
     private static string Simple(string s) => Regex.Replace(Settings.Normalize(s).ToLowerInvariant(), @"[^\p{L}\d]", "");
 
+    // ------------------------------------------------------------------ confidentialité
+    private static readonly HashSet<string> DocumentExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".pdf", ".doc", ".docx", ".odt", ".rtf", ".txt", ".md", ".xls", ".xlsx", ".ods", ".csv", ".ppt", ".pptx", ".odp",
+        ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".heic", ".webp", ".mp3", ".mp4", ".mkv", ".avi", ".mov", ".zip", ".7z", ".rar",
+    };
+
+    /// <summary>
+    /// Nom qu'on peut chercher dans un catalogue public sans rien dire de la personne. Jamais : un prénom suivi d'un nom,
+    /// une adresse e-mail ou de page, un nom qui révèle une donnée sensible (santé, religion…), un script personnel,
+    /// un raccourci vers un document. Ces éléments restent classés sur le PC seulement.
+    /// </summary>
+    public static bool IsSearchable(string name, string target)
+    {
+        if (string.IsNullOrWhiteSpace(name) || name.Length > 80) return false;
+        if (Regex.IsMatch(name, @"[\w.+-]+@[\w-]+\.|https?://|www\.", RegexOptions.IgnoreCase)) return false;
+        if (PersonNames.Available && PersonNames.HasFullName(name)) return false;
+        if (Feedback.IsSensitiveName(name)) return false;
+        if (Feedback.MaskIdentifiers(name) != name) return false;   // numéro, adresse, identifiant technique
+        if (AppKinds.IsPersonalScript(target)) return false;
+        if (!string.IsNullOrEmpty(target) && DocumentExtensions.Contains(Path.GetExtension(target))) return false;
+        return true;
+    }
+
     // ------------------------------------------------------------------ recherche
     /// <summary>Cherche en ligne le type des applis données. Renvoie le nombre d'applis classées.</summary>
     public static async Task<int> ClassifyAsync(IList<AppItem> apps, IProgress<(int done, int total)> progress, CancellationToken ct = default)
     {
         if (_cache == null) Load();
-        var todo = apps.Where(a => !AlreadySearched(a.Name)).GroupBy(a => Key(a.Name)).Select(g => g.First()).ToList();
+        var todo = apps.Where(a => !AlreadySearched(a.Name) && IsSearchable(a.Name, a.Target)).GroupBy(a => Key(a.Name)).Select(g => g.First()).ToList();
         int done = 0, found = 0;
         progress?.Report((0, todo.Count));
 

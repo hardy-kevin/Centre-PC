@@ -25,7 +25,7 @@ Sans HWiNFO ni LibreHardwareMonitor, les tests fonctionnent quand même : carte 
 - **Sauvegarde** : vérifiez qu'elle existe avant toute intervention.
 - **Rapport** : il contient le nom du PC, tous les logiciels installés et les correctifs de Windows. C'est une donnée du client : transmettez-le seulement à lui, ou avec son accord. Supprimez de votre matériel les rapports dont vous n'avez plus besoin.
 - **Données personnelles (RGPD)** : si vous conservez des rapports nominatifs, vous êtes responsable de ce traitement (information du client, durée de conservation, sécurité).
-- **Conditions et retours anonymes** : à la première ouverture, Centre PC demande d'accepter ses conditions et de répondre à la question des retours anonymes. Sur le PC d'un client, laissez-le répondre lui-même, ou refusez les retours en son nom faute d'accord explicite.
+- **Conditions, recherche en ligne et retours anonymes** : à la première ouverture, Centre PC demande d'accepter ses conditions et de répondre à deux questions : la recherche en ligne des applications inconnues et les retours anonymes. Sur le PC d'un client, laissez-le répondre lui-même, ou refusez les deux en son nom faute d'accord explicite.
 - **Outils temporaires** : Centre PC désinstalle ce qu'il a installé. Vérifiez-le en fin d'intervention (Paramètres › Applications).
 
 ## 3. Votre responsabilité de professionnel

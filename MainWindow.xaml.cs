@@ -96,12 +96,14 @@ public partial class MainWindow : Window
         InitKeyboardNav();
         Accessibility.SpeakOnHover(this);
         Accessibility.DumpIfRequested(this);
+        CaptureWelcomeIfRequested();   // contrôle visuel de l'accueil, seulement si demandé (Outils\capture-accueil.ps1)
         // Retours d'expérience (sans effet sans accord) : au démarrage, puis toutes les heures — l'envoi lui-même reste
         // limité à une fois par jour. Centre PC reste souvent ouvert des jours entiers près de l'horloge.
         _ = Feedback.SendAsync(DateTime.Now);
+        _ = Feedback.EraseAsync();   // effacement demandé quand l'accord a été retiré, s'il n'a pas encore été confirmé
         _ = RefreshCatalogAsync();
         _feedbackTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromHours(1) };
-        _feedbackTimer.Tick += (_, _) => { if (_online) { _ = Feedback.SendAsync(DateTime.Now); _ = RefreshCatalogAsync(); } };   // le catalogue aussi : une fois par jour au plus, nouvel essai si le précédent a échoué
+        _feedbackTimer.Tick += (_, _) => { if (_online) { _ = Feedback.SendAsync(DateTime.Now); _ = Feedback.EraseAsync(); _ = RefreshCatalogAsync(); } };   // le catalogue aussi : une fois par jour au plus, nouvel essai si le précédent a échoué
         _feedbackTimer.Start();
         Log.Info($"Démarrage : liste affichée en {sw.ElapsedMilliseconds} ms ({_apps.Count} applications)");
         bool changed = false;
@@ -135,14 +137,14 @@ public partial class MainWindow : Window
         {
             _online = await Network.IsOnlineAsync(force: true);
             ApplyOnlineState();
-            if (_online && Settings.Current.AutoOnline) await RunOnlineAsync(silent: true);
+            if (_online && Settings.Current.OnlineAllowed) await RunOnlineAsync(silent: true);
         });
         if (!_online) return;
 
         // Nouvelle version de Centre PC ?
         if (Settings.Current.AutoCheckAppUpdate && !Native.IsPackaged) await CheckAppUpdateAsync(fromUser: false);
         // Tri en ligne des applications inconnues, sans action de l'utilisateur
-        if (Settings.Current.AutoOnline) await RunOnlineAsync(silent: true);
+        if (Settings.Current.OnlineAllowed) await RunOnlineAsync(silent: true);
         // Vérification des mises à jour en arrière-plan (au plus une fois toutes les 12 h) : une pastille prévient
         var last = Settings.Current.LastUpdateCheck;
         if (last == null || DateTime.Now - last > TimeSpan.FromHours(12) || App.OpenUpdatesPage) Scan_Click(this, null);

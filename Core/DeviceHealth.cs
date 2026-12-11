@@ -104,11 +104,12 @@ public sealed class DeviceCard
 public static partial class DeviceHealth
 {
     /// <summary>Ordre d'affichage (les cartes en difficulté passent devant à l'affichage).</summary>
-    public static readonly string[] Order = { "problems", "audio", "network", "display", "storage", "memory", "battery", "printers", "bluetooth", "camera", "input" };
+    public static readonly string[] Order = { "problems", "windows", "audio", "network", "display", "storage", "memory", "battery", "printers", "bluetooth", "camera", "input" };
 
     public static Func<Task<DeviceCard>> Collector(string key) => key switch
     {
         "problems" => () => Task.Run(ProblemDevices),
+        "windows" => WindowsCard,
         "audio" => () => Task.Run(Audio),
         "network" => Network,
         "display" => () => Task.Run(Displays),

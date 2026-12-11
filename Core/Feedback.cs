@@ -39,15 +39,29 @@ public static partial class Feedback
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     public static string QueuePath => Path.Combine(Settings.DataDir, "retours.json");
+    /// <summary>Durée de conservation, sur le PC comme sur le service : au-delà, un retour non envoyé est oublié.</summary>
+    public const int KeepDays = 90;
     public static bool Enabled => Settings.Current?.FeedbackConsent == true;
     public static bool CanSend => !string.IsNullOrEmpty(Endpoint) && Endpoint.StartsWith("https://", StringComparison.Ordinal);
 
-    /// <summary>Donne ou retire l'accord. Le retirer efface la file et l'identifiant.</summary>
+    /// <summary>
+    /// Donne ou retire l'accord. Le retirer efface la file et les identifiants, et met de côté les identifiants des trois
+    /// derniers mois pour demander au service d'effacer ce qui avait déjà été envoyé (<see cref="EraseAsync"/>).
+    /// </summary>
     public static void SetConsent(bool on)
     {
-        Settings.Current.FeedbackConsent = on;
-        if (!on) { Settings.Current.FeedbackInstallId = null; Settings.Current.FeedbackIdMonth = null; Settings.Current.FeedbackReported?.Clear(); Clear(); }
+        var c = Settings.Current;
+        c.FeedbackConsent = on;
+        if (!on)
+        {
+            var ids = new List<string>();
+            if (!string.IsNullOrEmpty(c.FeedbackInstallId)) ids.Add(c.FeedbackInstallId);
+            ids.AddRange(c.FeedbackPastIds ?? new());
+            if (ids.Count > 0) c.FeedbackEraseIds = (c.FeedbackEraseIds ?? new()).Concat(ids).Distinct().TakeLast(12).ToList();
+            c.FeedbackInstallId = null; c.FeedbackIdMonth = null; c.FeedbackPastIds = new(); c.FeedbackReported?.Clear(); Clear();
+        }
         Settings.Save();
+        // L'effacement lui-même est demandé par l'appelant (EraseAsync), et refait à chaque démarrage jusqu'à confirmation
     }
 
     // ------------------------------------------------------------------ nettoyage
@@ -61,6 +75,7 @@ public static partial class Feedback
     {
         if (string.IsNullOrEmpty(text)) return "";
         var t = Regex.Replace(text, @"[\w.+-]+@[\w-]+(\.[\w-]+)+", "%EMAIL%");
+        t = MaskIdentifiers(t);
         // Chemins : jamais de nom de fichier ni de dossier personnel. Seuls les dossiers de Windows et des programmes sont gardés
         // (ils ne disent rien de la personne et aident à comprendre l'erreur) ; tout le reste est réduit à son point de départ.
         t = Regex.Replace(t, @"(?i)(?:[a-z]:\\|\\\\)[^""'«»\r\n]*", m =>
@@ -80,6 +95,77 @@ public static partial class Feedback
         // Prénom + nom de famille cité dans le texte (listes de l'Insee) : remplacé, le reste du message est gardé
         t = PersonNames.MaskFullNames(t);
         return t.Length > MaxText ? t[..MaxText] + "…" : t;
+    }
+
+    /// <summary>
+    /// Identifiants techniques qui désignent ce PC, ce compte ou ce réseau : adresse d'une page (seul le site est
+    /// gardé), chemins écrits avec des barres obliques, identifiant de compte Windows (SID), identifiants uniques
+    /// (GUID : disque, appareil…), adresses MAC et IP. Ils permettraient de relier entre eux des retours de mois
+    /// différents, alors que l'identifiant d'installation change chaque mois.
+    /// </summary>
+    public static string MaskIdentifiers(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return text ?? "";
+        // Adresse d'une page : le site seulement (le chemin et les paramètres peuvent contenir un nom ou un jeton)
+        var t = Regex.Replace(text, @"(?i)\b(https?|ftp)://([^/\s""'«»?#]+)[^\s""'«»]*", m =>
+            m.Length > m.Groups[1].Length + 3 + m.Groups[2].Length ? $"{m.Groups[1].Value}://{m.Groups[2].Value}/…" : m.Value);
+        // « C:/Users/… » et « file:///C:/… » : remis sous la forme habituelle, nettoyée ensuite comme les autres chemins
+        t = Regex.Replace(t, @"(?i)(?<![\w/])(?:file:/{2,3})?([a-z]):/([^\s""'«»]*)", m => m.Groups[1].Value + @":\" + m.Groups[2].Value.Replace('/', '\\'));
+        t = Regex.Replace(t, @"(?i)\bS-1-\d{1,3}(-\d+){1,14}\b", "%SID%");
+        t = Regex.Replace(t, @"\{?\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b\}?", "%GUID%");
+        t = Regex.Replace(t, @"(?i)\b[0-9a-f]{2}([-:])[0-9a-f]{2}(\1[0-9a-f]{2}){4}\b", "%MAC%");
+        // IPv6 : forme abrégée (« :: ») ou au moins cinq groupes (une heure « 12:30:45 » n'en a que trois)
+        t = Regex.Replace(t, @"(?i)(?<![\w:%])(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}(?![\w:])", m =>
+            m.Value.Contains("::") && m.Length >= 3 || m.Value.Split(':').Length >= 5 ? "%IP%" : m.Value);
+        // IPv4 (sauf l'adresse locale 127.0.0.1, qui ne désigne personne)
+        t = Regex.Replace(t, @"(?<![\d.])(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?![\d.])", m =>
+            m.Groups.Values.Skip(1).All(g => int.Parse(g.Value) <= 255) && m.Groups[1].Value != "127" ? "%IP%" : m.Value);
+        return MaskPersonalNumbers(t);
+    }
+
+    /// <summary>
+    /// Numéros et coordonnées qui désignent une personne, en France, en Europe et ailleurs : IBAN, numéro de carte
+    /// bancaire (contrôle de Luhn), numéro de sécurité sociale français, téléphone (international « +… » ou national),
+    /// adresse postale (formes française, anglaise, allemande, italienne, espagnole, portugaise), et tout autre nombre de 11 chiffres ou plus
+    /// (SIRET, numéro de client, de contrat…). Les codes d'erreur (0x…, nombres négatifs) sont gardés.
+    /// </summary>
+    public static string MaskPersonalNumbers(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return text ?? "";
+        var t = Regex.Replace(text, @"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,3})?\b", "%IBAN%");
+        t = Regex.Replace(t, @"(?<![\w.-])\d(?:[ -]?\d){12,18}(?![\w.])", m => Luhn(m.Value) ? "%CARTE%" : m.Value);
+        t = Regex.Replace(t, @"(?<![\w.-])[12] ?\d{2} ?(?:0[1-9]|1[0-2]|[2-9]\d) ?(?:\d{2}|2A|2B) ?\d{3} ?\d{3}(?: ?\d{2})?(?![\w.])", "%NIR%");
+        // Téléphones : « +33 6 12 34 56 78 », « +1 (555) 123-4567 » (8 à 15 chiffres), « 06 12 34 56 78 », « 0612345678 »
+        t = Regex.Replace(t, @"(?<![\w+])\+\d{1,3}(?:[ .-]?\(?\d{1,4}\)?){2,6}(?![\w])", m =>
+        {
+            int digits = m.Value.Count(char.IsDigit);
+            return digits is >= 8 and <= 15 ? "%TELEPHONE%" : m.Value;
+        });
+        t = Regex.Replace(t, @"(?<![\w.+-])0[1-9](?:[ .-]?\d{2}){4}(?![\w.])", "%TELEPHONE%");
+        // Adresse postale à la française : « 12 rue de la Paix », « 3 bis avenue… », suite de la ligne
+        t = Regex.Replace(t, @"(?i)(?<![\p{L}\p{N}_])\d{1,4}(?: ?(?:bis|ter|[a-d]))?,? +(?:rue|avenue|av\.|boulevard|bd|chemin|all[ée]e|impasse|place|quai|route|cours|square|lotissement|r[ée]sidence|lieu-dit)(?![\p{L}\p{N}_])[^\r\n,;]{0,60}", "%ADRESSE%");
+        // À l'anglaise (« 10 Downing Street »), à l'allemande (« Hauptstraße 3 »), à l'italienne, l'espagnole ou la portugaise (« Via Roma 10 »)
+        t = Regex.Replace(t, @"(?<![\p{L}\p{N}_])\d{1,5}[A-Za-z]? +(?:\p{Lu}[\p{L}'-]+ +){1,3}(?:Street|St\.|Road|Rd\.?|Avenue|Ave\.?|Lane|Ln\.?|Drive|Dr\.|Way|Boulevard|Blvd\.?|Court|Ct\.|Place|Square|Terrace|Close|Crescent)(?![\p{L}\p{N}_])", "%ADRESSE%");
+        t = Regex.Replace(t, @"(?<![\p{L}\p{N}_])\p{Lu}[\p{L}-]*(?:straße|strasse|str\.|weg|platz|gasse|allee|ring|damm) +\d{1,4}[a-z]?(?![\p{L}\p{N}_])", "%ADRESSE%");
+        t = Regex.Replace(t, @"(?<![\p{L}\p{N}_])(?:Via|Viale|Piazza|Corso|Calle|Avenida|Plaza|Carrer|Rua) +[\p{L}' .-]{2,40}?,? +\d{1,4}(?![\p{L}\p{N}_])", "%ADRESSE%");
+        // Tout autre long nombre (11 chiffres et plus, espaces permis)
+        t = Regex.Replace(t, @"(?<![\w.-])\d(?: ?\d){10,}(?![\w.])", "%NUMERO%");
+        return t;
+    }
+
+    /// <summary>Contrôle de Luhn (numéros de carte bancaire).</summary>
+    internal static bool Luhn(string number)
+    {
+        var digits = number.Where(char.IsDigit).Select(c => c - '0').ToArray();
+        if (digits.Length is < 13 or > 19) return false;
+        int sum = 0;
+        for (int i = 0; i < digits.Length; i++)
+        {
+            int d = digits[digits.Length - 1 - i];
+            if (i % 2 == 1) { d *= 2; if (d > 9) d -= 9; }
+            sum += d;
+        }
+        return sum % 10 == 0;
     }
 
     /// <summary>Pile d'appels réduite aux méthodes de Centre PC (sans chemins de fichiers ni numéros de ligne).</summary>
@@ -170,8 +256,15 @@ public static partial class Feedback
 
     private static List<FeedbackEvent> LoadLocked()
     {
-        try { if (File.Exists(QueuePath)) return JsonSerializer.Deserialize<List<FeedbackEvent>>(File.ReadAllText(QueuePath)) ?? new(); } catch { }
+        try { if (File.Exists(QueuePath)) return Fresh(JsonSerializer.Deserialize<List<FeedbackEvent>>(File.ReadAllText(QueuePath)), DateTime.Now); } catch { }
         return new();
+    }
+
+    /// <summary>Retours de moins de <see cref="KeepDays"/> jours (un retour jamais envoyé n'est pas gardé indéfiniment).</summary>
+    public static List<FeedbackEvent> Fresh(IEnumerable<FeedbackEvent> events, DateTime now)
+    {
+        var limit = now.Date.AddDays(-KeepDays).ToString("yyyy-MM-dd");
+        return (events ?? Enumerable.Empty<FeedbackEvent>()).Where(e => e != null && string.CompareOrdinal(e.Jour ?? "", limit) >= 0).ToList();
     }
 
     public static List<FeedbackEvent> Queue() { lock (Gate) return LoadLocked(); }
@@ -187,11 +280,46 @@ public static partial class Feedback
         var month = now.ToString("yyyy-MM");
         if (Settings.Current.FeedbackInstallId == null || Settings.Current.FeedbackIdMonth != month)
         {
+            // L'ancien identifiant reste connu de ce PC seulement, le temps de la conservation (90 jours) : il permet
+            // d'effacer aussi ses retours si l'accord est retiré
+            if (Settings.Current.FeedbackInstallId != null)
+                Settings.Current.FeedbackPastIds = (Settings.Current.FeedbackPastIds ?? new()).Append(Settings.Current.FeedbackInstallId).TakeLast(3).ToList();
             Settings.Current.FeedbackInstallId = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
             Settings.Current.FeedbackIdMonth = month;
             Settings.Save();
         }
         return Settings.Current.FeedbackInstallId;
+    }
+
+    // ------------------------------------------------------------------ effacement
+    /// <summary>Adresse du service d'effacement (même service que l'envoi).</summary>
+    public static string EraseEndpoint => CanSend ? Endpoint[..Endpoint.LastIndexOf('/')] + "/effacement" : null;
+
+    /// <summary>
+    /// Demande au service d'effacer les retours déjà envoyés sous les identifiants en attente (accord retiré). Sans
+    /// connexion, la demande est refaite au prochain démarrage ; les identifiants sont oubliés une fois l'effacement confirmé.
+    /// </summary>
+    public static async Task<bool> EraseAsync()
+    {
+        var ids = Settings.Current?.FeedbackEraseIds?.ToList();
+        if (ids == null || ids.Count == 0 || EraseEndpoint == null) return false;
+        try
+        {
+            using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+            var body = JsonSerializer.Serialize(new { installations = ids });
+            using var rs = await http.PostAsync(EraseEndpoint, new System.Net.Http.StringContent(body, Encoding.UTF8, "application/json"));
+            if (!rs.IsSuccessStatusCode) { Log.Info($"Retours : effacement non confirmé (réponse {(int)rs.StatusCode}), nouvel essai plus tard"); return false; }
+            Settings.Current.FeedbackEraseIds = Settings.Current.FeedbackEraseIds.Except(ids).ToList();
+            Settings.Save();
+            LastResult = "Les retours déjà envoyés depuis ce PC ont été effacés.";
+            Log.Info("Retours : effacement confirmé par le service");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Log.Info("Retours : effacement impossible pour l'instant : " + ex.GetType().Name);
+            return false;
+        }
     }
 
     // ------------------------------------------------------------------ envoi

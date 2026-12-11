@@ -23,7 +23,7 @@ public partial class MainWindow
     private void RefreshSettingsPage()
     {
         _settingsInit = true;
-        AutoOnlineCheck.IsChecked = Settings.Current.AutoOnline;
+        AutoOnlineCheck.IsChecked = Settings.Current.OnlineAllowed;
         RemoteCatalogCheck.IsChecked = Settings.Current.RemoteCatalog;
         RemoteCatalogCheck.Visibility = RemoteCatalogStatus.Visibility = RemoteCatalog.Active ? Visibility.Visible : Visibility.Collapsed;
         RemoteCatalogStatus.Text = RemoteCatalog.Current is { } cat ? $"Catalogue du {cat.Date} : {cat.Classement.Count} application(s) reconnue(s)." : "Aucun catalogue reçu pour l'instant.";
@@ -103,8 +103,9 @@ public partial class MainWindow
     {
         if (_settingsInit) return;
         Settings.Current.AutoOnline = AutoOnlineCheck.IsChecked == true;
+        Settings.Current.OnlineAsked = true;
         Settings.Save();
-        if (Settings.Current.AutoOnline) await RunOnlineAsync(silent: true);
+        if (Settings.Current.OnlineAllowed) await RunOnlineAsync(silent: true);
     }
 
     private async void RemoteCatalog_Changed(object sender, RoutedEventArgs e)
@@ -483,8 +484,10 @@ public partial class MainWindow
     private void Feedback_Click(object sender, RoutedEventArgs e)
     {
         Feedback.SetConsent(FeedbackCheck.IsChecked == true);
+        if (!Feedback.Enabled) _ = Feedback.EraseAsync();   // ce qui avait déjà été envoyé
         RefreshFeedbackUi();
-        ShowToast(Feedback.Enabled ? "Merci. Vous pouvez voir à tout moment ce qui serait envoyé." : "Retours désactivés : la file d'attente a été effacée.");
+        ShowToast(Feedback.Enabled ? "Merci. Vous pouvez voir à tout moment ce qui serait envoyé."
+                  : "Retours désactivés : la file d'attente est effacée, et l'effacement de ce qui avait déjà été envoyé est demandé.");
     }
 
     private void FeedbackView_Click(object sender, RoutedEventArgs e)
