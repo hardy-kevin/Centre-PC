@@ -1,4 +1,5 @@
 using System;
+using System.Net.Http;
 using System.Net.NetworkInformation;
 using System.Threading.Tasks;
 using CentrePC.Core;
@@ -82,4 +83,70 @@ public class RetoursCorrectionsTests
     [InlineData(null, null, null)]
     public void Application_integree_a_Windows_reconnue_quelle_que_soit_la_langue(string target, string context, string expected) =>
         Assert.Equal(expected, Settings.InboxPackageCategory(target, context));
+
+    [Fact]
+    public void Pc_hors_connexion_pas_une_erreur_de_recherche()
+    {
+        var dns = new HttpRequestException("Nieznany host. (flathub.org:443)", new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.HostNotFound));
+        Assert.True(OnlineClassifier.IsNetworkUnavailable(dns));
+        Assert.True(OnlineClassifier.IsNetworkUnavailable(new HttpRequestException(HttpRequestError.NameResolutionError, "DNS")));
+        Assert.True(OnlineClassifier.IsNetworkUnavailable(new TaskCanceledException("délai", new TimeoutException())));
+        // Vraies erreurs : toujours signalées
+        Assert.False(OnlineClassifier.IsNetworkUnavailable(new HttpRequestException("Response status code does not indicate success: 500")));
+        Assert.False(OnlineClassifier.IsNetworkUnavailable(new System.Text.Json.JsonException("réponse illisible")));
+    }
+
+    [Theory]
+    [InlineData("réponse inattendue : Get-WinGetPackage : An error occurred while connecting to the catalog.", true)]
+    [InlineData("réponse inattendue : Get-WinGetPackage : An error occurred while searching for packages: InternalError", true)]
+    [InlineData("réponse inattendue : Import-Module : le module est introuvable", false)]
+    [InlineData(null, false)]
+    public void Panne_connue_du_module_winget(string message, bool expected) =>
+        Assert.Equal(expected, Updates.IsKnownModuleFailure(message));
+
+    [Fact]
+    public void Version_inconnue_de_winget_lue_dans_le_programme()
+    {
+        static System.Collections.Generic.List<WingetUpdate> List(string version) => new()
+        {
+            new WingetUpdate { Name = "Battle.net Setup", Id = "Blizzard.BattleNet", Version = version, Available = "2.0.0.4232" }
+        };
+
+        // Programme installé plus récent que la version proposée : à jour, pas montré
+        var upToDate = List("Unknown");
+        Updates.ResolveUnknownVersions(upToDate, _ => "2.40.1.16044");
+        Assert.True(upToDate[0].Phantom);
+        Assert.Equal("2.40.1.16044", upToDate[0].Version);
+
+        // Programme plus ancien : la mise à jour reste proposée, avec la vraie version
+        var old = List("Unknown");
+        Updates.ResolveUnknownVersions(old, _ => "1.22.0.12040");
+        Assert.False(old[0].Phantom);
+        Assert.Equal("1.22.0.12040", old[0].Version);
+
+        // Programme introuvable : rien ne change
+        var unknown = List("Unknown");
+        Updates.ResolveUnknownVersions(unknown, _ => null);
+        Assert.False(unknown[0].Phantom);
+        Assert.Equal("Unknown", unknown[0].Version);
+
+        // Version connue de winget : pas de lecture du programme
+        var known = List("1.0.0.1");
+        Updates.ResolveUnknownVersions(known, _ => throw new InvalidOperationException("ne doit pas être appelé"));
+        Assert.Equal("1.0.0.1", known[0].Version);
+    }
+
+    [Theory]
+    [InlineData("Battle.net Setup", "Battle.net", true)]
+    [InlineData("Microsoft Visual Studio Code", "Microsoft Visual Studio Code (User)", false)]
+    [InlineData("Git", "Git", true)]
+    public void Noms_rapproches_entre_winget_et_Windows(string a, string b, bool same) =>
+        Assert.Equal(same, Updates.NormalizeAppName(a) == Updates.NormalizeAppName(b));
+
+    [Theory]
+    [InlineData("2.40.1.16044", "2.0.0.4232", 1)]
+    [InlineData("26.212.1029.0006", "26.213.1101.0009", -1)]
+    [InlineData("1.148.0", "1.148", 0)]
+    public void Comparaison_de_versions(string a, string b, int sign) =>
+        Assert.Equal(sign, Math.Sign(Updates.CompareVersions(a, b)));
 }

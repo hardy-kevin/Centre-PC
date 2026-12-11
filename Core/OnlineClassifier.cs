@@ -325,8 +325,35 @@ public static class OnlineClassifier
                 state.Incomplete = true;
                 return null;
             }
+            catch (Exception ex) when (IsNetworkUnavailable(ex))
+            {
+                // PC hors connexion ou sans accès au service (DNS, pare-feu, délai dépassé) : pas une erreur de Centre PC.
+                // Recherche marquée incomplète : rien n'est mis en cache, elle sera refaite plus tard.
+                state.Incomplete = true;
+                return null;
+            }
             catch (Exception ex) { Log.Error("Recherche en ligne", ex); return null; }
         }
+    }
+
+    /// <summary>
+    /// Échec dû au réseau de l'utilisateur et non à Centre PC : nom d'hôte introuvable (hors connexion, DNS),
+    /// réseau ou hôte injoignable, connexion refusée ou coupée, délai dépassé.
+    /// </summary>
+    internal static bool IsNetworkUnavailable(Exception ex)
+    {
+        for (var e = ex; e != null; e = e.InnerException)
+        {
+            if (e is HttpRequestException h && h.HttpRequestError is HttpRequestError.NameResolutionError or HttpRequestError.ConnectionError
+                    or HttpRequestError.ProxyTunnelError or HttpRequestError.SecureConnectionError) return true;
+            if (e is System.Net.Sockets.SocketException s && s.SocketErrorCode is System.Net.Sockets.SocketError.HostNotFound
+                    or System.Net.Sockets.SocketError.TryAgain or System.Net.Sockets.SocketError.NoData
+                    or System.Net.Sockets.SocketError.NetworkUnreachable or System.Net.Sockets.SocketError.NetworkDown
+                    or System.Net.Sockets.SocketError.HostUnreachable or System.Net.Sockets.SocketError.ConnectionRefused
+                    or System.Net.Sockets.SocketError.ConnectionReset or System.Net.Sockets.SocketError.TimedOut) return true;
+            if (e is TaskCanceledException && e.InnerException is TimeoutException) return true;   // délai de HttpClient dépassé
+        }
+        return false;
     }
 
     // ------------------------------------------------------------------ limites des services

@@ -83,9 +83,114 @@ public static class Updates
             list = ParseWinget(output);
         }
         list = list.Where(u => !Settings.Current.WingetExclusions.Contains(u.Id, StringComparer.OrdinalIgnoreCase)).ToList();
+        // Version installée que winget ne connaît pas (« Unknown ») : lue dans le programme lui-même
+        ResolveUnknownVersions(list);
         // Déjà installées mais mal lues par winget : l'application est à jour, on ne la montre pas
         MarkPhantoms(list);
         return list.Where(u => !u.Phantom).ToList();
+    }
+
+    /// <summary>
+    /// Certains logiciels ne déclarent pas leur version à Windows (Battle.net, par exemple) : winget l'affiche « Unknown »
+    /// et propose sans fin de les mettre à jour. La version est alors lue dans le programme installé (version du fichier) :
+    /// déjà égale ou plus récente que la version proposée, le logiciel est à jour et n'est pas montré ; plus ancienne,
+    /// la mise à jour reste proposée, avec la vraie version. Introuvable : rien ne change (« Unknown »).
+    /// </summary>
+    internal static void ResolveUnknownVersions(List<WingetUpdate> list, Func<string, string> localVersion = null)
+    {
+        localVersion ??= LocalVersionFromUninstallKeys;
+        foreach (var u in list)
+        {
+            if (!IsUnknownVersion(u.Version)) continue;
+            string local;
+            try { local = localVersion(u.Name); }
+            catch (Exception ex) { Log.Error("Version installée de " + u.Id, ex); continue; }
+            if (string.IsNullOrWhiteSpace(local)) continue;
+            u.Version = local;
+            if (CompareVersions(local, u.Available) >= 0) { u.Phantom = true; u.Selected = false; }
+        }
+    }
+
+    internal static bool IsUnknownVersion(string v) =>
+        string.IsNullOrWhiteSpace(v) || Regex.IsMatch(v.Trim(), @"^(unknown|inconnue?|-+|\?)$", RegexOptions.IgnoreCase);
+
+    /// <summary>Compare deux versions chiffre par chiffre (« 2.40.1.16044 » &gt; « 2.0.0.4232 ») ; parties absentes = 0.</summary>
+    internal static int CompareVersions(string a, string b)
+    {
+        static long[] Parts(string s) => Regex.Matches(s ?? "", @"\d+").Take(4)
+            .Select(m => long.TryParse(m.Value, out var n) ? n : long.MaxValue).ToArray();
+        var x = Parts(a); var y = Parts(b);
+        for (int i = 0; i < Math.Max(x.Length, y.Length); i++)
+        {
+            long p = i < x.Length ? x[i] : 0, q = i < y.Length ? y[i] : 0;
+            if (p != q) return p.CompareTo(q);
+        }
+        return 0;
+    }
+
+    /// <summary>Nom simplifié pour rapprocher le nom vu par winget et celui de Windows (« Battle.net Setup » = « Battle.net »).</summary>
+    internal static string NormalizeAppName(string s) =>
+        Regex.Replace(Regex.Replace((s ?? "").ToLowerInvariant(), @"\b(setup|installer|install|launcher|x64|x86|64-bit|32-bit)\b", ""), @"[^\p{L}\p{N}]", "");
+
+    /// <summary>
+    /// Version du programme installé sous ce nom, d'après les « Programmes et fonctionnalités » de Windows : version
+    /// déclarée si elle existe, sinon version du fichier du programme (icône déclarée, ou programme du même nom dans
+    /// son dossier d'installation). Null si rien n'est trouvé.
+    /// </summary>
+    private static string LocalVersionFromUninstallKeys(string name)
+    {
+        var wanted = NormalizeAppName(name);
+        if (wanted.Length < 3) return null;
+        foreach (var hive in new[] { RegistryHive.LocalMachine, RegistryHive.CurrentUser })
+            foreach (var view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
+            {
+                using var root = RegistryKey.OpenBaseKey(hive, view);
+                using var uninstall = root.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall");
+                if (uninstall == null) continue;
+                foreach (var sub in uninstall.GetSubKeyNames())
+                {
+                    using var k = uninstall.OpenSubKey(sub);
+                    var display = k?.GetValue("DisplayName") as string;
+                    if (display == null || NormalizeAppName(display) != wanted) continue;
+                    if (k.GetValue("DisplayVersion") is string declared && !IsUnknownVersion(declared)) return declared.Trim();
+                    foreach (var exe in ProgramCandidates(k, display))
+                    {
+                        var v = FileVersionOf(exe);
+                        if (v != null) return v;
+                    }
+                }
+            }
+        return null;
+    }
+
+    private static IEnumerable<string> ProgramCandidates(RegistryKey k, string display)
+    {
+        if (k.GetValue("DisplayIcon") is string icon)
+        {
+            var path = Regex.Replace(icon.Trim(), @",\s*-?\d+$", "").Trim('"', ' ');
+            if (path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) yield return path;
+        }
+        if (k.GetValue("InstallLocation") is string dir && dir.Trim('"', ' ').Length > 0)
+        {
+            dir = dir.Trim('"', ' ');
+            yield return Path.Combine(dir, display + ".exe");
+            yield return Path.Combine(dir, display + " Launcher.exe");
+        }
+    }
+
+    private static string FileVersionOf(string path)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(path) || !File.Exists(path)) return null;
+            var fvi = FileVersionInfo.GetVersionInfo(path);
+            if (fvi.FileMajorPart > 0 || fvi.FileMinorPart > 0)
+                return $"{fvi.FileMajorPart}.{fvi.FileMinorPart}.{fvi.FileBuildPart}.{fvi.FilePrivatePart}";
+            var text = fvi.ProductVersion ?? fvi.FileVersion;
+            var m = Regex.Match(text ?? "", @"\d+(\.\d+){1,3}");
+            return m.Success ? m.Value : null;
+        }
+        catch { return null; }
     }
 
     /// <summary>
@@ -204,10 +309,18 @@ public static class Updates
         catch (Exception ex)
         {
             _moduleUnavailable = true;   // pas de nouvel essai pendant cette session : on passe par l'outil winget
-            Log.Error("Module winget (repli sur la lecture du texte de winget)", ex);
+            // Catalogue de winget injoignable ou en panne : connu, sans lien avec Centre PC, et le repli prend le relais
+            if (IsKnownModuleFailure(ex.Message)) Log.Info("Module winget indisponible (catalogue injoignable), repli sur l'outil winget");
+            else Log.Error("Module winget (repli sur la lecture du texte de winget)", ex);
             return null;
         }
     }
+
+    /// <summary>Panne connue du module winget, côté catalogue (réseau, source winget en erreur) : rien à corriger dans Centre PC.</summary>
+    internal static bool IsKnownModuleFailure(string message) =>
+        !string.IsNullOrEmpty(message) && Regex.IsMatch(message,
+            @"error occurred while (connecting to the catalog|searching for packages)|InternalError|0x8A15000[0-9A-F]|catalog.*(unavailable|failed)",
+            RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
 
     /// <summary>Lit le tableau de « winget upgrade » (colonnes Nom / ID / Version / Disponible / Source).</summary>
     public static List<WingetUpdate> ParseWinget(string output)

@@ -123,6 +123,28 @@ public static partial class DeviceHealth
     };
 
     // ------------------------------------------------------------------ outils communs
+    /// <summary>
+    /// Comme <see cref="Query"/>, mais renvoie null quand Windows refuse la lecture (« Échec générique », fournisseur en
+    /// panne, appel annulé) au lieu de la signaler comme une erreur de Centre PC : l'appelant explique le problème à l'utilisateur.
+    /// </summary>
+    private static List<ManagementBaseObject> QueryOrNull(string wql)
+    {
+        for (int attempt = 0; ; attempt++)
+            try
+            {
+                using var s = new ManagementObjectSearcher(wql);
+                return s.Get().Cast<ManagementBaseObject>().ToList();
+            }
+            catch (ManagementException ex) when (ex.ErrorCode is ManagementStatus.Failed or ManagementStatus.CallCanceled
+                                                  or ManagementStatus.ProviderFailure or ManagementStatus.ProviderLoadFailure)
+            {
+                if (attempt == 0) { Thread.Sleep(500); continue; }
+                Log.Info($"Périphériques : lecture refusée par Windows ({ex.ErrorCode}) : {wql}");
+                return null;
+            }
+            catch (Exception ex) { Log.Error("Périphériques : " + wql, ex); return new(); }
+    }
+
     private static List<ManagementBaseObject> Query(string wql, string scope = null)
     {
         for (int attempt = 0; ; attempt++)
@@ -627,8 +649,9 @@ public static partial class DeviceHealth
             Key = "printers", Title = "Imprimantes", Glyph = "\uE749", Color = "#06B6D4", SettingsUri = "ms-settings:printers",
             Software = new[] { "HP Smart::hp", "Epson::epson", "Canon::canon", "Brother::brother", "Samsung Printer::samsung", "Kyocera::kyocera", "Lexmark::lexmark", "Xerox::xerox" }
         };
-        var printers = Query("SELECT Name, Default, WorkOffline, DetectedErrorState, PrinterStatus FROM Win32_Printer")
-            .Where(p => !VirtualPrinter.IsMatch(Str(p, "Name") ?? "")).ToList();
+        var all = QueryOrNull("SELECT Name, Default, WorkOffline, DetectedErrorState, PrinterStatus FROM Win32_Printer");
+        if (all == null) return PrintersUnreadable(c);
+        var printers = all.Where(p => !VirtualPrinter.IsMatch(Str(p, "Name") ?? "")).ToList();
         if (printers.Count == 0) return null;   // aucune imprimante réelle : pas de carte
         var jobs = Query("SELECT Name FROM Win32_PrintJob").Select(j => Str(j, "Name")?.Split(',')[0].Trim()).Where(n => n != null).ToList();
         foreach (var p in printers)
@@ -648,6 +671,36 @@ public static partial class DeviceHealth
                 c.Issues.Add(new DeviceIssue { Level = DeviceStatus.Info, Text = $"{waiting} document(s) attendent sur {name} : s'ils sont bloqués, annulez-les depuis la file d'attente.", Actions = { queue } });
         }
         c.Headline = c.Issues.Count == 0 ? (printers.Count == 1 ? "Imprimante prête." : $"{printers.Count} imprimantes prêtes.") : "Une imprimante demande votre attention.";
+        return c;
+    }
+
+    /// <summary>
+    /// Windows refuse de lister les imprimantes (« Échec générique ») : service d'impression arrêté, ou pilote
+    /// d'imprimante défaillant. La carte l'explique au lieu de disparaître comme s'il n'y avait aucune imprimante.
+    /// </summary>
+    private static DeviceCard PrintersUnreadable(DeviceCard c)
+    {
+        var spooler = Query("SELECT State, StartMode FROM Win32_Service WHERE Name = 'Spooler'").FirstOrDefault();
+        var state = spooler == null ? null : Str(spooler, "State");
+        c.Headline = "Impossible de lire les imprimantes.";
+        if (state != null && !state.Equals("Running", StringComparison.OrdinalIgnoreCase))
+        {
+            bool disabled = string.Equals(Str(spooler, "StartMode"), "Disabled", StringComparison.OrdinalIgnoreCase);
+            c.Issues.Add(new DeviceIssue
+            {
+                Text = $"Le service d'impression de Windows est arrêté{(disabled ? " et désactivé" : "")} : aucune imprimante ne peut fonctionner. "
+                     + (disabled ? "Réactivez le service « Spouleur d'impression » (démarrage automatique)." : "Redémarrez le PC ; si le problème revient, démarrez le service « Spouleur d'impression »."),
+                Actions = { new DeviceAction { Label = "Services de Windows", Glyph = "\uE713", Uri = "services.msc" } }
+            });
+        }
+        else
+        {
+            c.Issues.Add(new DeviceIssue
+            {
+                Text = "Windows n'arrive pas à lire la liste des imprimantes : un pilote d'imprimante est probablement défaillant. Supprimez l'imprimante concernée, puis ajoutez-la de nouveau.",
+                Actions = { new DeviceAction { Label = "Imprimantes", Glyph = "\uE749", Uri = "ms-settings:printers" } }
+            });
+        }
         return c;
     }
 
