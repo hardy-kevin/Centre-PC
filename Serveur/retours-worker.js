@@ -16,7 +16,8 @@
 // Liaisons attendues (voir LISEZMOI.md) : DB = base D1.
 
 import NOMS from "./noms-donnees.js";   // produit par Outils/listes-noms.ps1 (prénoms et noms de l'Insee, éditeurs connus)
-import { getListes, protegerNoms } from "./filtres.js";
+import LIEUX from "./lieux-donnees.js";   // produit par Outils/listes-lieux.ps1 (communes de France, grandes villes du monde)
+import { getListes, getLieux, protegerNoms } from "./filtres.js";
 
 const MAX_BODY = 64 * 1024;        // octets
 const MAX_EVENTS = 200;            // par envoi
@@ -98,6 +99,7 @@ export default {
     const insert = env.DB.prepare(
       "INSERT OR IGNORE INTO retours (installation, empreinte, jour, recu, type, version, windows, donnees) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
     const L = await getListes(NOMS);
+    const P = await getLieux(LIEUX);
     const batch = [];
     for (const e of body.evenements.slice(0, MAX_EVENTS)) {
       if (reste <= 0) break;
@@ -111,7 +113,7 @@ export default {
         const allowed = ENUMS[type + "." + k];
         donnees[k] = allowed && !allowed.includes(v) ? "" : v;
       }
-      if (!protegerNoms(L, type, donnees)) continue;   // cite une personne : rien n'est stocké
+      if (!protegerNoms(L, type, donnees, P)) continue;   // cite une personne : rien n'est stocké
       batch.push(insert.bind(installation, empreinte, jour, jourServeur, type, text(e?.Version, 20), text(e?.Windows, 30), JSON.stringify(donnees)));
       reste--;
     }

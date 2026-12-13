@@ -1,0 +1,270 @@
+{
+ "_lisez-moi": [
+  "Cas d'essai communs aux filtres de confidentialité de l'application (Core/*.cs) et du service des retours (Serveur/filtres.js).",
+  "Vérifiés par Tests/CentrePC.Tests/FiltresCommunsTests.cs et par Outils/verifier-filtres.mjs (Atelier : « Compiler et tester »).",
+  "Ajouter ici chaque nouvelle règle : un cas qui passe d'un côté et pas de l'autre signale une règle oubliée.",
+  "Listes : mots déjà repliés (minuscules, sans accents, sigma final remplacé), comme dans noms.gz et lieux.gz.",
+  "application : [nom, jamais envoyé ?] ; editeur : [éditeur, vidé ?] ; erreur : [message, message nettoyé]."
+ ],
+ "listes": {
+  "prenoms": [
+   "camille",
+   "lea",
+   "jean",
+   "pierre",
+   "marie",
+   "kevin",
+   "max",
+   "thomas",
+   "david",
+   "иван",
+   "민준",
+   "太郎",
+   "伟",
+   "νικοσ"
+  ],
+  "noms": [
+   "martin",
+   "durand",
+   "dupont",
+   "fontaine",
+   "payne",
+   "thomas",
+   "bernard",
+   "иванов",
+   "김",
+   "山田",
+   "王",
+   "παπαδοπουλοσ"
+  ],
+  "editeurs": [],
+  "lieux": [
+   "nantes",
+   "brest",
+   "lyon",
+   "paris"
+  ]
+ },
+ "application": [
+  [
+   "Jean Dupont",
+   true
+  ],
+  [
+   "DUPONT Jean",
+   true
+  ],
+  [
+   "Иван Иванов",
+   true
+  ],
+  [
+   "ΝΙΚΟΣ ΠΑΠΑΔΟΠΟΥΛΟΣ",
+   true
+  ],
+  [
+   "김민준의 게임",
+   true
+  ],
+  [
+   "山田太郎",
+   true
+  ],
+  [
+   "王伟",
+   true
+  ],
+  [
+   "Notes de J. Zorglub",
+   true
+  ],
+  [
+   "Photos de Léa",
+   true
+  ],
+  [
+   "Jeu de Kevin",
+   true
+  ],
+  [
+   "Nantes",
+   true
+  ],
+  [
+   "Mairie de Brest",
+   true
+  ],
+  [
+   "Lyon Métropole",
+   true
+  ],
+  [
+   "Muslim Pro",
+   true
+  ],
+  [
+   "Mi Embarazo",
+   true
+  ],
+  [
+   "Psychology Today",
+   true
+  ],
+  [
+   "Appli 06 12 34 56 78",
+   true
+  ],
+  [
+   "Contact jean@exemple.fr",
+   true
+  ],
+  [
+   "Spotify",
+   false
+  ],
+  [
+   "Microsoft Edge",
+   false
+  ],
+  [
+   "계산기",
+   false
+  ],
+  [
+   "사진",
+   false
+  ],
+  [
+   "Age of Empires",
+   false
+  ],
+  [
+   "Logitech G HUB",
+   false
+  ],
+  [
+   "Steam",
+   false
+  ],
+  [
+   "Musique pour Zorglub",
+   false
+  ],
+  [
+   "Max Payne",
+   true
+  ],
+  [
+   "Maximum Durand",
+   false
+  ],
+  [
+   "Orange",
+   false
+  ]
+ ],
+ "editeur": [
+  [
+   "Greson Parichha",
+   true
+  ],
+  [
+   "HIMANSHU MALVIYA",
+   true
+  ],
+  [
+   "DavidXanatos",
+   true
+  ],
+  [
+   "주식회사 이스트소프트",
+   true
+  ],
+  [
+   "Jean Dupont",
+   true
+  ],
+  [
+   "Dupont",
+   true
+  ],
+  [
+   "Ville de Lyon",
+   true
+  ],
+  [
+   "Rockstar Games",
+   false
+  ],
+  [
+   "Valve Corporation",
+   false
+  ],
+  [
+   "Waves Audio",
+   false
+  ],
+  [
+   "Spotify AB",
+   false
+  ],
+  [
+   "Mozilla",
+   false
+  ],
+  [
+   "Microsoft Corporation",
+   false
+  ],
+  [
+   "Dupont SARL",
+   false
+  ]
+ ],
+ "erreur": [
+  [
+   "Fichier de 김민준 et J. Zorglub introuvable",
+   "Fichier de %NOM% et %NOM% introuvable"
+  ],
+  [
+   "Dossier Иван Иванов absent",
+   "Dossier %NOM% absent"
+  ],
+  [
+   "Compte de Jean Dupont bloqué",
+   "Compte de %NOM% bloqué"
+  ],
+  [
+   "Appelez le +33 6 12 34 56 78",
+   "Appelez le %TELEPHONE%"
+  ],
+  [
+   "Hôte 192.168.1.20:443 injoignable",
+   "Hôte %IP%:443 injoignable"
+  ],
+  [
+   "IBAN FR76 3000 6000 0112 3456 7890 189 refusé",
+   "IBAN %IBAN% refusé"
+  ],
+  [
+   "Carte 4111 1111 1111 1111 invalide",
+   "Carte %CARTE% invalide"
+  ],
+  [
+   "Livraison au 12 rue de la Paix, Paris",
+   "Livraison au %ADRESSE%, Paris"
+  ],
+  [
+   "Écrire à jean.dupont@exemple.fr",
+   "Écrire à %EMAIL%"
+  ],
+  [
+   "GET https://api.github.com/repos/a/b?token=abc échoue",
+   "GET https://api.github.com/… échoue"
+  ],
+  [
+   "Erreur 0x80070005 à 12:30:45",
+   "Erreur 0x80070005 à 12:30:45"
+  ]
+ ]
+}

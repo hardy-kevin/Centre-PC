@@ -101,3 +101,6 @@ $utf8 = New-Object Text.UTF8Encoding($false)
 [IO.File]::WriteAllText((Join-Path $sortie 'rapport.md'), $texte, $utf8)
 [IO.File]::WriteAllText((Join-Path $sortie "rapport-$(Get-Date -Format 'yyyy-MM-dd').md"), $texte, $utf8)
 Write-Host "Rapport écrit : Retours\rapport.md ($($err.Count) erreur(s) distincte(s))"
+# Durées de conservation des copies locales (anciens rapports, sauvegardes de la base)
+. (Join-Path $PSScriptRoot 'retours-conservation.ps1')
+Limiter-RetoursLocaux $racine

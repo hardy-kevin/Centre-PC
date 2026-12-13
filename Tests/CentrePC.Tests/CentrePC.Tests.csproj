@@ -23,6 +23,9 @@
     <EmbeddedResource Include="..\..\CONFIDENTIALITE.md" LogicalName="CONFIDENTIALITE.md" Link="CONFIDENTIALITE.md" />
     <EmbeddedResource Include="..\..\USAGE-PROFESSIONNEL.md" LogicalName="USAGE-PROFESSIONNEL.md" Link="USAGE-PROFESSIONNEL.md" />
     <EmbeddedResource Include="..\..\Catalogue\noms.gz" LogicalName="noms.gz" Link="noms.gz" Condition="Exists('..\..\Catalogue\noms.gz')" />
+    <EmbeddedResource Include="..\..\Catalogue\lieux.gz" LogicalName="lieux.gz" Link="lieux.gz" Condition="Exists('..\..\Catalogue\lieux.gz')" />
+    <!-- Cas d'essai communs avec le service des retours (vérifiés aussi par Outils\verifier-filtres.mjs) -->
+    <EmbeddedResource Include="..\filtres-communs.json" LogicalName="filtres-communs.json" Link="filtres-communs.json" />
     <None Include="..\..\Scripts\maj.ps1" Link="Scripts\maj.ps1" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>

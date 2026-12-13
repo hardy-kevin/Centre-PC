@@ -4,6 +4,7 @@
 #   .\signer.ps1                      catalogue.json : augmente le numéro de version, met la date du jour, signe
 #   .\signer.ps1 -Garder              catalogue.json : signe sans changer le numéro de version
 #   .\signer.ps1 -Fichier noms.gz     liste des prénoms et noms (produite par Outils\listes-noms.ps1) : signe tel quel
+#   .\signer.ps1 -Fichier lieux.gz    liste des lieux (produite par Outils\listes-lieux.ps1) : signe tel quel
 #   .\signer.ps1 -Nom CentrePC-Catalogue-Secours    signe avec la clé de secours (après cle.ps1 -Restaurer … -Nom …)
 param([switch]$Garder, [string]$Nom = 'CentrePC-Catalogue', [string]$Fichier = 'catalogue.json')
 $ErrorActionPreference = 'Stop'
@@ -26,8 +27,10 @@ if ($Fichier -like '*.gz') {
     $octets = [IO.File]::ReadAllBytes($chemin)
     $z = New-Object IO.Compression.GZipStream((New-Object IO.MemoryStream(, $octets)), [IO.Compression.CompressionMode]::Decompress)
     $texte = (New-Object IO.StreamReader($z, [Text.Encoding]::UTF8)).ReadToEnd()
-    if (-not $texte.StartsWith("CentrePC-noms 1`n") -or $texte -notmatch "`nversion=\d{8}`n" -or $texte -notmatch "`n\[prenoms\]`n" -or $texte -notmatch "`n\[noms\]`n") {
-        throw "$Fichier n'a pas le format attendu : regénérez-le avec Outils\listes-noms.ps1."
+    $noms = $texte.StartsWith("CentrePC-noms 1`n") -and $texte -match "`n\[prenoms\]`n" -and $texte -match "`n\[noms\]`n"
+    $lieux = $texte.StartsWith("CentrePC-lieux 1`n") -and $texte -match "`n\[lieux\]`n"
+    if (-not ($noms -or $lieux) -or $texte -notmatch "`nversion=\d{8}`n") {
+        throw "$Fichier n'a pas le format attendu : regénérez-le avec Outils\listes-noms.ps1 ou Outils\listes-lieux.ps1."
     }
     Signer $octets
     Write-Host "$Fichier signé ($([regex]::Match($texte, 'version=(\d{8})').Groups[1].Value)). Publiez $Fichier et $Fichier.sig ensemble."

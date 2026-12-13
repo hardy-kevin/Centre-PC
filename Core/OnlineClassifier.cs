@@ -237,6 +237,7 @@ public static class OnlineClassifier
         if (PersonNames.Available && PersonNames.HasFullName(name)) return false;
         if (Feedback.IsSensitiveName(name)) return false;
         if (Feedback.MaskIdentifiers(name) != name) return false;   // numéro, adresse, identifiant technique
+        if (PlaceNames.IsPlace(name)) return false;                  // nom de lieu
         if (AppKinds.IsPersonalScript(target)) return false;
         if (!string.IsNullOrEmpty(target) && DocumentExtensions.Contains(Path.GetExtension(target))) return false;
         return true;

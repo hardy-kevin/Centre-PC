@@ -79,12 +79,26 @@ const ENTREPRISE = new Set(["inc", "ltd", "llc", "llp", "plc", "sa", "sas", "sas
   "oy", "ab", "as", "kk", "corp", "corporation", "co", "company", "limited", "group", "groupe", "holding", "software", "logiciels", "games", "game",
   "studio", "studios", "technologies", "technology", "tech", "labs", "lab", "interactive", "entertainment", "digital", "media", "systems",
   "solutions", "services", "foundation", "fondation", "association", "project", "team", "community", "electronics", "industries",
-  "international", "network", "networks"]);
+  "international", "network", "networks", "incorporated", "pbc", "pty", "private", "fz", "app", "apps", "mobile", "browser", "audio",
+  "video", "music", "laboratories", "laboratory", "informatique", "web", "cloud", "security", "soft", "consulting", "design", "works",
+  "productions", "publishing", "editions", "edition", "ventures", "partners", "agency", "developer", "developers", "dev"]);
 // Types dont un champ cite une application, un éditeur ou un mot : rien n'est stocké sans les listes
 const AVEC_NOMS = new Set(["classement", "non-reconnue", "presente", "groupe", "mot-cle"]);
 
 const fold = (s) => (s || "").replace(/Œ/g, "OE").replace(/œ/g, "oe").replace(/Æ/g, "AE").replace(/æ/g, "ae").replace(/ß/g, "ss")
-  .normalize("NFD").replace(/\p{Mn}/gu, "").toLowerCase();
+  .normalize("NFD").replace(/\p{Mn}/gu, "").toLowerCase().normalize("NFC").replace(/ς/g, "σ");
+
+// ------------------------------------------------------------------ autres écritures (même règles que PersonNames.cs)
+/** Lettre d'une écriture non latine (cyrillique, grec, arabe, hébreu, indiennes, chinois, japonais, coréen…). */
+const nonLatin = (c) => {
+  const n = c.codePointAt(0);
+  return n >= 0x370 && /\p{L}/u.test(c) && !(n >= 0x1e00 && n <= 0x1eff) && !(n >= 0x2c60 && n <= 0x2c7f)
+    && !(n >= 0xa720 && n <= 0xa7ff) && !(n >= 0xab30 && n <= 0xab6f) && !(n >= 0xff21 && n <= 0xff5a);
+};
+export const autreEcriture = (t) => !!t && [...fold(t)].some(nonLatin);
+/** Idéogrammes chinois, kana japonais, syllabes coréennes : noms écrits sans espace (« 김민준 », « 山田太郎 »). */
+const estCjk = (c) => { const n = c.codePointAt(0); return (n >= 0x4e00 && n <= 0x9fff) || (n >= 0x3400 && n <= 0x4dbf) || (n >= 0x3040 && n <= 0x30ff) || (n >= 0xac00 && n <= 0xd7af); };
+const motCjk = (m) => m.length > 0 && [...m].every(estCjk);
 
 let listes; // { prenoms, noms, editeurs } ou null si le fichier est absent ou illisible
 /** Listes de noms (contenu de noms-donnees.js, gzip en base64) ; chargées une fois. */
@@ -108,46 +122,145 @@ export async function getListes(NOMS) {
   return listes;
 }
 
+/** Mot replié : lettres a-z s'il est en écriture latine, sinon ses lettres (et signes) dans son écriture. */
+export function plierMot(brut) {
+  const f = fold(brut);
+  if (/[a-z]/.test(f)) return f.replace(/[^a-z]/g, "");
+  return f.replace(/[^\p{L}\p{M}]/gu, "");
+}
 function mots(texte) {
   const res = [];
-  for (const m of (texte || "").matchAll(/\p{L}+/gu)) {
-    const f = fold(m[0]).replace(/[^a-z]/g, "");
-    if (f.length >= 3 && !PARTICULES.has(f)) res.push({ index: m.index, length: m[0].length, mot: f });
+  for (const m of (texte || "").matchAll(/[\p{L}\p{M}]+/gu)) {
+    const f = plierMot(m[0]);
+    if ((f.length >= 3 || (motCjk(f) && f.length >= 1)) && !PARTICULES.has(f)) res.push({ index: m.index, length: m[0].length, mot: f });
   }
   return res;
 }
 const paire = (L, a, b) => (L.prenoms.has(a) && L.noms.has(b)) || (L.noms.has(a) && L.prenoms.has(b));
+/**
+ * Nom complet écrit d'un seul tenant en chinois, japonais ou coréen, au début du mot : nom de famille (1 ou 2 signes)
+ * puis prénom (« 김민준 », « 山田太郎 », aussi suivi d'une particule : « 김민준의 »). Renvoie sa longueur, 0 sinon.
+ */
+function nomCjk(L, m) {
+  const c = [...m];
+  if (!motCjk(m)) return 0;
+  const coreen = c[0].codePointAt(0) >= 0xac00;
+  for (let n = Math.min(c.length, 5); n >= 2; n--)
+    for (let k = 1; k <= 2 && k < n; k++) {
+      const p = n - k;
+      if (p < (coreen ? 2 : 1) || p > 3) continue;
+      if (L.noms.has(c.slice(0, k).join("")) && L.prenoms.has(c.slice(k, n).join(""))) return c.slice(0, n).join("").length;
+    }
+  return 0;
+}
+// Initiale(s) suivie(s) d'un nom (« J. Dupont », « J.-P. Martin ») : une personne, même au nom rare
+const INITIALE = /(?<!\p{L})\p{Lu}\.(?:\s?-?\p{Lu}\.)*\s?\p{Lu}\p{Ll}{2,}/gu;
+// Prénom en fin de nom, après « de », « chez », « pour », « by »… (« Photos de Léa », « Jeu de Kevin ») : nom de famille inutile
+const APRES = /(?:^|[\s(])(?:de|d['’]|chez|pour|by|von|di|da)\s*(\p{Lu}\p{Ll}+)\s*$/u;
+function prenomFinal(L, texte) {
+  const m = (texte || "").match(APRES);
+  return !!m && L.prenoms.has(plierMot(m[1]));
+}
 function contientNom(L, texte) {
+  if (!texte) return false;
   const w = mots(texte);
   for (let i = 0; i + 1 < w.length; i++) if (paire(L, w[i].mot, w[i + 1].mot)) return true;
-  return false;
+  if (w.some((x) => nomCjk(L, x.mot))) return true;
+  INITIALE.lastIndex = 0;
+  return INITIALE.test(texte) || prenomFinal(L, texte);
 }
 function masquerNoms(L, texte) {
+  if (!texte) return texte;
   const w = mots(texte), zones = [];
-  for (let i = 0; i + 1 < w.length; i++)
-    if (paire(L, w[i].mot, w[i + 1].mot)) { zones.push([w[i].index, w[i + 1].index + w[i + 1].length]); i++; }
+  for (let i = 0; i < w.length; i++) {
+    if (i + 1 < w.length && paire(L, w[i].mot, w[i + 1].mot)) { zones.push([w[i].index, w[i + 1].index + w[i + 1].length]); i++; }
+    else if (nomCjk(L, w[i].mot)) zones.push([w[i].index, w[i].index + nomCjk(L, w[i].mot)]);
+  }
   let t = texte;
   for (const [a, b] of zones.reverse()) t = t.slice(0, a) + "%NOM%" + t.slice(b);
-  return t;
+  return t.replace(INITIALE, "%NOM%");
 }
 function editeurPersonne(L, editeur) {
   if (!editeur) return false;
   if (contientNom(L, editeur)) return true;
   const tokens = fold(editeur).match(/[a-z0-9]+/g) || [];
   const plat = tokens.join(" ");
-  if (tokens.some((t) => ENTREPRISE.has(t)) || L.editeurs.has(plat) || L.editeurs.has(tokens.join(""))) return false;
+  const connu = L.editeurs.has(plat) || L.editeurs.has(tokens.join(""));
+  // Autre écriture : impossible de distinguer une entreprise d'une personne sans liste : vide, sauf éditeur connu
+  if (autreEcriture(editeur)) return !connu;
+  if (tokens.some((t) => ENTREPRISE.has(t)) || connu) return false;
   const w = tokens.filter((t) => t.length >= 3 && !PARTICULES.has(t) && !/^\d+$/.test(t));
-  return w.length === 1 && (L.noms.has(w[0]) || L.prenoms.has(w[0]));
+  if (w.length === 1 && (L.noms.has(w[0]) || L.prenoms.has(w[0]))) return true;
+  return ressemblePersonne(L, editeur);
+}
+/**
+ * Éditeur de 2 ou 3 mots qui a la forme d'un nom de personne (« Greson Parichha », « HIMANSHU MALVIYA », « DavidXanatos »),
+ * même absent des listes : aucun mot d'entreprise, aucun mot d'un éditeur connu, que des lettres.
+ * Un éditeur réel peut être pris pour une personne : son nom n'est alors pas gardé (moins de données plutôt qu'un risque).
+ */
+function ressemblePersonne(L, editeur) {
+  const separe = editeur.replace(/(?<=\p{Ll})(?=\p{Lu})/gu, " ");
+  const w = separe.split(/\s+/).filter(Boolean);
+  if (w.length < 2 || w.length > 3) return false;
+  if (!w.every((x) => /^\p{Lu}(?:\p{Ll}+|\p{Lu}+)(?:[-'’]\p{Lu}?\p{Ll}+)*$/u.test(x))) return false;
+  const f = w.map(plierMot);
+  if (f.some((x) => ENTREPRISE.has(x) || L.editeurs.has(x))) return false;
+  // Nom collé (« DavidXanatos ») : seulement s'il commence par un prénom
+  if (separe !== editeur && !L.prenoms.has(f[0])) return false;
+  return true;
+}
+
+// ------------------------------------------------------------------ noms de lieux (même règle que Core/PlaceNames.cs)
+const LIEU_PREFIXES = ["mairie de", "mairie d", "ville de", "ville d", "commune de", "commune d", "office de tourisme de", "office de tourisme d",
+  "agglo de", "agglomeration de", "metropole de", "communaute de communes de", "communaute d agglomeration de",
+  "city of", "town of", "stadt", "gemeinde", "comune di", "ayuntamiento de", "cidade de", "prefeitura de"];
+const LIEU_SUFFIXES = ["metropole", "agglo", "agglomeration", "mairie", "ville", "city", "app", "appli", "officiel", "officielle", "mobile",
+  "info", "infos", "tourisme", "tourism", "transports", "bus"];
+const cleLieu = (s) => fold(s).replace(/[^a-z0-9]+/g, " ").trim();
+
+let lieux; // Set des lieux (vide si le fichier manque : la règle ne bloque alors rien)
+/** Liste des lieux (contenu de lieux-donnees.js, gzip en base64) ; chargée une fois. */
+export async function getLieux(LIEUX) {
+  if (lieux !== undefined) return lieux;
+  lieux = new Set();
+  try {
+    if (!LIEUX) return lieux;
+    const bin = Uint8Array.from(atob(LIEUX), (c) => c.charCodeAt(0));
+    const txt = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+    if (!txt.startsWith("CentrePC-lieux 1\n")) return lieux;
+    let dans = false;
+    for (const raw of txt.split("\n")) {
+      const t = raw.trim();
+      if (!t) continue;
+      if (t[0] === "[") { dans = t === "[lieux]"; continue; }
+      if (dans && t.length >= 3 && t.length <= 80) lieux.add(t);
+    }
+    if (lieux.size < 1000) lieux = new Set();
+  } catch { lieux = new Set(); }
+  return lieux;
+}
+
+/** Vrai si le texte entier désigne un lieu (« Nantes », « Mairie de Brest », « Lyon Métropole »). */
+export function estLieu(P, t) {
+  if (!P || !P.size || !t) return false;
+  const k = cleLieu(t);
+  if (k.length < 3) return false;
+  if (P.has(k)) return true;
+  for (const p of LIEU_PREFIXES) if (k.startsWith(p + " ") && P.has(k.slice(p.length + 1))) return true;
+  for (const s of LIEU_SUFFIXES) if (k.endsWith(" " + s) && P.has(k.slice(0, -(s.length + 1)))) return true;
+  return false;
 }
 
 /** Applique les règles de noms à un événement ; renvoie null s'il ne doit pas être stocké. */
-export function protegerNoms(L, type, d) {
+export function protegerNoms(L, type, d, P) {
   if (type === "erreur") { d.etape = nettoyer(d.etape); d.message = nettoyer(d.message); }
   // Logiciel ou mot qui révèle une donnée sensible : rien n'est stocké
   if (sensible(d.application) || sensible(d.mot) || (type === "groupe" && sensible(d.applications))) return null;
   // Nom de logiciel, mot-clé, groupe ou dossier qui contient un numéro, une adresse, un e-mail… : rien n'est stocké
   if (type !== "erreur" && ["application", "mot", "applications", "nom", "chemin"].some((k) => contientIdentifiant(d[k]))) return null;
-  if (d.editeur !== undefined && (sensible(d.editeur) || contientIdentifiant(d.editeur))) d.editeur = "";
+  // Nom de lieu (une application « Nantes » dit où vit la personne)
+  if (type !== "erreur" && (estLieu(P, d.application) || estLieu(P, d.mot))) return null;
+  if (d.editeur !== undefined && (sensible(d.editeur) || contientIdentifiant(d.editeur) || estLieu(P, d.editeur))) d.editeur = "";
   if (AVEC_NOMS.has(type) && !L) return null;
   if (!L) {
     // Erreur reçue alors que les listes manquent : seuls le type et la pile (noms de fonctions) sont gardés

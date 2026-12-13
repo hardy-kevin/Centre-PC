@@ -41,6 +41,8 @@ public static partial class Feedback
         if (IsSensitiveName(name) || IsSensitiveName(publisher)) return false;
         // Numéro, adresse, e-mail, identifiant technique dans le nom : rien
         if (MaskIdentifiers(name) != name) return false;
+        // Nom de lieu (« Nantes », « Mairie de Brest ») : dit où vit la personne
+        if (PlaceNames.IsPlace(name)) return false;
         if (AppKinds.IsHosted(target) || AppKinds.IsPersonalScript(target)) return false;
         if (Regex.IsMatch(name, @"[\w.+-]+@[\w-]+\.|https?://|www\.", RegexOptions.IgnoreCase)) return false;
         if (packaged) return target == null || !target.Contains("_crx_", StringComparison.OrdinalIgnoreCase);   // applis web d'Edge et Chrome
@@ -62,7 +64,7 @@ public static partial class Feedback
     public static string SafePublisher(string publisher)
     {
         var p = Clean(publisher ?? "");
-        if (p.Contains('%') || p.Length > 80 || PersonNames.IsPersonPublisher(p)) return "";
+        if (p.Contains('%') || p.Length > 80 || PersonNames.IsPersonPublisher(p) || PlaceNames.IsPlace(p)) return "";
         return p;
     }
 
@@ -258,7 +260,7 @@ public static partial class Feedback
             var s = Simple(k);
             if (s.Length < 3 || s.Length > 40) continue;
             if (!PersonNames.Available || PersonNames.HasFullName(k)) continue;   // jamais un nom de personne
-            if (IsSensitiveName(k) || MaskIdentifiers(k) != k) continue;
+            if (IsSensitiveName(k) || MaskIdentifiers(k) != k || PlaceNames.IsPlace(k)) continue;
             int hits = installed.Count(i => i.Contains(s));
             if (hits == 0) continue;
             Record("mot-cle", new() { ["categorie"] = SafeCategory(category), ["mot"] = k.Trim().ToLowerInvariant(), ["applications"] = hits.ToString() });

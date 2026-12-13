@@ -106,6 +106,8 @@ public class Config
     public DateTime? CatalogChecked { get; set; }
     /// <summary>Dernière recherche d'une nouvelle liste de prénoms et noms (une fois par mois au plus).</summary>
     public DateTime? NamesChecked { get; set; }
+    /// <summary>Dernière recherche d'une nouvelle liste de lieux (une fois par mois au plus).</summary>
+    public DateTime? PlacesChecked { get; set; }
     public int CatalogVersion { get; set; }
     /// <summary>Retours d'expérience anonymes : null = jamais demandé, false = refusé, true = accepté.</summary>
     public bool? FeedbackConsent { get; set; }

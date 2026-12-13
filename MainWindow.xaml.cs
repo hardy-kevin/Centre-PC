@@ -277,6 +277,9 @@ public partial class MainWindow : Window
         // Listes de prénoms et noms (protection des retours) : une fois par mois au plus, signées comme le catalogue
         try { await PersonNames.RefreshAsync(DateTime.Now); }
         catch (Exception ex) { Log.Error("Listes de noms", ex); }
+        // Liste des lieux (même protection : une application « Nantes » dit où vit la personne)
+        try { await PlaceNames.RefreshAsync(DateTime.Now); }
+        catch (Exception ex) { Log.Error("Liste des lieux", ex); }
     }
 
     // =====================================================================================

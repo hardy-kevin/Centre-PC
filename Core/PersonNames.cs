@@ -35,7 +35,10 @@ public static class PersonNames
         "inc", "ltd", "llc", "llp", "plc", "sa", "sas", "sasu", "sarl", "eurl", "sci", "gmbh", "ag", "kg", "bv", "nv", "srl", "spa", "oy", "ab", "as", "kk",
         "corp", "corporation", "co", "company", "limited", "group", "groupe", "holding", "software", "logiciels", "games", "game", "studio", "studios",
         "technologies", "technology", "tech", "labs", "lab", "interactive", "entertainment", "digital", "media", "systems", "solutions", "services",
-        "foundation", "fondation", "association", "project", "team", "community", "electronics", "industries", "international", "network", "networks"
+        "foundation", "fondation", "association", "project", "team", "community", "electronics", "industries", "international", "network", "networks",
+        "incorporated", "pbc", "pty", "private", "fz", "app", "apps", "mobile", "browser", "audio", "video", "music", "laboratories", "laboratory",
+        "informatique", "web", "cloud", "security", "soft", "consulting", "design", "works", "productions", "publishing", "editions", "edition",
+        "ventures", "partners", "agency", "developer", "developers", "dev"
     };
 
     private static HashSet<string> _first = new(), _last = new(), _known = new();
@@ -56,31 +59,82 @@ public static class PersonNames
         var sb = new StringBuilder(s.Length);
         foreach (var c in s.Normalize(NormalizationForm.FormD))
             if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) sb.Append(c);
-        return sb.ToString().ToLowerInvariant();
+        // Syllabes coréennes recomposées ; sigma final grec ramené au sigma ordinaire (« ΝΙΚΟΣ » = « Νίκος »)
+        return sb.ToString().ToLowerInvariant().Normalize(NormalizationForm.FormC).Replace('ς', 'σ');
     }
+
+    /// <summary>Mot replié : lettres a-z s'il est en écriture latine, sinon ses lettres dans son écriture (« Иван » → « иван »).</summary>
+    public static string FoldWord(string word)
+    {
+        var f = Fold(word);
+        return Regex.IsMatch(f, "[a-z]") ? Regex.Replace(f, "[^a-z]", "") : Regex.Replace(f, @"[^\p{L}\p{M}]", "");
+    }
+
+    /// <summary>Lettre d'une écriture non latine : cyrillique, grec, arabe, hébreu, écritures indiennes, chinois, japonais, coréen…</summary>
+    private static bool IsOtherScript(char c) =>
+        c >= 0x370 && char.IsLetter(c) && !(c >= 0x1E00 && c <= 0x1EFF) && !(c >= 0x2C60 && c <= 0x2C7F)
+        && !(c >= 0xA720 && c <= 0xA7FF) && !(c >= 0xAB30 && c <= 0xAB6F) && !(c >= 0xFF21 && c <= 0xFF5A);
+
+    /// <summary>Le texte contient-il des lettres d'une autre écriture que l'alphabet latin ?</summary>
+    public static bool HasOtherScript(string text) => !string.IsNullOrEmpty(text) && Fold(text).Any(IsOtherScript);
+
+    /// <summary>Idéogrammes chinois, kana japonais, syllabes coréennes : noms écrits sans espace.</summary>
+    private static bool IsCjk(char c) => (c >= 0x4E00 && c <= 0x9FFF) || (c >= 0x3400 && c <= 0x4DBF) || (c >= 0x3040 && c <= 0x30FF) || (c >= 0xAC00 && c <= 0xD7AF);
+    private static bool IsCjkWord(string w) => w.Length > 0 && w.All(IsCjk);
+
+    /// <summary>
+    /// Nom complet écrit d'un seul tenant en chinois, japonais ou coréen, au début du mot : nom de famille (1 ou 2 signes)
+    /// puis prénom (« 김민준 », « 山田太郎 », aussi suivi d'une particule : « 김민준의 »). Renvoie sa longueur, 0 sinon.
+    /// </summary>
+    private static int CjkNameLength(string w)
+    {
+        if (!IsCjkWord(w)) return 0;
+        bool korean = w[0] >= 0xAC00;
+        for (int n = Math.Min(w.Length, 5); n >= 2; n--)
+            for (int k = 1; k <= 2 && k < n; k++)
+            {
+                int p = n - k;
+                if (p < (korean ? 2 : 1) || p > 3) continue;
+                if (_last.Contains(w[..k]) && _first.Contains(w.Substring(k, p))) return n;
+            }
+        return 0;
+    }
+
+    /// <summary>Initiale(s) suivie(s) d'un nom (« J. Dupont », « J.-P. Martin ») : une personne, même au nom rare.</summary>
+    private static readonly Regex Initials = new(@"(?<!\p{L})\p{Lu}\.(?:\s?-?\p{Lu}\.)*\s?\p{Lu}\p{Ll}{2,}", RegexOptions.None, TimeSpan.FromSeconds(1));
+
+    /// <summary>Prénom en fin de nom, après « de », « chez », « pour », « by »… (« Photos de Léa ») : le nom de famille n'est pas utile.</summary>
+    private static readonly Regex FirstNameAtEnd = new(@"(?:^|[\s(])(?:de|d['’]|chez|pour|by|von|di|da)\s*(\p{Lu}\p{Ll}+)\s*$", RegexOptions.None, TimeSpan.FromSeconds(1));
 
     /// <summary>Mots du texte (position, longueur, forme repliée), particules et mots de moins de 3 lettres écartés.</summary>
     private static List<(int index, int length, string word)> Words(string text)
     {
         var res = new List<(int, int, string)>();
-        foreach (Match m in Regex.Matches(text ?? "", @"\p{L}+"))
+        foreach (Match m in Regex.Matches(text ?? "", @"[\p{L}\p{M}]+"))
         {
-            var f = Regex.Replace(Fold(m.Value), "[^a-z]", "");
-            if (f.Length >= 3 && !Particles.Contains(f)) res.Add((m.Index, m.Length, f));
+            var f = FoldWord(m.Value);
+            if ((f.Length >= 3 || IsCjkWord(f)) && !Particles.Contains(f)) res.Add((m.Index, m.Length, f));
         }
         return res;
     }
 
     private static bool IsPair(string a, string b) => (_first.Contains(a) && _last.Contains(b)) || (_last.Contains(a) && _first.Contains(b));
 
-    /// <summary>Le texte contient-il un prénom suivi ou précédé d'un nom de famille ?</summary>
+    /// <summary>
+    /// Le texte contient-il un nom de personne ? Prénom suivi ou précédé d'un nom de famille (dans toutes les écritures
+    /// des listes), nom chinois, japonais ou coréen écrit d'un seul tenant, initiale suivie d'un nom (« J. Dupont »),
+    /// ou prénom en fin de nom (« Photos de Léa »).
+    /// </summary>
     public static bool HasFullName(string text)
     {
         if (!Available || string.IsNullOrWhiteSpace(text)) return false;
         var w = Words(text);
         for (int i = 0; i + 1 < w.Count; i++)
             if (IsPair(w[i].word, w[i + 1].word)) return true;
-        return false;
+        if (w.Any(x => CjkNameLength(x.word) > 0)) return true;
+        if (Initials.IsMatch(text)) return true;
+        var end = FirstNameAtEnd.Match(text);
+        return end.Success && _first.Contains(FoldWord(end.Groups[1].Value));
     }
 
     /// <summary>Remplace chaque paire prénom + nom par %NOM% ; le reste du texte est gardé.</summary>
@@ -89,17 +143,19 @@ public static class PersonNames
         if (!Available || string.IsNullOrWhiteSpace(text)) return text;
         var w = Words(text);
         var spans = new List<(int start, int end)>();
-        for (int i = 0; i + 1 < w.Count; i++)
-            if (IsPair(w[i].word, w[i + 1].word))
+        for (int i = 0; i < w.Count; i++)
+        {
+            if (i + 1 < w.Count && IsPair(w[i].word, w[i + 1].word))
             {
                 spans.Add((w[i].index, w[i + 1].index + w[i + 1].length));
                 i++;
             }
-        if (spans.Count == 0) return text;
+            else if (CjkNameLength(w[i].word) is var n && n > 0) spans.Add((w[i].index, w[i].index + n));
+        }
         var sb = new StringBuilder(text);
         foreach (var (start, end) in spans.OrderByDescending(s => s.start))
             sb.Remove(start, end - start).Insert(start, "%NOM%");
-        return sb.ToString();
+        return Initials.Replace(sb.ToString(), "%NOM%");
     }
 
     /// <summary>Éditeur connu (liste du fichier des noms, organismes des documents, catalogue signé).</summary>
@@ -112,18 +168,36 @@ public static class PersonNames
     }
 
     /// <summary>
-    /// Éditeur qui désigne une personne : paire prénom + nom, ou un seul mot qui est un prénom ou un nom de famille
-    /// (sauf éditeur connu ou forme d'entreprise). Sans listes : vrai (rien n'est envoyé).
+    /// Éditeur qui désigne une personne : nom de personne (voir <see cref="HasFullName"/>), un seul mot qui est un prénom
+    /// ou un nom de famille, ou 2 à 3 mots qui ont la forme d'un nom (« Greson Parichha », « DavidXanatos »), même absents
+    /// des listes ; un éditeur écrit dans une autre écriture que l'alphabet latin, sauf s'il est connu. Un éditeur connu
+    /// ou une forme d'entreprise n'est pas une personne. Sans listes : vrai (rien n'est envoyé).
+    /// Une entreprise peut être prise pour une personne : son nom n'est alors pas envoyé (moins de données plutôt qu'un risque).
     /// </summary>
     public static bool IsPersonPublisher(string publisher)
     {
         if (string.IsNullOrWhiteSpace(publisher)) return false;
         if (!Available) return true;
         if (HasFullName(publisher)) return true;
+        if (HasOtherScript(publisher)) return !IsKnownPublisher(publisher);
         var tokens = Regex.Matches(Fold(publisher), "[a-z0-9]+").Select(m => m.Value).ToList();
         if (tokens.Any(CompanyWords.Contains) || IsKnownPublisher(publisher)) return false;
         var words = tokens.Where(t => t.Length >= 3 && !Particles.Contains(t) && !t.All(char.IsDigit)).ToList();
-        return words.Count == 1 && (_last.Contains(words[0]) || _first.Contains(words[0]));
+        if (words.Count == 1 && (_last.Contains(words[0]) || _first.Contains(words[0]))) return true;
+        return LooksLikePerson(publisher);
+    }
+
+    /// <summary>2 ou 3 mots de lettres, chacun avec une majuscule initiale, sans mot d'un éditeur connu ; nom collé seulement s'il commence par un prénom.</summary>
+    private static bool LooksLikePerson(string publisher)
+    {
+        var split = Regex.Replace(publisher.Trim(), @"(?<=\p{Ll})(?=\p{Lu})", " ");
+        var w = split.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+        if (w.Length < 2 || w.Length > 3) return false;
+        if (!w.All(x => Regex.IsMatch(x, @"^\p{Lu}(?:\p{Ll}+|\p{Lu}+)(?:[-'’]\p{Lu}?\p{Ll}+)*$"))) return false;
+        var f = w.Select(FoldWord).ToList();
+        if (f.Any(x => CompanyWords.Contains(x) || _known.Contains(x))) return false;
+        if (split != publisher.Trim() && !_first.Contains(f[0])) return false;
+        return true;
     }
 
     // ------------------------------------------------------------------ chargement

@@ -35,7 +35,7 @@ function Invoke-Wrangler([string[]]$arguments) {
 if (-not (Get-Command npx -ErrorAction SilentlyContinue)) { throw "Node.js (npx) est introuvable : impossible de déployer le service des retours." }
 
 $schema = Get-Empreinte @('schema.sql')
-$service = Get-Empreinte @('retours-worker.js', 'filtres.js', 'noms-donnees.js', 'wrangler.toml')
+$service = Get-Empreinte @('retours-worker.js', 'filtres.js', 'noms-donnees.js', 'lieux-donnees.js', 'wrangler.toml')
 $etat = $null
 if (Test-Path $etatPath) { try { $etat = Get-Content $etatPath -Raw -Encoding UTF8 | ConvertFrom-Json } catch { } }
 

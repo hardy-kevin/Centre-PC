@@ -1,4 +1,4 @@
-## Centre PC 1.2.18
+## Centre PC 1.2.19
 
-- Bilan du PC : nouveau bouton « Copier un bilan à partager ». Configuration, chiffres clés et points relevés, sans nom ni donnée personnelle, à coller sur un forum ou à envoyer à la personne qui vous aide.
-- Confidentialité renforcée : la recherche en ligne des applications inconnues devient un choix, posé à l'ouverture. Retirer votre accord aux retours anonymes efface aussi ce qui avait déjà été envoyé. Les logiciels liés à la santé, à la religion ou à la vie privée ne sont jamais cités ni cherchés en ligne, les numéros (téléphone, IBAN, carte bancaire…) et les adresses postales sont retirés des erreurs, et le journal ne garde rien plus de 90 jours.
+- Confidentialité : un nom de lieu (une application « Nantes » ou « Mairie de Brest ») n'est plus jamais cité dans les retours anonymes ni cherché en ligne.
+- Confidentialité : les noms de personnes sont aussi reconnus en cyrillique, grec, arabe, chinois, japonais, coréen…, ainsi que les noms rares (« J. Dupont », « Photos de Léa », éditeur au nom d'une personne).

@@ -10,6 +10,8 @@
 #   - Outils\editeurs-connus.txt : marques et éditeurs à ne pas confondre avec une personne.
 #   - Listes internationales (voir plus bas) : prénoms et noms américains (SSA, recensement) et du monde entier
 #     (Wikidata), toutes sous licence CC0. -SansInternational : Insee seulement.
+#   - Wikidata dans les autres écritures (cyrillique, grec, arabe, hébreu, écritures indiennes, chinois, japonais,
+#     coréen…) : mots gardés dans leur écriture (« иван », « 김 », « 민준 »). -SansEcritures : alphabet latin seulement.
 #
 # Produit (seulement si le contenu a changé : pas de nouvelle version pour rien) :
 #   - Catalogue\noms.gz          embarqué dans Centre PC, et publié pour la mise à jour mensuelle (à signer :
@@ -17,12 +19,14 @@
 #   - Serveur\noms-donnees.js    même contenu pour le service des retours (redéployer : wrangler deploy)
 #
 # Format de noms.gz (texte UTF-8 compressé) : une ligne d'en-tête « CentrePC-noms 1 », « version=AAAAMMJJ », puis les
-# sections [prenoms], [noms], [editeurs] : un mot par ligne, en minuscules, sans accents (voir Fold plus bas).
+# sections [prenoms], [noms], [editeurs] : un mot par ligne, en minuscules, sans accents (voir Fold plus bas) ; les mots
+# des autres écritures gardent leurs lettres (signes diacritiques retirés de la même façon).
 param(
     [string]$Dossier,
     [string]$PrenomsUrl = 'https://www.insee.fr/fr/statistiques/fichier/8595130/prenoms-2025-liste_csv.zip',
     [string]$NomsUrl = 'https://www.insee.fr/fr/statistiques/fichier/3536630/noms2008nat_txt.zip',
     [switch]$SansInternational,
+    [switch]$SansEcritures,
     [string]$SsaUrl = 'https://www.ssa.gov/oact/babynames/names.zip',
     [string]$CensusUrl = 'https://www2.census.gov/topics/genealogy/2010surnames/names.zip',
     [string]$WikidataApi = 'https://qlever.dev/api/wikidata',   # anciennement qlever.cs.uni-freiburg.de (redirigé)
@@ -55,7 +59,9 @@ function Fold([string]$s) {
     foreach ($c in $d.ToCharArray()) {
         if ([Globalization.CharUnicodeInfo]::GetUnicodeCategory($c) -ne [Globalization.UnicodeCategory]::NonSpacingMark) { [void]$sb.Append($c) }
     }
-    return $sb.ToString().ToLowerInvariant()
+    # Recomposé ensuite (les syllabes coréennes, décomposées par la forme D, redeviennent un seul signe)
+    # (sigma final grec ramené au sigma ordinaire, comme dans l'appli et le serveur)
+    return $sb.ToString().ToLowerInvariant().Normalize([Text.NormalizationForm]::FormC).Replace([string][char]0x3C2, [string][char]0x3C3)
 }
 
 function Mots([string]$s) {
@@ -232,8 +238,17 @@ function NomsWikidata([string]$propriete) {
     $q = "PREFIX wdt: <http://www.wikidata.org/prop/direct/> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> " +
          "SELECT ?l (COUNT(DISTINCT ?p) AS ?n) WHERE { ?p wdt:$propriete ?x . ?x rdfs:label ?l . FILTER(LANG(?l) = `"en`" || LANG(?l) = `"mul`") } " +
          "GROUP BY ?l HAVING (COUNT(DISTINCT ?p) >= $WikidataMin)"
-    $dest = Join-Path $travail "wikidata-$propriete.tsv"
-    Write-Host "Wikidata ($propriete) : interrogation de QLever..."
+    $texte = RequeteWikidata $q "wikidata-$propriete.tsv" $propriete
+    $set = New-Object 'Collections.Generic.HashSet[string]'
+    foreach ($l in $texte -split "`r?`n" | Select-Object -Skip 1) {
+        if ($l -match '^"(.*)"@') { AjouterMots $set $Matches[1] }
+    }
+    return $set
+}
+
+function RequeteWikidata([string]$q, [string]$fichier, [string]$libelle) {
+    $dest = Join-Path $travail $fichier
+    Write-Host "Wikidata ($libelle) : interrogation de QLever..."
     # Windows PowerShell 5.1 ne suit pas les redirections 308 (service déplacé) : on les suit à la main, au plus 3 fois
     $url = "$WikidataApi" + '?query=' + [Uri]::EscapeDataString($q)
     for ($essai = 0; $essai -lt 4; $essai++) {
@@ -253,9 +268,30 @@ function NomsWikidata([string]$propriete) {
     }
     $texte = Lire $dest
     if (-not $texte.StartsWith('?l')) { throw "Réponse inattendue de Wikidata : $($texte.Substring(0, [Math]::Min(120, $texte.Length)))" }
+    return $texte
+}
+
+# Autres écritures : mêmes règles que PersonNames.FoldWord (appli) et plierMot (serveur). Un mot d'au moins 3 lettres,
+# ou tout mot chinois, japonais ou coréen (« 김 » est un nom de famille) ; les mots en alphabet latin sont déjà couverts.
+function EstCjk([string]$m) { return $m -match '^[\u4E00-\u9FFF\u3400-\u4DBF\u3040-\u30FF\uAC00-\uD7AF]+$' }
+function AjouterMotsEcritures($set, [string]$valeur) {
+    foreach ($m in [regex]::Matches($valeur, '[\p{L}\p{M}]+')) {
+        $f = Fold $m.Value
+        if ($f -match '[a-z]') { continue }
+        $f = $f -replace '[^\p{L}\p{M}]', ''
+        if (($f.Length -ge 3 -or (EstCjk $f)) -and $f -notmatch '[\x00-\u036F]') { [void]$set.Add($f) }
+    }
+}
+$LanguesEcritures = 'ru uk be bg sr mk kk ky tg mn el ka hy he yi ar fa ur ps hi mr ne bn pa gu ta te kn ml si th lo km my am zh ja ko'
+function NomsWikidataEcritures([string]$propriete) {
+    $langues = ($LanguesEcritures -split ' ' | ForEach-Object { "`"$_`"" }) -join ', '
+    $q = "PREFIX wdt: <http://www.wikidata.org/prop/direct/> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> " +
+         "SELECT ?l (COUNT(DISTINCT ?p) AS ?n) WHERE { ?p wdt:$propriete ?x . ?x rdfs:label ?l . FILTER(LANG(?l) IN ($langues)) } " +
+         "GROUP BY ?l HAVING (COUNT(DISTINCT ?p) >= $WikidataMin)"
+    $texte = RequeteWikidata $q "wikidata-$propriete-ecritures.tsv" "$propriete, autres écritures"
     $set = New-Object 'Collections.Generic.HashSet[string]'
     foreach ($l in $texte -split "`r?`n" | Select-Object -Skip 1) {
-        if ($l -match '^"(.*)"@') { AjouterMots $set $Matches[1] }
+        if ($l -match '^"(.*)"@') { AjouterMotsEcritures $set $Matches[1] }
     }
     return $set
 }
@@ -270,6 +306,13 @@ if (-not $SansInternational) {
         @{ Nom = 'noms du recensement américain'; Code = 'census.gov'; Lire = { NomsCensus }; Cible = $noms; Min = 20000; Requise = $false }
         @{ Nom = 'prénoms SSA'; Code = 'ssa.gov'; Lire = { PrenomsSsa }; Cible = $prenoms; Min = 5000; Requise = $false }
     )
+    # Autres écritures : un plus (une liste trop volumineuse ou indisponible n'empêche pas le reste)
+    if (-not $SansEcritures) {
+        $sources += @(
+            @{ Nom = 'prénoms Wikidata (autres écritures)'; Code = 'wikidata'; Lire = { NomsWikidataEcritures 'P735' }; Cible = $prenoms; Min = 2000; Requise = $false }
+            @{ Nom = 'noms Wikidata (autres écritures)'; Code = 'wikidata'; Lire = { NomsWikidataEcritures 'P734' }; Cible = $noms; Min = 2000; Requise = $false }
+        )
+    }
     $utilisees = New-Object 'Collections.Generic.List[string]'
     foreach ($s in $sources) {
         $liste = $null

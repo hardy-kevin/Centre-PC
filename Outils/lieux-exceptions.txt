@@ -1,0 +1,16 @@
+﻿# Noms de lieux à ne pas retenir : marques et noms de logiciels courants qui sont aussi des communes ou des villes.
+# Un nom par ligne (casse et accents indifférents). Les noms communs d'un seul mot sont déjà retirés par les dictionnaires.
+Orange
+Nice
+Sens
+Vue
+Mars
+Steam
+Origin
+Opera
+Safari
+Edge
+Teams
+Zoom
+Slack
+Signal
