@@ -99,6 +99,7 @@ public partial class MainWindow : Window
         CaptureWelcomeIfRequested();   // contrôle visuel de l'accueil, seulement si demandé (Outils\capture-accueil.ps1)
         // Retours d'expérience (sans effet sans accord) : au démarrage, puis toutes les heures — l'envoi lui-même reste
         // limité à une fois par jour. Centre PC reste souvent ouvert des jours entiers près de l'horloge.
+        Feedback.EnforceRegion();      // pays où les retours ne sont pas proposés : accord retiré, effacement demandé juste après
         _ = Feedback.SendAsync(DateTime.Now);
         _ = Feedback.EraseAsync();   // effacement demandé quand l'accord a été retiré, s'il n'a pas encore été confirmé
         _ = RefreshCatalogAsync();

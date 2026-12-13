@@ -41,7 +41,58 @@ public static partial class Feedback
     public static string QueuePath => Path.Combine(Settings.DataDir, "retours.json");
     /// <summary>Durée de conservation, sur le PC comme sur le service : au-delà, un retour non envoyé est oublié.</summary>
     public const int KeepDays = 90;
-    public static bool Enabled => Settings.Current?.FeedbackConsent == true;
+    public static bool Enabled => Settings.Current?.FeedbackConsent == true && Available;
+
+    // ------------------------------------------------------------------ pays
+    /// <summary>
+    /// Pays où les retours ne sont jamais proposés : leur loi impose de stocker les données sur place (Russie), d'y avoir
+    /// un représentant et un consentement séparé (Chine), de s'y enregistrer avec un représentant (Turquie) ou d'y désigner
+    /// un représentant pour un traitement régulier (Royaume-Uni). Centre PC n'y est pas publié sur le Microsoft Store ;
+    /// l'édition GitHub y fonctionne, sans retours.
+    /// </summary>
+    private static readonly HashSet<string> BlockedRegions = new(StringComparer.OrdinalIgnoreCase) { "CN", "RU", "TR", "GB" };
+    private static string[] _regions;
+    /// <summary>Tests : pays simulés.</summary>
+    internal static string[] RegionsForTests;
+
+    /// <summary>
+    /// Pays réglés dans Windows, lus sur le PC seulement (jamais envoyés) : celui du format régional et celui de
+    /// « Pays ou région ». Il suffit que l'un soit un pays exclu pour que les retours ne soient pas proposés.
+    /// </summary>
+    public static IReadOnlyList<string> CurrentRegions()
+    {
+        if (RegionsForTests != null) return RegionsForTests;
+        if (_regions != null) return _regions;
+        var list = new List<string>();
+        try { list.Add(System.Globalization.RegionInfo.CurrentRegion.TwoLetterISORegionName); } catch { }
+        try
+        {
+            var sb = new StringBuilder(16);
+            if (GetUserDefaultGeoName(sb, sb.Capacity) > 0) list.Add(sb.ToString());
+        }
+        catch { }   // Windows trop ancien : le format régional suffit
+        return _regions = list.ToArray();
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern int GetUserDefaultGeoName(StringBuilder geoName, int geoNameCount);
+
+    public static bool RegionAllowed(IEnumerable<string> regions) => !(regions ?? Array.Empty<string>()).Any(r => BlockedRegions.Contains(r ?? ""));
+
+    /// <summary>Les retours peuvent-ils être proposés sur ce PC (pays réglé dans Windows) ?</summary>
+    public static bool Available => RegionAllowed(CurrentRegions());
+
+    /// <summary>
+    /// Accord donné alors que le pays est exclu (pays changé dans Windows, ou version antérieure) : retiré, file vidée, et
+    /// effacement demandé au service pour ce qui avait déjà été envoyé. Vrai si l'accord a été retiré.
+    /// </summary>
+    public static bool EnforceRegion()
+    {
+        if (Settings.Current?.FeedbackConsent != true || Available) return false;
+        SetConsent(false);
+        Log.Info("Retours : non proposés dans le pays réglé dans Windows ; accord retiré et effacement demandé");
+        return true;
+    }
     public static bool CanSend => !string.IsNullOrEmpty(Endpoint) && Endpoint.StartsWith("https://", StringComparison.Ordinal);
 
     /// <summary>

@@ -89,6 +89,9 @@ public static class PersonNames
     private static int CjkNameLength(string w)
     {
         if (!IsCjkWord(w)) return 0;
+        // Nom chinois de 2 ou 3 idéogrammes commençant par un nom de famille très courant (« 王伟 », « 李娜 ») : les prénoms
+        // chinois, trop variés, manquent aux listes. Un mot ordinaire qui commence ainsi est écarté aussi, par prudence.
+        if ((w.Length == 2 || w.Length == 3) && w.All(IsHan) && ChineseSurnames.Contains(w[0])) return w.Length;
         bool korean = w[0] >= 0xAC00;
         for (int n = Math.Min(w.Length, 5); n >= 2; n--)
             for (int k = 1; k <= 2 && k < n; k++)
@@ -99,6 +102,14 @@ public static class PersonNames
             }
         return 0;
     }
+
+    /// <summary>Noms de famille chinois les plus portés (même liste que NOMS_CHINOIS dans Serveur/filtres.js).</summary>
+    private const string ChineseSurnames = "王李张刘陈杨黄赵吴周徐孙马朱胡郭何高林罗郑梁谢宋唐许韩冯邓曹彭曾肖田董袁潘于蒋蔡余杜叶程苏魏吕丁任沈姚卢姜崔钟谭陆汪范金石廖贾夏韦付方白邹孟熊秦邱江尹薛闫段雷侯龙史陶黎贺顾毛郝龚邵万钱严覃武戴莫孔向汤";
+    private static bool IsHan(char c) => (c >= 0x4E00 && c <= 0x9FFF) || (c >= 0x3400 && c <= 0x4DBF);
+
+    /// <summary>Prénom au possessif (« Emma's Photos ») ; famille suivie d'un nom (« Compta famille Martin »).</summary>
+    private static readonly Regex Possessive = new(@"(?<!\p{L})(\p{Lu}\p{Ll}+)['’]s(?!\p{L})", RegexOptions.None, TimeSpan.FromSeconds(1));
+    private static readonly Regex Family = new(@"(?<!\p{L})(?:[Ff]amille|[Ff]amily|[Ff]amilie|[Ff]amilia|[Ff]amiglia)\s+(\p{Lu}\p{Ll}+)", RegexOptions.None, TimeSpan.FromSeconds(1));
 
     /// <summary>Initiale(s) suivie(s) d'un nom (« J. Dupont », « J.-P. Martin ») : une personne, même au nom rare.</summary>
     private static readonly Regex Initials = new(@"(?<!\p{L})\p{Lu}\.(?:\s?-?\p{Lu}\.)*\s?\p{Lu}\p{Ll}{2,}", RegexOptions.None, TimeSpan.FromSeconds(1));
@@ -134,7 +145,9 @@ public static class PersonNames
         if (w.Any(x => CjkNameLength(x.word) > 0)) return true;
         if (Initials.IsMatch(text)) return true;
         var end = FirstNameAtEnd.Match(text);
-        return end.Success && _first.Contains(FoldWord(end.Groups[1].Value));
+        if (end.Success && _first.Contains(FoldWord(end.Groups[1].Value))) return true;
+        if (Possessive.Matches(text).Any(m => _first.Contains(FoldWord(m.Groups[1].Value)))) return true;
+        return Family.Matches(text).Any(m => _last.Contains(FoldWord(m.Groups[1].Value)));
     }
 
     /// <summary>Remplace chaque paire prénom + nom par %NOM% ; le reste du texte est gardé.</summary>

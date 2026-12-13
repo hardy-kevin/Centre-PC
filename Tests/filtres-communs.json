@@ -21,7 +21,8 @@
    "민준",
    "太郎",
    "伟",
-   "νικοσ"
+   "νικοσ",
+   "emma"
   ],
   "noms": [
    "martin",
@@ -160,6 +161,34 @@
   ],
   [
    "Orange",
+   false
+  ],
+  [
+   "Emma's Photos",
+   true
+  ],
+  [
+   "Compta famille Martin",
+   true
+  ],
+  [
+   "李娜",
+   true
+  ],
+  [
+   "王者荣耀",
+   false
+  ],
+  [
+   "微信",
+   false
+  ],
+  [
+   "Garry's Mod",
+   false
+  ],
+  [
+   "famille de Sophie",
    false
   ]
  ],

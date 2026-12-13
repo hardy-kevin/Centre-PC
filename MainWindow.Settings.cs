@@ -463,9 +463,11 @@ public partial class MainWindow
     private void RefreshFeedbackUi()
     {
         FeedbackCheck.IsChecked = Feedback.Enabled;
+        FeedbackCheck.IsEnabled = Feedback.Available;
         HoverSpeechCheck.IsChecked = Settings.Current.HoverSpeech;
         int n = Feedback.Enabled ? Feedback.Queue().Count : 0;
-        FeedbackStatus.Text = !Feedback.Enabled ? "Rien n'est enregistré ni envoyé."
+        FeedbackStatus.Text = !Feedback.Available ? "Non proposé dans le pays réglé dans Windows : la loi de ce pays impose de stocker les données sur place ou d'y avoir un représentant. Rien n'est enregistré ni envoyé."
+            : !Feedback.Enabled ? "Rien n'est enregistré ni envoyé."
             : (n == 0 ? "Aucun retour en attente." : n == 1 ? "1 retour en attente." : $"{n} retours en attente.")
               + (Feedback.CanSend ? " Envoi groupé, une fois par jour au plus." : " L'envoi n'est pas actif dans cette version : rien ne quitte ce PC.")
               + (Feedback.Enabled && Feedback.LastResult != null ? " " + Feedback.LastResult : "");

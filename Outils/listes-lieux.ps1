@@ -6,7 +6,8 @@
 #
 # Sources (téléchargées à chaque génération, rien n'est recopié dans le dépôt) :
 #   - communes de France : geo.api.gouv.fr (données de l'Insee et de l'IGN, licence ouverte Etalab) ;
-#   - villes du monde d'au moins $PopulationMin habitants : Wikidata (CC0), via QLever ;
+#   - villes et communes du monde d'au moins $PopulationMin habitants : Wikidata (CC0), via QLever, sous leur nom
+#     anglais, français et dans les langues européennes courantes (« Milano », « München », « Sevilla », « Warszawa ») ;
 #   - mots courants à retirer (« Orange », « Nice », « Bar »… sont aussi des communes) : dictionnaires anglais et français
 #     de LibreOffice, plus Outils\lieux-exceptions.txt (marques et cas particuliers).
 #
@@ -93,9 +94,12 @@ Write-Host "Communes de France : $(@($communes).Count) communes, $nCommunes noms
 if (@($communes).Count -lt 30000) { throw "Liste des communes anormalement courte : source changée ? Rien n'est écrit." }
 
 # ------------------------------------------------------------------ villes du monde (Wikidata)
+# Lieux habités (Q486972 : villes, communes, municipalités ; Madrid ou Bologne n'ont pas toujours la classe « ville »),
+# sous leurs noms dans ces langues (alphabet latin : les autres écritures ne sont pas comparées aux lieux)
+$langues = (@('en', 'mul', 'fr', 'de', 'es', 'it', 'pt', 'nl', 'pl', 'sv', 'da', 'nb', 'fi', 'cs', 'ro', 'hu', 'tr') | ForEach-Object { "`"$_`"" }) -join ', '
 $q = "PREFIX wd: <http://www.wikidata.org/entity/> PREFIX wdt: <http://www.wikidata.org/prop/direct/> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> " +
-     "SELECT DISTINCT ?l WHERE { ?v wdt:P31/wdt:P279* wd:Q515 . ?v wdt:P1082 ?pop . FILTER(?pop >= $PopulationMin) " +
-     "?v rdfs:label ?l . FILTER(LANG(?l) = `"en`" || LANG(?l) = `"mul`" || LANG(?l) = `"fr`") }"
+     "SELECT DISTINCT ?l WHERE { ?v wdt:P31/wdt:P279* wd:Q486972 . ?v wdt:P1082 ?pop . FILTER(?pop >= $PopulationMin) " +
+     "?v rdfs:label ?l . FILTER(LANG(?l) IN ($langues)) }"
 $dest = Join-Path $travail 'villes.tsv'
 Write-Host "Wikidata (villes d'au moins $PopulationMin habitants) : interrogation de QLever..."
 Invoke-WebRequest -Uri ("$WikidataApi" + '?query=' + [Uri]::EscapeDataString($q)) -Headers @{ Accept = 'text/tab-separated-values' } `

@@ -144,6 +144,9 @@ const paire = (L, a, b) => (L.prenoms.has(a) && L.noms.has(b)) || (L.noms.has(a)
 function nomCjk(L, m) {
   const c = [...m];
   if (!motCjk(m)) return 0;
+  // Nom chinois de 2 ou 3 idéogrammes commençant par un nom de famille très courant (« 王伟 », « 李娜 ») : les prénoms
+  // chinois, trop variés, manquent aux listes. Un mot ordinaire qui commence ainsi est écarté aussi, par prudence.
+  if ((c.length === 2 || c.length === 3) && c.every(estHan) && NOMS_CHINOIS.includes(c[0])) return m.length;
   const coreen = c[0].codePointAt(0) >= 0xac00;
   for (let n = Math.min(c.length, 5); n >= 2; n--)
     for (let k = 1; k <= 2 && k < n; k++) {
@@ -153,13 +156,22 @@ function nomCjk(L, m) {
     }
   return 0;
 }
+// Noms de famille chinois les plus portés (même liste que PersonNames.ChineseSurnames)
+const NOMS_CHINOIS = "王李张刘陈杨黄赵吴周徐孙马朱胡郭何高林罗郑梁谢宋唐许韩冯邓曹彭曾肖田董袁潘于蒋蔡余杜叶程苏魏吕丁任沈姚卢姜崔钟谭陆汪范金石廖贾夏韦付方白邹孟熊秦邱江尹薛闫段雷侯龙史陶黎贺顾毛郝龚邵万钱严覃武戴莫孔向汤";
+const estHan = (ch) => { const n = ch.codePointAt(0); return (n >= 0x4e00 && n <= 0x9fff) || (n >= 0x3400 && n <= 0x4dbf); };
 // Initiale(s) suivie(s) d'un nom (« J. Dupont », « J.-P. Martin ») : une personne, même au nom rare
 const INITIALE = /(?<!\p{L})\p{Lu}\.(?:\s?-?\p{Lu}\.)*\s?\p{Lu}\p{Ll}{2,}/gu;
 // Prénom en fin de nom, après « de », « chez », « pour », « by »… (« Photos de Léa », « Jeu de Kevin ») : nom de famille inutile
 const APRES = /(?:^|[\s(])(?:de|d['’]|chez|pour|by|von|di|da)\s*(\p{Lu}\p{Ll}+)\s*$/u;
+// Prénom au possessif (« Emma's Photos ») ; famille + nom (« Compta famille Martin »)
+const POSSESSIF = /(?<!\p{L})(\p{Lu}\p{Ll}+)['’]s(?!\p{L})/gu;
+const FAMILLE = /(?<!\p{L})(?:[Ff]amille|[Ff]amily|[Ff]amilie|[Ff]amilia|[Ff]amiglia)\s+(\p{Lu}\p{Ll}+)/gu;
 function prenomFinal(L, texte) {
   const m = (texte || "").match(APRES);
-  return !!m && L.prenoms.has(plierMot(m[1]));
+  if (m && L.prenoms.has(plierMot(m[1]))) return true;
+  for (const p of (texte || "").matchAll(POSSESSIF)) if (L.prenoms.has(plierMot(p[1]))) return true;
+  for (const p of (texte || "").matchAll(FAMILLE)) if (L.noms.has(plierMot(p[1]))) return true;
+  return false;
 }
 function contientNom(L, texte) {
   if (!texte) return false;

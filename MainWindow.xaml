@@ -1871,8 +1871,8 @@
                             </Grid>
                         </Border>
 
-                        <!-- 4. Retours anonymes : choix explicite, rien n'est coché d'avance -->
-                        <Border Style="{StaticResource Card}" Margin="0,10,0,0">
+                        <!-- 4. Retours anonymes : choix explicite, rien n'est coché d'avance ; carte masquée dans les pays exclus -->
+                        <Border x:Name="SetupFeedbackCard" Style="{StaticResource Card}" Margin="0,10,0,0">
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
                                 <Border Width="38" Height="38" CornerRadius="11" Background="{StaticResource Surface2}" VerticalAlignment="Top">

@@ -323,7 +323,8 @@ public partial class MainWindow
         SetupLauncher.IsChecked = cfg.QuickAccess || !cfg.QuickAccessAsked;
         SetupStartupRow.Visibility = CanStartWithWindows ? Visibility.Visible : Visibility.Collapsed;
         SetupStartup.IsChecked = cfg.StartWithWindows || !cfg.StartupAsked;
-        // Retours : jamais présélectionnés ; une réponse déjà donnée est reprise
+        // Retours : jamais présélectionnés ; une réponse déjà donnée est reprise ; question absente dans les pays exclus
+        SetupFeedbackCard.Visibility = Feedback.Available ? Visibility.Visible : Visibility.Collapsed;
         SetupFeedbackYes.IsChecked = cfg.FeedbackConsent == true;
         SetupFeedbackNo.IsChecked = cfg.FeedbackConsent == false;
         // Recherche en ligne : jamais présélectionnée ; une réponse déjà donnée est reprise
@@ -381,7 +382,7 @@ public partial class MainWindow
 
     private void UpdateSetupDone()
     {
-        bool feedback = SetupFeedbackYes.IsChecked == true || SetupFeedbackNo.IsChecked == true;
+        bool feedback = !Feedback.Available || SetupFeedbackYes.IsChecked == true || SetupFeedbackNo.IsChecked == true;
         bool online = SetupOnlineYes?.IsChecked == true || SetupOnlineNo?.IsChecked == true;
         SetupDoneButton.IsEnabled = feedback && online;
         SetupHint.Text = feedback && online ? "Modifiable à tout moment dans Réglages."
@@ -402,7 +403,7 @@ public partial class MainWindow
         cfg.SetupDone = true;
         cfg.AutoOnline = SetupOnlineYes.IsChecked == true;
         cfg.OnlineAsked = true;
-        bool feedback = SetupFeedbackYes.IsChecked == true;
+        bool feedback = Feedback.Available && SetupFeedbackYes.IsChecked == true;
         if (cfg.FeedbackConsent != feedback) { Feedback.SetConsent(feedback); if (!feedback) _ = Feedback.EraseAsync(); }
         Settings.Save();
         Log.Info($"Accueil : lanceur {(launcher ? "oui" : "non")}, démarrage avec Windows {(cfg.StartWithWindows ? "oui" : "non")}, recherche en ligne {(cfg.AutoOnline ? "oui" : "non")}, retours {(feedback ? "oui" : "non")}");

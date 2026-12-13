@@ -1,4 +1,4 @@
-## Centre PC 1.2.19
+## Centre PC 1.2.20
 
-- Confidentialité : un nom de lieu (une application « Nantes » ou « Mairie de Brest ») n'est plus jamais cité dans les retours anonymes ni cherché en ligne.
-- Confidentialité : les noms de personnes sont aussi reconnus en cyrillique, grec, arabe, chinois, japonais, coréen…, ainsi que les noms rares (« J. Dupont », « Photos de Léa », éditeur au nom d'une personne).
+- Confidentialité : un prénom au possessif (« Emma's Photos »), un nom de famille après « famille » et les noms chinois courants ne sont plus jamais cités dans les retours anonymes ni cherchés en ligne.
+- Confidentialité : les retours anonymes ne sont plus proposés en Chine, en Russie, en Turquie ni au Royaume-Uni, dont les lois imposent de stocker les données sur place ou d'y avoir un représentant.

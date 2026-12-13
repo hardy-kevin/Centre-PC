@@ -1,6 +1,9 @@
-# Met à jour chaque mois les listes de prénoms et de noms de famille (Insee) qui protègent les retours d'expérience.
-# Si l'Insee a publié du nouveau, une demande de fusion est ouverte : rien n'est signé ni publié automatiquement.
-# Après la fusion, sur votre PC :  .\Catalogue\signer.ps1 -Fichier noms.gz   puis   cd Serveur ; npx wrangler deploy
+# Met à jour chaque mois les listes qui protègent les retours d'expérience et la recherche en ligne :
+#   - prénoms et noms de famille (Insee, Wikidata dans toutes les écritures, recensement américain) : Outils\listes-noms.ps1 ;
+#   - noms de lieux (communes de France, villes du monde) : Outils\listes-lieux.ps1.
+# Si une liste a changé, une demande de fusion est ouverte : rien n'est signé ni publié automatiquement.
+# Après la fusion, sur votre PC (Atelier) : « Signer la liste des noms », « Signer la liste des lieux »,
+# puis « Déployer le service des retours » et « Nettoyer les retours déjà stockés ».
 #
 # Réglage nécessaire une fois : Settings > Actions > General > « Allow GitHub Actions to create and approve pull requests ».
 name: Listes de noms
@@ -20,30 +23,35 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - name: Fabriquer les listes
+      - name: Fabriquer les listes de noms
         shell: pwsh
         run: .\Outils\listes-noms.ps1
+
+      - name: Fabriquer la liste des lieux
+        shell: pwsh
+        run: .\Outils\listes-lieux.ps1
 
       - name: Ouvrir une demande de fusion si les listes ont changé
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git add Catalogue/noms.gz Serveur/noms-donnees.js
+          git add Catalogue/noms.gz Serveur/noms-donnees.js Catalogue/lieux.gz Serveur/lieux-donnees.js
           git diff --cached --quiet
           if ($LASTEXITCODE -eq 0) { Write-Host 'Listes inchangées.'; exit 0 }
-          $branche = "listes-noms-$(Get-Date -Format 'yyyyMMdd')"
+          $branche = "listes-$(Get-Date -Format 'yyyyMMdd')"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git switch -c $branche
-          git commit -m 'Listes de noms : mise à jour Insee'
+          git commit -m 'Listes de noms et de lieux : mise à jour mensuelle'
           git push --force origin $branche
           $corps = @'
-          Nouvelles listes de prénoms et de noms de famille publiées par l'Insee.
+          Listes de noms et de lieux mises à jour (Insee, Wikidata, recensement américain, geo.api.gouv.fr).
 
-          Après la fusion, sur votre PC (la clé privée ne quitte jamais votre PC) :
+          Après la fusion, sur votre PC (la clé privée ne quitte jamais votre PC), dans l'Atelier :
           1. `git pull`
-          2. `.\Catalogue\signer.ps1 -Fichier noms.gz` puis envoyer `Catalogue\noms.gz.sig`
-          3. `cd Serveur ; npx wrangler deploy` (le serveur filtre avec la même liste)
+          2. « Signer la liste des noms » et « Signer la liste des lieux » (seulement celles qui ont changé), puis envoyer les `.sig`
+          3. « Déployer le service des retours » (le serveur filtre avec les mêmes listes)
+          4. « Nettoyer les retours déjà stockés »
           '@
-          gh pr create --base $env:GITHUB_REF_NAME --head $branche --title 'Listes de noms : mise à jour Insee' --body $corps
+          gh pr create --base $env:GITHUB_REF_NAME --head $branche --title 'Listes de noms et de lieux : mise à jour mensuelle' --body $corps

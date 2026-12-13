@@ -168,4 +168,37 @@ public class PrivacyTests
         Settings.Current.AutoOnline = false;
         Assert.False(Settings.Current.OnlineAllowed);
     }
+
+    [Theory]
+    [InlineData(new[] { "FR" }, true)]
+    [InlineData(new[] { "US", "CA" }, true)]
+    [InlineData(new[] { "GB" }, false)]
+    [InlineData(new[] { "CN" }, false)]
+    [InlineData(new[] { "FR", "RU" }, false)]       // format français, pays « Russie » : exclu
+    [InlineData(new[] { "tr" }, false)]
+    [InlineData(new string[0], true)]                 // pays illisible : rien de connu pour l'exclure
+    public void Pays_ou_les_retours_ne_sont_pas_proposes(string[] regions, bool allowed)
+        => Assert.Equal(allowed, Feedback.RegionAllowed(regions));
+
+    [Fact]
+    public void Dans_un_pays_exclu_l_accord_est_retire_et_l_effacement_demande()
+    {
+        Sandbox.Reset();
+        try
+        {
+            Feedback.SetConsent(true);
+            Feedback.InstallId(DateTime.Now);                  // un identifiant existe : des retours ont pu partir
+            Feedback.RecordError("Test", new InvalidOperationException("essai"));
+            Assert.True(Feedback.Enabled);
+            Feedback.RegionsForTests = new[] { "FR", "CN" };
+            Assert.False(Feedback.Available);
+            Assert.False(Feedback.Enabled);                   // plus rien n'est enregistré ni envoyé
+            Assert.True(Feedback.EnforceRegion());
+            Assert.False(Settings.Current.FeedbackConsent);
+            Assert.Empty(Feedback.Queue());
+            Assert.NotEmpty(Settings.Current.FeedbackEraseIds);   // ce qui avait été envoyé sera effacé
+            Assert.False(Feedback.EnforceRegion());               // une seule fois
+        }
+        finally { Feedback.RegionsForTests = null; Sandbox.Reset(); }
+    }
 }
