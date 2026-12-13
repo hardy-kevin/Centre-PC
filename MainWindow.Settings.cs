@@ -363,6 +363,47 @@ public partial class MainWindow
 
     // ---------- Mise à jour de Centre PC
     private ReleaseInfo _latest;
+    private DateTime _lastAppUpdateCheck = DateTime.MinValue;
+    private bool _appUpdating;
+
+    /// <summary>
+    /// Vérification automatique (édition GitHub) : au démarrage, au retour de la connexion, puis toutes les 6 heures
+    /// (Centre PC reste souvent des jours près de l'horloge). Fenêtre cachée : la nouvelle version s'installe seule et
+    /// redémarre près de l'horloge ; si des conditions sont à accepter, la nouvelle version ouvre sa fenêtre.
+    /// Fenêtre ouverte : la nouvelle version est proposée, comme avant.
+    /// </summary>
+    private async Task AutoAppUpdateAsync(bool force = false)
+    {
+        if (_appUpdating) return;
+        if (!Native.IsPackaged && !Settings.Current.AutoCheckAppUpdate) return;
+        if (!force && DateTime.Now - _lastAppUpdateCheck < TimeSpan.FromHours(6)) return;
+        _lastAppUpdateCheck = DateTime.Now;
+        if (Native.IsPackaged)
+        {
+            // Version Store : seulement fenêtre cachée (l'installation ferme Centre PC, relancé près de l'horloge)
+            if (IsVisible || _installRunning) return;
+            _appUpdating = true;
+            try { await StoreUpdater.TryInstallSilentlyAsync(() => !IsVisible && !_installRunning); }
+            finally { _appUpdating = false; }
+            return;
+        }
+        await CheckAppUpdateAsync(fromUser: false);
+        if (!AppUpdater.CanInstallSilently(Settings.Current.AutoCheckAppUpdate, AppUpdater.IsNewer(_latest), IsVisible, _installRunning)) return;
+        _appUpdating = true;
+        try
+        {
+            Log.Info($"Mise à jour automatique vers la version {_latest.Version} (Centre PC près de l'horloge)");
+            await AppUpdater.InstallAsync(_latest, null, background: () => Dispatcher.Invoke(() => !IsVisible));
+            App.ReleaseInstanceLock();
+            _quitting = true;   // fermeture réelle : la nouvelle version prend le relais
+            Application.Current.Shutdown();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Mise à jour automatique de Centre PC", ex);
+            _appUpdating = false;
+        }
+    }
 
     private async Task CheckAppUpdateAsync(bool fromUser)
     {
@@ -424,7 +465,9 @@ public partial class MainWindow
     {
         if (_latest != null) { Settings.Current.SkippedAppVersion = _latest.Version.ToString(); Settings.Save(); }
         AppUpdateOverlay.Visibility = Visibility.Collapsed;
-        ShowToast("Mise à jour reportée. Elle reste disponible dans Réglages.");
+        ShowToast(Settings.Current.AutoCheckAppUpdate
+            ? "Mise à jour reportée : elle s'installera quand Centre PC sera réduit près de l'horloge. Elle reste aussi disponible dans Réglages."
+            : "Mise à jour reportée. Elle reste disponible dans Réglages.");
     }
 
     private async void AppUpdateNow_Click(object sender, RoutedEventArgs e)
@@ -466,7 +509,7 @@ public partial class MainWindow
         FeedbackCheck.IsEnabled = Feedback.Available;
         HoverSpeechCheck.IsChecked = Settings.Current.HoverSpeech;
         int n = Feedback.Enabled ? Feedback.Queue().Count : 0;
-        FeedbackStatus.Text = !Feedback.Available ? "Non proposé dans le pays réglé dans Windows : la loi de ce pays impose de stocker les données sur place ou d'y avoir un représentant. Rien n'est enregistré ni envoyé."
+        FeedbackStatus.Text = !Feedback.Available ? "Non proposé dans le pays réglé dans Windows : les retours ne sont proposés que dans les pays dont les règles de protection des données ont été vérifiées. Rien n'est enregistré ni envoyé."
             : !Feedback.Enabled ? "Rien n'est enregistré ni envoyé."
             : (n == 0 ? "Aucun retour en attente." : n == 1 ? "1 retour en attente." : $"{n} retours en attente.")
               + (Feedback.CanSend ? " Envoi groupé, une fois par jour au plus." : " L'envoi n'est pas actif dans cette version : rien ne quitte ce PC.")

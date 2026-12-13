@@ -45,19 +45,25 @@ public static partial class Feedback
 
     // ------------------------------------------------------------------ pays
     /// <summary>
-    /// Pays où les retours ne sont jamais proposés : leur loi impose de stocker les données sur place (Russie), d'y avoir
-    /// un représentant et un consentement séparé (Chine), de s'y enregistrer avec un représentant (Turquie) ou d'y désigner
-    /// un représentant pour un traitement régulier (Royaume-Uni). Centre PC n'y est pas publié sur le Microsoft Store ;
-    /// l'édition GitHub y fonctionne, sans retours.
+    /// Pays où les retours sont proposés : seulement ceux dont les règles de protection des données ont été vérifiées.
+    /// Partout ailleurs, Centre PC fonctionne pareil, sans retours (« dans le doute, rien »).
     /// </summary>
-    private static readonly HashSet<string> BlockedRegions = new(StringComparer.OrdinalIgnoreCase) { "CN", "RU", "TR", "GB" };
+    private static readonly HashSet<string> AllowedRegions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        // Union européenne et Espace économique européen (RGPD), régions ultrapériphériques et collectivités françaises
+        "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT", "LU", "MT", "NL",
+        "PL", "PT", "RO", "SK", "SI", "ES", "SE", "IS", "LI", "NO",
+        "GP", "MQ", "GF", "RE", "YT", "MF", "BL", "PM", "NC", "PF", "WF",
+        // Autres pays vérifiés
+        "CH", "CA", "BM", "KY"
+    };
     private static string[] _regions;
     /// <summary>Tests : pays simulés.</summary>
-    internal static string[] RegionsForTests;
+    internal static string[] RegionsForTests { get; set; }
 
     /// <summary>
     /// Pays réglés dans Windows, lus sur le PC seulement (jamais envoyés) : celui du format régional et celui de
-    /// « Pays ou région ». Il suffit que l'un soit un pays exclu pour que les retours ne soient pas proposés.
+    /// « Pays ou région ». Les deux doivent être des pays autorisés pour que les retours soient proposés.
     /// </summary>
     public static IReadOnlyList<string> CurrentRegions()
     {
@@ -77,7 +83,17 @@ public static partial class Feedback
     [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
     private static extern int GetUserDefaultGeoName(StringBuilder geoName, int geoNameCount);
 
-    public static bool RegionAllowed(IEnumerable<string> regions) => !(regions ?? Array.Empty<string>()).Any(r => BlockedRegions.Contains(r ?? ""));
+    /// <summary>
+    /// Vrai si au moins un pays est connu et que tous les pays connus sont autorisés. Les codes qui ne désignent pas un
+    /// pays (« IV » de la culture invariante, codes numériques de régions du monde) sont ignorés ; aucun pays connu : non.
+    /// </summary>
+    public static bool RegionAllowed(IEnumerable<string> regions)
+    {
+        var known = (regions ?? Array.Empty<string>())
+            .Where(r => !string.IsNullOrWhiteSpace(r) && r.Length == 2 && char.IsLetter(r[0]) && char.IsLetter(r[1]) && !r.Equals("IV", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        return known.Count > 0 && known.All(AllowedRegions.Contains);
+    }
 
     /// <summary>Les retours peuvent-ils être proposés sur ce PC (pays réglé dans Windows) ?</summary>
     public static bool Available => RegionAllowed(CurrentRegions());

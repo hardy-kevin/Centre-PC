@@ -115,6 +115,17 @@ public static class AppUpdater
 
     public static bool IsNewer(ReleaseInfo r) => r != null && r.Version > Current;
 
+    /// <summary>
+    /// Installation sans rien demander : seulement si la vérification automatique est activée, qu'une version plus récente
+    /// existe, que Centre PC est réduit près de l'horloge (fenêtre cachée) et qu'aucune installation n'est en cours.
+    /// Fenêtre ouverte : la nouvelle version est proposée, jamais imposée pendant que l'utilisateur s'en sert.
+    /// </summary>
+    public static bool CanInstallSilently(bool autoUpdate, bool newer, bool windowVisible, bool busy) =>
+        autoUpdate && newer && !windowVisible && !busy;
+
+    /// <summary>Arguments de la nouvelle version : elle reste près de l'horloge si l'ancienne y était (« --tray »).</summary>
+    public static string RestartArguments(bool background) => background ? "--updated --tray" : "--updated";
+
     /// <summary>Emplacement de la signature d'une version : déposée dans le dépôt par Outils\signer-version.ps1.</summary>
     public static string SignatureUrl(Version v) =>
         $"https://raw.githubusercontent.com/{Owner}/{Repo}/main/Catalogue/versions/{v.Major}.{v.Minor}.{v.Build}.sig";
@@ -128,7 +139,7 @@ public static class AppUpdater
         !string.IsNullOrWhiteSpace(sha256) && !string.IsNullOrWhiteSpace(signature) && RemoteCatalog.Verify(SignedText(v, sha256), signature, keys);
 
     /// <summary>Télécharge, vérifie et installe la nouvelle version, puis la lance. L'application actuelle doit ensuite se fermer.</summary>
-    public static async Task InstallAsync(ReleaseInfo r, IProgress<double> progress)
+    public static async Task InstallAsync(ReleaseInfo r, IProgress<double> progress, Func<bool> background = null)
     {
         var exe = Environment.ProcessPath;
         var dir = Path.GetDirectoryName(exe);
@@ -181,7 +192,8 @@ public static class AppUpdater
         catch { File.Move(old, exe); throw; }   // retour arrière si le remplacement échoue
 
         // 4) Lancement de la nouvelle version (elle attend que celle-ci se ferme)
-        Process.Start(new ProcessStartInfo(exe, "--updated") { UseShellExecute = true });
+        //    Fenêtre toujours cachée au moment du lancement : la nouvelle version démarre elle aussi près de l'horloge
+        Process.Start(new ProcessStartInfo(exe, RestartArguments(background?.Invoke() == true)) { UseShellExecute = true });
     }
 
     /// <summary>Supprime les restes d'une mise à jour précédente.</summary>

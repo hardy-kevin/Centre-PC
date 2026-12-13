@@ -1,4 +1,4 @@
-## Centre PC 1.2.20
+## Centre PC 1.2.21
 
-- Confidentialité : un prénom au possessif (« Emma's Photos »), un nom de famille après « famille » et les noms chinois courants ne sont plus jamais cités dans les retours anonymes ni cherchés en ligne.
-- Confidentialité : les retours anonymes ne sont plus proposés en Chine, en Russie, en Turquie ni au Royaume-Uni, dont les lois imposent de stocker les données sur place ou d'y avoir un représentant.
+- Confidentialité : les retours anonymes ne sont proposés que dans les pays dont les règles de protection des données ont été vérifiées (Union européenne, Suisse, Canada…) ; ailleurs, Centre PC fonctionne normalement, sans retours.
+- Mises à jour : quand Centre PC est réduit près de l'horloge (démarrage avec Windows), il vérifie aussi les nouvelles versions au retour de la connexion et toutes les 6 heures, les installe seul et reste près de l'horloge ; s'il y a des conditions à accepter, sa fenêtre s'ouvre. Version Microsoft Store : même chose, par le Store, sans avoir à l'ouvrir (si les mises à jour automatiques des applications sont activées dans le Store).

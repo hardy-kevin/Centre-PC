@@ -43,6 +43,8 @@ public static class Sandbox
         History.ResetCache();
         // Listes de prénoms et de noms réduites et connues : les tests ne dépendent pas du fichier de l'Insee
         PersonNames.UseForTests(TestFirstNames, TestLastNames);
+        // Pays fixe : les tests ne dépendent pas du pays réglé sur la machine (les machines de GitHub sont réglées sur les États-Unis)
+        Feedback.RegionsForTests = new[] { "FR" };
         Directory.CreateDirectory(Desktop);
         Directory.CreateDirectory(Programs);
     }

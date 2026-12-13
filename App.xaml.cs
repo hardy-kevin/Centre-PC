@@ -103,7 +103,16 @@ public partial class App : Application
         bool atLogon = args.Contains("--tray") || PackagedStartup.LaunchedAtLogon();
         if (atLogon && Settings.Current.QuickAccess && !Terms.NeedsAcceptance(Settings.Current)) main.StartInBackground();
         else main.Show();
+        // Version Store : le Microsoft Store ferme Centre PC pour le mettre à jour et ne le relance pas. Windows le relance
+        // ainsi près de l'horloge (la fenêtre s'ouvre si des conditions sont à accepter). Seulement si l'accès rapide est
+        // activé : sinon Centre PC ne reste pas ouvert et n'a pas à revenir tout seul.
+        if (Native.IsPackaged && Settings.Current.QuickAccess)
+            try { RegisterApplicationRestart("--tray", RestartNoReboot); } catch { }
     }
+
+    private const int RestartNoReboot = 8;   // pas de relance après un redémarrage de Windows (le démarrage avec Windows s'en charge)
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern int RegisterApplicationRestart(string commandLine, int flags);
 
     private static Mutex _instance;
 

@@ -1258,7 +1258,7 @@
                                         </Button>
                                         <Button Style="{StaticResource BaseButton}" Content="Voir les versions" Click="OpenRepo_Click"/>
                                     </WrapPanel>
-                                    <CheckBox x:Name="AutoAppUpdateCheck" Content="Vérifier automatiquement au démarrage" Margin="0,12,0,0"
+                                    <CheckBox x:Name="AutoAppUpdateCheck" Content="Vérifier et installer automatiquement les nouvelles versions (quand Centre PC est réduit près de l'horloge)" Margin="0,12,0,0"
                                               Checked="AutoAppUpdate_Changed" Unchecked="AutoAppUpdate_Changed"/>
                                     <Border Height="1" Background="{StaticResource Line}" Margin="0,16"/>
                                     <TextBlock x:Name="AboutText" Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,12"/>

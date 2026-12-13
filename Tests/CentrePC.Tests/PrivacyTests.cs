@@ -171,12 +171,35 @@ public class PrivacyTests
 
     [Theory]
     [InlineData(new[] { "FR" }, true)]
-    [InlineData(new[] { "US", "CA" }, true)]
+    [InlineData(new[] { "FR", "BE" }, true)]
+    [InlineData(new[] { "CH", "CA" }, true)]
+    [InlineData(new[] { "US" }, false)]
+    [InlineData(new[] { "fr", "RE" }, true)]           // La Réunion, casse indifférente
+    [InlineData(new[] { "IV", "FR" }, true)]           // culture invariante ignorée
+    [InlineData(new[] { "FR", "001" }, true)]          // code numérique de région du monde ignoré
     [InlineData(new[] { "GB" }, false)]
     [InlineData(new[] { "CN" }, false)]
-    [InlineData(new[] { "FR", "RU" }, false)]       // format français, pays « Russie » : exclu
-    [InlineData(new[] { "tr" }, false)]
-    [InlineData(new string[0], true)]                 // pays illisible : rien de connu pour l'exclure
+    [InlineData(new[] { "FR", "RU" }, false)]          // format français, pays non couvert
+    [InlineData(new[] { "TR" }, false)]
+    [InlineData(new[] { "KZ" }, false)]
+    [InlineData(new[] { "EG" }, false)]
+    [InlineData(new[] { "SA" }, false)]
+    [InlineData(new[] { "VN" }, false)]
+    [InlineData(new[] { "RS" }, false)]
+    [InlineData(new[] { "MA" }, false)]
+    [InlineData(new[] { "BR" }, false)]
+    [InlineData(new[] { "BM", "KY", "CA" }, true)]
+    [InlineData(new[] { "JM" }, false)]
+    [InlineData(new[] { "GH" }, false)]
+    [InlineData(new[] { "HK" }, false)]
+    [InlineData(new[] { "QA" }, false)]
+    [InlineData(new[] { "KR" }, false)]
+    [InlineData(new[] { "IN" }, false)]
+    [InlineData(new[] { "JP" }, false)]
+    [InlineData(new[] { "SG" }, false)]
+    [InlineData(new[] { "PE" }, false)]
+    [InlineData(new[] { "BD" }, false)]                // pays non vérifié
+    [InlineData(new string[0], false)]                 // pays illisible : pas de retours
     public void Pays_ou_les_retours_ne_sont_pas_proposes(string[] regions, bool allowed)
         => Assert.Equal(allowed, Feedback.RegionAllowed(regions));
 

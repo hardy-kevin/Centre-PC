@@ -104,7 +104,7 @@ public partial class MainWindow : Window
         _ = Feedback.EraseAsync();   // effacement demandé quand l'accord a été retiré, s'il n'a pas encore été confirmé
         _ = RefreshCatalogAsync();
         _feedbackTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromHours(1) };
-        _feedbackTimer.Tick += (_, _) => { if (_online) { _ = Feedback.SendAsync(DateTime.Now); _ = Feedback.EraseAsync(); _ = RefreshCatalogAsync(); } };   // le catalogue aussi : une fois par jour au plus, nouvel essai si le précédent a échoué
+        _feedbackTimer.Tick += (_, _) => { if (_online) { _ = Feedback.SendAsync(DateTime.Now); _ = Feedback.EraseAsync(); _ = RefreshCatalogAsync(); _ = AutoAppUpdateAsync(); } };   // le catalogue aussi : une fois par jour au plus, nouvel essai si le précédent a échoué
         _feedbackTimer.Start();
         Log.Info($"Démarrage : liste affichée en {sw.ElapsedMilliseconds} ms ({_apps.Count} applications)");
         bool changed = false;
@@ -138,12 +138,13 @@ public partial class MainWindow : Window
         {
             _online = await Network.IsOnlineAsync(force: true);
             ApplyOnlineState();
+            if (_online) await AutoAppUpdateAsync();   // connexion revenue (souvent juste après l'ouverture de session)
             if (_online && Settings.Current.OnlineAllowed) await RunOnlineAsync(silent: true);
         });
         if (!_online) return;
 
         // Nouvelle version de Centre PC ?
-        if (Settings.Current.AutoCheckAppUpdate && !Native.IsPackaged) await CheckAppUpdateAsync(fromUser: false);
+        await AutoAppUpdateAsync(force: true);
         // Tri en ligne des applications inconnues, sans action de l'utilisateur
         if (Settings.Current.OnlineAllowed) await RunOnlineAsync(silent: true);
         // Vérification des mises à jour en arrière-plan (au plus une fois toutes les 12 h) : une pastille prévient
