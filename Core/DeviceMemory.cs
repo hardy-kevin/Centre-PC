@@ -18,14 +18,14 @@ public static partial class DeviceHealth
     {
         var c = new DeviceCard
         {
-            Key = "memory", Title = "Mémoire vive (RAM)", Glyph = "", Color = "#8B5CF6",
+            Key = "memory", Title = Loc.T("DeviceMemory.MemoryRam"), Glyph = "", Color = "#8B5CF6",
             Software = new[] { "Corsair iCUE::corsair", "G.SKILL Trident Z Lighting Control::g.skill,f4-,f5-", "Kingston FURY CTRL::kingston,kf", "TeamGroup T-FORCE BLITZ::team,tf",
                                "CPU-Z", "Ryzen Master::amd", "Intel Extreme Tuning Utility::intel" },
             Actions =
             {
-                new DeviceAction { Label = "Voir ce qui l'utilise", Glyph = "", Uri = "taskmgr.exe", Tip = "Gestionnaire des tâches : applications classées par mémoire utilisée" },
-                new DeviceAction { Label = "Tester la mémoire", Glyph = "", Uri = "mdsched.exe",
-                                   Tip = "Diagnostic de mémoire de Windows : il redémarre le PC pour tester la RAM (Windows vous demande quand)" }
+                new DeviceAction { Label = Loc.T("DeviceMemory.SeeWhatUses"), Glyph = "", Uri = "taskmgr.exe", Tip = Loc.T("DeviceMemory.TaskManagerAppsSorted") },
+                new DeviceAction { Label = Loc.T("DeviceMemory.TestMemory"), Glyph = "", Uri = "mdsched.exe",
+                                   Tip = Loc.T("DeviceMemory.WindowsMemoryDiagnosticRestarts") }
             }
         };
 
@@ -33,9 +33,9 @@ public static partial class DeviceHealth
         var st = new MEMORYSTATUSEX { Length = (uint)Marshal.SizeOf<MEMORYSTATUSEX>() };
         GlobalMemoryStatusEx(ref st);
         double total = st.TotalPhys, used = st.TotalPhys - st.AvailPhys;
-        var usage = new DeviceGroup { Title = "Utilisation", Subtitle = $"{Gb(total)} utilisables par Windows", Glyph = "", Level = DeviceStatus.Ok };
+        var usage = new DeviceGroup { Title = Loc.T("DeviceMemory.Usage"), Subtitle = Loc.F("DeviceMemory.UsableWindows", Gb(total)), Glyph = "", Level = DeviceStatus.Ok };
         double pct = total > 0 ? used / total : 0;
-        usage.Gauges.Add(new DeviceGauge { Label = "Utilisée maintenant", Detail = $"{Gb(used)} sur {Gb(total)} ({pct * 100:0} %)", Fraction = pct,
+        usage.Gauges.Add(new DeviceGauge { Label = Loc.T("DeviceMemory.UsedNow"), Detail = Loc.F("DeviceMemory.UsedOfTotal", Gb(used), Gb(total), pct * 100), Fraction = pct,
                                            Level = pct > 0.92 ? DeviceStatus.Warning : DeviceStatus.Ok });
         // Mémoire virtuelle : comparée à ce que Windows peut atteindre, pas seulement à la taille actuelle du fichier
         // d'échange. Géré automatiquement, il grandit tout seul (jeux, montage vidéo) : 94 % de sa taille du moment
@@ -46,24 +46,24 @@ public static partial class DeviceHealth
         var lowMemory = LowVirtualMemoryEvent();
         usage.Gauges.Add(new DeviceGauge
         {
-            Label = "Mémoire virtuelle engagée",
-            Detail = commit.Growth > 0 ? $"{Gb(committed)} sur {Gb(commit.Potential)} possibles ({commitPct * 100:0} %)" : $"{commitPct * 100:0} %",
+            Label = Loc.T("DeviceMemory.CommittedVirtualMemory"),
+            Detail = commit.Growth > 0 ? Loc.F("DeviceMemory.Possible", Gb(committed), Gb(commit.Potential), commitPct * 100) : $"{commitPct * 100:0} %",
             Fraction = commitPct, Level = commit.Problem != null || lowMemory != null ? DeviceStatus.Warning : DeviceStatus.Ok
         });
         c.Groups.Add(usage);
         if (pct > 0.92)
             c.Issues.Add(new DeviceIssue
             {
-                Text = $"La mémoire est presque pleine ({pct * 100:0} %) : le PC ralentit. Fermez les applications ou onglets inutiles.",
-                Actions = { new DeviceAction { Label = "Voir ce qui l'utilise", Glyph = "", Uri = "taskmgr.exe", Primary = true } }
+                Text = Loc.F("DeviceMemory.MemoryAlmostFullPc", pct * 100),
+                Actions = { new DeviceAction { Label = Loc.T("DeviceMemory.SeeWhatUses"), Glyph = "", Uri = "taskmgr.exe", Primary = true } }
             });
         if (commit.Problem != null || lowMemory != null)
             c.Issues.Add(new DeviceIssue
             {
                 Text = lowMemory != null
-                    ? $"Windows a manqué de mémoire virtuelle le {lowMemory:d MMMM à HH:mm} : des applications ont pu planter. " + (commit.Problem ?? "Fermez les applications inutiles pendant les jeux ou logiciels lourds.")
+                    ? Loc.F("DeviceMemory.WindowsRanOutVirtual", lowMemory) + (commit.Problem ?? Loc.T("DeviceMemory.CloseUnnecessaryAppsDuring"))
                     : commit.Problem,
-                Actions = { new DeviceAction { Label = "Mémoire virtuelle", Glyph = "\uE713", Uri = "SystemPropertiesPerformance.exe", Tip = "Onglet « Avancé », puis « Modifier » : cochez « Gestion automatique du fichier d'échange »" } }
+                Actions = { new DeviceAction { Label = Loc.T("DeviceMemory.VirtualMemory"), Glyph = "\uE713", Uri = "SystemPropertiesPerformance.exe", Tip = Loc.T("DeviceMemory.AdvancedTabChangeCheck") } }
             });
 
         // Barrettes et emplacements
@@ -74,8 +74,8 @@ public static partial class DeviceHealth
         {
             var type = MemoryType(Num(modules[0], "SMBIOSMemoryType"));
             long configured = modules.Select(o => Num(o, "ConfiguredClockSpeed")).Where(v => v > 0).DefaultIfEmpty(0).Min();
-            c.Lines.Add($"{Gb(installed)} installés" + (type != null ? $" · {type}" : "") + (configured > 0 ? $" · {configured} MT/s" : "")
-                        + $" · {Plural(modules.Count, "barrette")}" + (slots >= modules.Count && slots > 0 ? $" sur {Plural((int)slots, "emplacement")}" : ""));
+            c.Lines.Add(Loc.F("DeviceMemory.Installed", Gb(installed)) + (type != null ? $" · {type}" : "") + (configured > 0 ? $" · {configured} MT/s" : "")
+                        + " · " + Loc.Plural("DeviceMemory.Modules", modules.Count) + (slots >= modules.Count && slots > 0 ? " " + Loc.Plural("DeviceMemory.OfSlots", (int)slots) : ""));
             foreach (var m in modules)
             {
                 var where = Str(m, "DeviceLocator")?.Trim();
@@ -91,11 +91,11 @@ public static partial class DeviceHealth
             if (configured > 0 && rated > configured + 150 && !InputChecks.IsLaptop())
                 c.Issues.Add(new DeviceIssue
                 {
-                    Text = $"La RAM fonctionne à {configured} MT/s alors qu'elle est prévue pour {rated} MT/s : le profil XMP (Intel) ou EXPO (AMD) n'est sans doute pas activé dans le BIOS. "
-                         + "Si la carte mère le permet, l'activer rend le PC plus rapide, surtout en jeu.",
-                    Actions = { new DeviceAction { Label = "Redémarrer dans le BIOS", Glyph = "",
-                                                   Tip = "Redémarre immédiatement le PC dans le BIOS (UEFI) : enregistrez votre travail avant. Cherchez « XMP », « EXPO » ou « DOCP ».",
-                                                   Run = () => Elevated("shutdown.exe", "/r /fw /t 5", "Le PC redémarre dans le BIOS dans 5 secondes…") } }
+                    Text = Loc.F("DeviceMemory.RamRunsMtWhile", configured, rated)
+                         + Loc.T("DeviceMemory.IfMotherboardAllowsEnabling"),
+                    Actions = { new DeviceAction { Label = Loc.T("DeviceMemory.RestartIntoBios"), Glyph = "",
+                                                   Tip = Loc.T("DeviceMemory.ImmediatelyRestartsPcInto"),
+                                                   Run = () => Elevated("shutdown.exe", "/r /fw /t 5", Loc.T("DeviceMemory.PcRestartsIntoBios")) } }
                 });
 
             // Canaux : une seule barrette, ou deux barrettes sur le même canal
@@ -105,14 +105,13 @@ public static partial class DeviceHealth
                 c.Issues.Add(new DeviceIssue
                 {
                     Level = DeviceStatus.Info,
-                    Text = "Une seule barrette : la RAM fonctionne en simple canal, avec jusqu'à deux fois moins de débit (jeux, carte graphique intégrée). "
-                         + "Une seconde barrette identique sur l'emplacement conseillé par le manuel de la carte mère double ce débit."
+                    Text = Loc.T("DeviceMemory.SingleModuleRamRuns")
+                         + Loc.T("DeviceMemory.SecondIdenticalModuleSlot")
                 });
             else if (modules.Count == 2 && !laptopSoldered && channels.All(ch => ch != null) && channels.Distinct().Count() == 1)
                 c.Issues.Add(new DeviceIssue
                 {
-                    Text = $"Les deux barrettes sont sur le même canal ({string.Join(" et ", modules.Select(o => Str(o, "DeviceLocator")))}) : elles fonctionnent en simple canal. "
-                         + "Placez-les sur deux canaux différents (en général A2 et B2, voir le manuel de la carte mère)."
+                    Text = Loc.F("DeviceMemory.SameChannel", string.Join(" / ", modules.Select(o => Str(o, "DeviceLocator"))))
                 });
 
             // Barrettes différentes : source fréquente d'instabilité et de vitesse réduite
@@ -121,8 +120,8 @@ public static partial class DeviceHealth
                 c.Issues.Add(new DeviceIssue
                 {
                     Level = DeviceStatus.Info,
-                    Text = "Les barrettes ne sont pas identiques (taille ou modèle) : elles fonctionnent à la vitesse de la plus lente, et peuvent causer des plantages. "
-                         + "En cas d'écran bleu, testez la mémoire."
+                    Text = Loc.T("DeviceMemory.ModulesArenTIdentical")
+                         + Loc.T("DeviceMemory.IfThereBlueScreen")
                 });
 
             // Mémoire réservée : forte différence entre installée et utilisable
@@ -130,16 +129,16 @@ public static partial class DeviceHealth
                 c.Issues.Add(new DeviceIssue
                 {
                     Level = DeviceStatus.Info,
-                    Text = $"{Gb(installed - total)} sur {Gb(installed)} ne sont pas utilisables par Windows. La carte graphique intégrée en réserve une partie ; "
-                         + "au-delà, vérifiez que « Mémoire maximale » n'est pas cochée dans la configuration du système (Démarrer → Options avancées).",
-                    Actions = { new DeviceAction { Label = "Configuration du système", Glyph = "", Uri = "msconfig.exe" } }
+                    Text = Loc.F("DeviceMemory.ArenTUsableWindows", Gb(installed - total), Gb(installed))
+                         + Loc.T("DeviceMemory.BeyondCheckMaximumMemory"),
+                    Actions = { new DeviceAction { Label = Loc.T("DeviceMemory.SystemConfiguration"), Glyph = "", Uri = "msconfig.exe" } }
                 });
         }
         if (installed > 0 && installed < 7.5e9)
             c.Issues.Add(new DeviceIssue
             {
                 Level = DeviceStatus.Info,
-                Text = $"Le PC a {Gb(installed)} de RAM : c'est juste pour Windows 11 avec un navigateur et quelques applications ouvertes. 16 Go sont recommandés."
+                Text = Loc.F("DeviceMemory.PcHasRamTight", Gb(installed))
             });
 
         // Erreurs matérielles de mémoire enregistrées par Windows (30 derniers jours) et dernier diagnostic
@@ -149,29 +148,29 @@ public static partial class DeviceHealth
             c.Issues.Add(new DeviceIssue
             {
                 Level = DeviceStatus.Warning,
-                Text = $"Windows a enregistré {Plural(errors, "erreur matérielle")} de mémoire ces 30 derniers jours : une barrette peut être défectueuse ou mal enfoncée.",
-                Actions = { new DeviceAction { Label = "Tester la mémoire", Glyph = "", Uri = "mdsched.exe", Primary = true } }
+                Text = Loc.Plural("DeviceMemory.WheaErrors", errors),
+                Actions = { new DeviceAction { Label = Loc.T("DeviceMemory.TestMemory"), Glyph = "", Uri = "mdsched.exe", Primary = true } }
             });
         if (diag == false)
             c.Issues.Add(new DeviceIssue
             {
                 Level = DeviceStatus.Problem,
-                Text = "Le dernier diagnostic de mémoire de Windows a trouvé des erreurs : une barrette est probablement défectueuse. "
-                     + "Testez-les une par une pour trouver laquelle remplacer."
+                Text = Loc.T("DeviceMemory.LastWindowsMemoryDiagnostic")
+                     + Loc.T("DeviceMemory.TestThemOneOne")
             });
-        else if (diag == true) c.Lines.Add("Dernier diagnostic de mémoire de Windows : aucune erreur");
+        else if (diag == true) c.Lines.Add(Loc.T("DeviceMemory.LastWindowsMemoryDiagnostic2"));
 
-        c.Headline = c.Issues.Any(i => i.Level == DeviceStatus.Problem) ? "La mémoire présente des erreurs."
-                   : c.Issues.Any(i => i.Level == DeviceStatus.Warning) ? "La mémoire demande votre attention."
-                   : c.Issues.Count > 0 ? "La mémoire fonctionne · des améliorations sont possibles."
-                   : "La mémoire fonctionne normalement.";
+        c.Headline = c.Issues.Any(i => i.Level == DeviceStatus.Problem) ? Loc.T("DeviceMemory.MemoryHasErrors")
+                   : c.Issues.Any(i => i.Level == DeviceStatus.Warning) ? Loc.T("DeviceMemory.MemoryNeedsAttention")
+                   : c.Issues.Count > 0 ? Loc.T("DeviceMemory.MemoryWorksImprovementsPossible")
+                   : Loc.T("DeviceMemory.MemoryWorksNormally");
         return c;
     }
 
     private static (int errors, bool? diag)? _memEvents;
     private static DateTime _memEventsAt;
 
-    private static string Gb(double bytes) => bytes >= 1e9 ? $"{bytes / 1073741824.0:0.#} Go" : $"{bytes / 1048576.0:0} Mo";
+    private static string Gb(double bytes) => bytes >= 1e9 ? $"{bytes / 1073741824.0:0.#} {Loc.T("Unit.GB")}" : $"{bytes / 1048576.0:0} {Loc.T("Unit.MB")}";
     private static string Plural(int n, string word) => n == 1 ? $"1 {word}" : $"{n} {Regex.Replace(word, @"(\w+)", "$1s")}";
     private static string Clean(string s) => string.IsNullOrWhiteSpace(s) || Regex.IsMatch(s.Trim(), @"^(0+|unknown|undefined|[0-9A-F]{4})$", RegexOptions.IgnoreCase) ? null : s.Trim();
 
@@ -234,12 +233,12 @@ public static partial class DeviceHealth
         double potential = currentLimit + growth;
         if (potential <= 0 || committed / potential <= 0.9) return new CommitInfo(potential, growth, null);
         string problem = files.Count == 0
-            ? "La mémoire virtuelle est presque épuisée et le fichier d'échange est désactivé : des applications peuvent planter. Laissez Windows le gérer automatiquement."
+            ? Loc.T("DeviceMemory.VirtualMemoryAlmostExhausted")
             : diskBound
-                ? "La mémoire virtuelle est presque épuisée : le disque du fichier d'échange est presque plein et l'empêche de grandir. Libérez de la place sur ce disque."
+                ? Loc.T("DeviceMemory.VirtualMemoryAlmostExhausted2")
                 : !automatic
-                    ? "La mémoire virtuelle est presque épuisée : le fichier d'échange a une taille limitée. Laissez Windows le gérer automatiquement."
-                    : "La mémoire virtuelle est presque épuisée : des applications peuvent planter. Fermez les applications inutiles.";
+                    ? Loc.T("DeviceMemory.VirtualMemoryAlmostExhausted3")
+                    : Loc.T("DeviceMemory.VirtualMemoryAlmostExhausted4");
         return new CommitInfo(potential, growth, problem);
     }
 
@@ -370,23 +369,23 @@ public static partial class DeviceHealth
         foreach (var o in CachedQuery("SELECT Name, Manufacturer, PNPDeviceID, ConfigManagerErrorCode FROM Win32_SoundDevice"))
         {
             var id = Str(o, "PNPDeviceID") ?? "";
-            var name = Str(o, "Name") ?? "Contrôleur audio";
+            var name = Str(o, "Name") ?? Loc.T("DeviceMemory.AudioController");
             if (Regex.IsMatch(id, @"^(ROOT|SWD|BTHENUM|BTHHFENUM)\\", RegexOptions.IgnoreCase)) continue;   // virtuel ou Bluetooth (carte Bluetooth)
             bool hdmi = Regex.IsMatch(id, @"VEN_(10DE|1002|8086)", RegexOptions.IgnoreCase) && Regex.IsMatch(name, "hdmi|display|nvidia|amd|intel", RegexOptions.IgnoreCase)
                         || Regex.IsMatch(name, @"high definition audio.*(nvidia|amd|ati)|(nvidia|amd) .*audio|display audio|hdmi", RegexOptions.IgnoreCase);
-            var kind = hdmi ? "Son HDMI de la carte graphique"
+            var kind = hdmi ? Loc.T("DeviceMemory.GraphicsCardHdmiAudio")
                      : id.StartsWith(@"PCI\", StringComparison.OrdinalIgnoreCase) ? "Carte son (PCI Express)"
                      : id.StartsWith(@"USB\", StringComparison.OrdinalIgnoreCase) ? "Carte son USB"
-                     : "Puce audio de la carte mère";
+                     : Loc.T("DeviceMemory.MotherboardAudioChip");
             c.Lines.Add($"{kind} : {name}");
             c.Hardware += $" {name} {Str(o, "Manufacturer")} {id}";
             var code = Num(o, "ConfigManagerErrorCode");
             if (code == 22)
-                c.Issues.Add(new DeviceIssue { Text = $"{name} est désactivé : aucun son ne passe par cette carte.",
-                                               Actions = { new DeviceAction { Label = "Activer", Glyph = "", Primary = true, Run = () => EnableAsync(id, name) } } });
+                c.Issues.Add(new DeviceIssue { Text = Loc.F("DeviceMemory.TurnedOffNoSound", name),
+                                               Actions = { new DeviceAction { Label = Loc.T("DeviceMemory.Turn"), Glyph = "", Primary = true, Run = () => EnableAsync(id, name) } } });
             else if (code != 0 && code is not (24 or 45))
-                c.Issues.Add(new DeviceIssue { Level = DeviceStatus.Problem, Text = $"{name} ne fonctionne pas (code {code}) : son pilote est absent ou endommagé.",
-                                               Actions = { new DeviceAction { Label = "Chercher un pilote", Glyph = "", Goto = "updates" } } });
+                c.Issues.Add(new DeviceIssue { Level = DeviceStatus.Problem, Text = Loc.F("DeviceMemory.IsnTWorkingCode", name, code),
+                                               Actions = { new DeviceAction { Label = Loc.T("DeviceMemory.LookDriver"), Glyph = "", Goto = "updates" } } });
         }
     }
 }

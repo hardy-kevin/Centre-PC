@@ -82,7 +82,7 @@ public static class DeviceTests
     public static async Task<NetResult> NetBenchAsync(IProgress<string> progress, CancellationToken ct)
     {
         using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-        progress.Report("Latence…");
+        progress.Report(Loc.T("Speed.Latency"));
         var pings = new List<double>();
         for (int i = 0; i < 8; i++)
         {
@@ -94,7 +94,7 @@ public static class DeviceTests
         var best = pings.Take(5).ToList();
         double ping = best.Average(), jitter = best.Zip(best.Skip(1), (a, b) => Math.Abs(b - a)).DefaultIfEmpty(0).Average();
 
-        progress.Report("Téléchargement…");
+        progress.Report(Loc.T("CoreDeviceTests.Downloading"));
         double down = 0;
         foreach (var size in new[] { 10_000_000, 25_000_000 })
         {
@@ -104,7 +104,7 @@ public static class DeviceTests
             if (sw.Elapsed.TotalSeconds > 6) break;   // connexion lente : inutile d'aller plus loin
         }
 
-        progress.Report("Envoi…");
+        progress.Report(Loc.T("Speed.Upload"));
         double up = 0;
         var payload = new byte[10_000_000];
         new Random(3).NextBytes(payload);

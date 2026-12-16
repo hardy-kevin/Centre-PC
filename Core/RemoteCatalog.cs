@@ -53,10 +53,10 @@ public static class RemoteCatalog
     /// <summary>Fonctions qu'un catalogue peut couper (identifiant → ce que cela arrête).</summary>
     public static readonly Dictionary<string, string> Switches = new()
     {
-        ["capteurs-hwinfo"] = "installation et lancement de HWiNFO par Centre PC",
-        ["capteurs-lhm"] = "installation et lancement de LibreHardwareMonitor par Centre PC",
-        ["outils-expert"] = "installation temporaire des outils d'expert",
-        ["retours"] = "envoi des retours d'expérience",
+        ["capteurs-hwinfo"] = Loc.T("RemoteCatalog.InstallationLaunchHwinfoCentre"),
+        ["capteurs-lhm"] = Loc.T("RemoteCatalog.InstallationLaunchLibrehardwaremonitorCentre"),
+        ["outils-expert"] = Loc.T("RemoteCatalog.TemporaryInstallationExpertTools"),
+        ["retours"] = Loc.T("RemoteCatalog.SendingFeedback"),
     };
 
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };

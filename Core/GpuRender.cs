@@ -82,23 +82,23 @@ float4 ps(float4 pos : SV_Position) : SV_Target
         try
         {
             var adapter = native.FirstOrDefault(a => a.Luid == target.Luid)?.Native ?? IntPtr.Zero;
-            if (adapter == IntPtr.Zero) { Failure = "carte graphique introuvable"; return; }
+            if (adapter == IntPtr.Zero) { Failure = Loc.T("GpuRender.GraphicsCardNotFound"); return; }
             if (D3D11CreateDevice(adapter, 0, IntPtr.Zero, 0, null, 0, 7, out device, out var level, out ctx) != 0 || level < 0xb000)
-            { Failure = "Direct3D 11 indisponible"; return; }
+            { Failure = Loc.T("GpuRender.D3D11Unavailable"); return; }
             vsCode = Compile("vs", "vs_5_0", out var e1);
             psCode = Compile("ps", "ps_5_0", out var e2);
-            if (vsCode == IntPtr.Zero || psCode == IntPtr.Zero) { Failure = "compilation de la scène impossible " + (e1 ?? e2); return; }
+            if (vsCode == IntPtr.Zero || psCode == IntPtr.Zero) { Failure = Loc.T("GpuRender.CouldnTCompileScene") + (e1 ?? e2); return; }
             Com.Call<CreateShader>(device, 12)(device, Com.Call<BlobPtr>(vsCode, 3)(vsCode), Com.Call<BlobSize>(vsCode, 4)(vsCode), IntPtr.Zero, out vs);
             Com.Call<CreateShader>(device, 15)(device, Com.Call<BlobPtr>(psCode, 3)(psCode), Com.Call<BlobSize>(psCode, 4)(psCode), IntPtr.Zero, out ps);
-            if (vs == IntPtr.Zero || ps == IntPtr.Zero) { Failure = "programmes de rendu refusés par la carte"; return; }
+            if (vs == IntPtr.Zero || ps == IntPtr.Zero) { Failure = Loc.T("GpuRender.RenderProgramsRejectedCard"); return; }
 
             var td = new TEX2D { Width = Width, Height = Height, MipLevels = 1, ArraySize = 1, Format = 28, SampleCount = 1, Usage = 0, BindFlags = 0x20 };
-            if (Com.Call<CreateTexture2D>(device, 5)(device, ref td, IntPtr.Zero, out tex) != 0) { Failure = "image de rendu impossible à créer"; return; }
-            if (Com.Call<CreateRtv>(device, 9)(device, tex, IntPtr.Zero, out rtv) != 0) { Failure = "cible de rendu refusée"; return; }
+            if (Com.Call<CreateTexture2D>(device, 5)(device, ref td, IntPtr.Zero, out tex) != 0) { Failure = Loc.T("GpuRender.CouldnTCreateRender"); return; }
+            if (Com.Call<CreateRtv>(device, 9)(device, tex, IntPtr.Zero, out rtv) != 0) { Failure = Loc.T("GpuRender.RenderTargetRejected"); return; }
             var sd = new TEX2D { Width = 1, Height = 1, MipLevels = 1, ArraySize = 1, Format = 28, SampleCount = 1, Usage = 3, CPUAccessFlags = 0x20000 };
-            if (Com.Call<CreateTexture2D>(device, 5)(device, ref sd, IntPtr.Zero, out staging) != 0) { Failure = "mémoire insuffisante"; return; }
+            if (Com.Call<CreateTexture2D>(device, 5)(device, ref sd, IntPtr.Zero, out staging) != 0) { Failure = Loc.T("GpuRender.InsufficientMemory"); return; }
             var bd = new BUFFER_DESC { ByteWidth = 16, Usage = 0, BindFlags = 0x4 };
-            if (Com.Call<CreateBuffer>(device, 3)(device, ref bd, IntPtr.Zero, out cb) != 0) { Failure = "mémoire insuffisante"; return; }
+            if (Com.Call<CreateBuffer>(device, 3)(device, ref bd, IntPtr.Zero, out cb) != 0) { Failure = Loc.T("GpuRender.InsufficientMemory"); return; }
 
             Com.Call<SetShader>(ctx, 11)(ctx, vs, IntPtr.Zero, 0);
             Com.Call<SetShader>(ctx, 9)(ctx, ps, IntPtr.Zero, 0);
@@ -127,7 +127,7 @@ float4 ps(float4 pos : SV_Position) : SV_Target
                     draw(ctx, 3, 0);
                 }
                 copy(ctx, staging, 0, 0, 0, 0, tex, 0, ref box);
-                if (map(ctx, staging, 0, 1, 0, out _) != 0) { Failure = "la carte ne répond plus (pilote réinitialisé ?)"; return; }
+                if (map(ctx, staging, 0, 1, 0, out _) != 0) { Failure = Loc.T("GpuRender.CardStoppedRespondingDriver"); return; }
                 unmap(ctx, staging, 0);
                 sw.Stop();
                 Interlocked.Add(ref _frames, batch);

@@ -48,7 +48,7 @@ public static class AppKinds
     {
         var pkg = AndroidPackage(target);
         if (pkg != null) return "android " + pkg;
-        return IsWebApp(target) ? "application web" : target;
+        return IsWebApp(target) ? Loc.T("AppKinds.WebApp") : target;
     }
 
     private static readonly Regex ScriptExt = new(

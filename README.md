@@ -1,6 +1,8 @@
 # Centre PC
 
-**Ton PC Windows, en un seul endroit.** Gratuit, libre, en français.
+**Français** · [English](README.en.md)
+
+**Ton PC Windows, en un seul endroit.** Gratuit, libre, en français et en anglais.
 
 <a href="https://apps.microsoft.com/detail/9PP71HDT2X5S?cid=github&mode=direct"><img src="https://get.microsoft.com/images/fr%20dark.svg" width="200" alt="Télécharger Centre PC depuis le Microsoft Store"/></a>
 
@@ -60,7 +62,7 @@ Paramètres Windows > Applications installées > Centre PC > Désinstaller. Les 
 
 La version GitHub (`CentrePC.exe`) n'est pas signée numériquement : un certificat de signature est payant, et Centre PC est un projet gratuit. C'est ce qui provoque l'écran « Windows a protégé votre ordinateur » à la première installation.
 
-- **Sans avertissement** : la version du Microsoft Store, signée par Microsoft (en cours de certification).
+- **Sans avertissement** : la version du Microsoft Store, signée par Microsoft.
 - **Vérifier la version GitHub** : chaque version publiée est fabriquée par GitHub Actions à partir de ce dépôt, après les tests automatiques, et accompagnée de son empreinte SHA-256. Cette empreinte est ensuite signée par l'auteur avec une clé qui ne quitte jamais son PC (`Catalogue/versions/`). Centre PC n'installe une mise à jour que si l'empreinte et sa signature sont valides : un compte GitHub piraté ne suffirait pas à diffuser une fausse version.
 - Le code est public : tout ce que fait l'application peut être relu ici.
 

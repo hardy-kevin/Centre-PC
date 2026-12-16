@@ -1,4 +1,6 @@
 ﻿# Publie Centre PC sur GitHub : envoie le code, puis crée la version (GitHub fabrique CentrePC.exe tout seul)
+# -SansStore : GitHub et signature seulement ; le paquet Store se prépare ensuite à la main (store-soumettre.ps1 -Manuel)
+param([switch]$SansStore)
 $ErrorActionPreference = 'Continue'
 Set-Location $PSScriptRoot
 $repoUrl = 'https://github.com/hardy-kevin/Centre-PC.git'
@@ -76,11 +78,16 @@ Write-Host "`n  Publication de Centre PC $ver" -ForegroundColor Green
 # Nouveautés : rédigées au fil des modifications dans NOUVEAUTES.md, vérifiées (rien de sensible sur le dépôt ni le Store)
 . (Join-Path $PSScriptRoot 'Outils\nouveautes.ps1')
 $tri = Split-Nouveautes (Get-Nouveautes)
-$notesStore = Format-NotesStore $ver $tri.Publiables
-Write-Host "`n  Nouveautés publiées (GitHub et Microsoft Store) :" -ForegroundColor Cyan
-if ($tri.Publiables.Count -eq 0) { Write-Host "   - Améliorations et corrections." }
-foreach ($n in $tri.Publiables) { Write-Host "   - $($n -replace '\*\*', '')" }
+$notesStore = Format-NotesStore $ver (Select-Langue $tri.Publiables 'fr') 'fr'
+Write-Host "`n  Nouveautés publiées (GitHub et Microsoft Store, en français et en anglais) :" -ForegroundColor Cyan
+if ($tri.Publiables.Count -eq 0) { Write-Host "   - Améliorations et corrections. / Improvements and fixes." }
+foreach ($n in $tri.Publiables) {
+    Write-Host "   - $($n.Fr -replace '\*\*', '')"
+    if ($n.En) { Write-Host "     $($n.En -replace '\*\*', '')" -ForegroundColor Gray }
+}
 foreach ($r in $tri.Retirees) { Write-Host "   Retirée ($($r.Raison)) : $($r.Texte)" -ForegroundColor Yellow }
+# Sans traduction : absente des notes anglaises (« Improvements and fixes. » si aucune n'est traduite)
+foreach ($t in $tri.SansAnglais) { Write-Host "   Sans traduction anglaise : $t" -ForegroundColor Yellow }
 if ($script:DepuisAtelier) { Write-Host "`n  Publication confirmée dans l'Atelier." -ForegroundColor Cyan }
 else { Wait-Entree "`n  Entrée pour publier (fermer la fenêtre pour annuler)" }
 [IO.File]::WriteAllText((Join-Path $PSScriptRoot 'NOTES_VERSION.md'), (Format-NotesGitHub $ver $tri.Publiables), [Text.UTF8Encoding]::new($false))
@@ -150,11 +157,16 @@ try { & (Join-Path $PSScriptRoot 'Outils\signer-version.ps1') -Version $ver }
 catch { Write-Host "`n  $($_.Exception.Message)" -ForegroundColor Red; Write-Host "  À relancer : .\Outils\signer-version.ps1 -Version $ver" -ForegroundColor Yellow }
 
 # Microsoft Store : paquet et nouveautés envoyés, certification lancée (ou étapes manuelles préparées)
+if ($SansStore) {
+    Write-Host "`n  Microsoft Store : rien n'est envoyé (publication sur GitHub seulement)." -ForegroundColor Cyan
+    Write-Host "  Paquet à préparer à la main : .\Outils\store-soumettre.ps1 -Version $ver -Manuel"
+    Wait-Entree "`n  Entrée pour fermer"
+    exit 0
+}
 Write-Host "`n  Microsoft Store..." -ForegroundColor Cyan
 try {
-    # En reprise, store-soumettre lit les nouveautés dans NOTES_VERSION.md
-    if ($notesStore) { & (Join-Path $PSScriptRoot 'Outils\store-soumettre.ps1') -Version $ver -Notes $notesStore }
-    else { & (Join-Path $PSScriptRoot 'Outils\store-soumettre.ps1') -Version $ver }
+    # Les nouveautés (français et anglais) sont relues dans NOTES_VERSION.md, écrit plus haut
+    & (Join-Path $PSScriptRoot 'Outils\store-soumettre.ps1') -Version $ver
 }
 catch { Write-Host "`n  $($_.Exception.Message)" -ForegroundColor Red; Write-Host "  À relancer : .\Outils\store-soumettre.ps1 -Version $ver" -ForegroundColor Yellow }
 Wait-Entree "`n  Entrée pour fermer"

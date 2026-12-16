@@ -97,6 +97,7 @@ public partial class MainWindow : Window
         Accessibility.SpeakOnHover(this);
         Accessibility.DumpIfRequested(this);
         CaptureWelcomeIfRequested();   // contrôle visuel de l'accueil, seulement si demandé (Outils\capture-accueil.ps1)
+        CaptureScreensIfRequested();   // photographie de tous les écrans, seulement si demandé (Outils\capture-ecrans.ps1)
         // Retours d'expérience (sans effet sans accord) : au démarrage, puis toutes les heures — l'envoi lui-même reste
         // limité à une fois par jour. Centre PC reste souvent ouvert des jours entiers près de l'horloge.
         Feedback.EnforceRegion();      // pays où les retours ne sont pas proposés : accord retiré, effacement demandé juste après
@@ -119,15 +120,14 @@ public partial class MainWindow : Window
             var orphans = await Task.Run(() => ShortcutGuard.RemoveOrphans());
             changed |= orphans.Count > 0;
             if (orphans.Count > 0)
-                ShowToast(orphans.Count == 1 ? $"{orphans[0]} a été désinstallé : retiré de Centre PC."
-                                             : $"{orphans.Count} applications désinstallées retirées de Centre PC.");
+                ShowToast(orphans.Count == 1 ? Loc.F("Apps.Orphan.One", orphans[0]) : Loc.F("Apps.Orphan.Other", orphans.Count));
         }
         catch (Exception ex) { Log.Error("Entretien du bureau au démarrage", ex); }
         // Installation précédente reprise au démarrage (ou autre version encore installée) : l'utilisateur sait où sont ses icônes
         var previous = PreviousInstall.ImportedNotice() ?? PreviousInstall.TakeBlockedNotice();
         if (previous != null) ShowToast(previous);
         if (changed) await ReloadAsync();
-        if (await Task.Run(() => IconStyler.RepairIconFormats())) ShowToast("Affichage des icônes du bureau réparé.");
+        if (await Task.Run(() => IconStyler.RepairIconFormats())) ShowToast(Loc.T("Desktop.IconsRepaired"));
         RefreshSettingsPage();
         try { _hw = await Updates.ScanHardwareAsync(); ShowHardware(); } catch { }
 
@@ -193,8 +193,7 @@ public partial class MainWindow : Window
         if (created.Count > 0)
         {
             RefreshSettingsPage();
-            ShowToast(created.Count == 1 ? $"Nouvelle catégorie « {created[0]} » créée pour vos applications"
-                                         : $"Nouvelles catégories créées : {string.Join(", ", created)}");
+            ShowToast(created.Count == 1 ? Loc.F("Apps.CategoryCreated.One", Settings.DisplayName(created[0])) : Loc.F("Apps.CategoryCreated.Other", string.Join(", ", created.Select(Settings.DisplayName))));
         }
         BuildChips();
         RefreshApps();
@@ -210,9 +209,9 @@ public partial class MainWindow : Window
 
         int tidyable = _desk.Count(d => d.OnDesktop && !d.Keep && (d.IsShortcut || Settings.Current.TidyFiles));   // les fichiers passent par « Ranger mes fichiers »
         DeskHint.Text = tidyable > 0
-            ? "Rangez votre bureau sans rien supprimer : les icônes restent dans Applications."
-            : "Le bureau est net. Vos icônes sont dans Applications.";
-        StoredLabel.Text = DesktopManager.FoldersMode ? "rangées dans des dossiers, sur le bureau" : "rangées dans Applications";
+            ? Loc.T("Desktop.Hint.Tidy")
+            : Loc.T("Desktop.Hint.Clean");
+        StoredLabel.Text = Loc.T(DesktopManager.FoldersMode ? "Desktop.Stored.Folders" : "Desktop.Stored.Apps");
         RefreshHistory();
         UpdateDeskOptions();
         UpdateDocsBadge();
@@ -247,24 +246,24 @@ public partial class MainWindow : Window
         if (_onlineRunning)
         {
             SortBanner.Visibility = Visibility.Visible;
-            SortBannerTitle.Text = "Identification des applications inconnues…";
-            SortBannerText.Text = "Centre PC recherche en ligne la catégorie de chaque application. Aucune action requise.";
+            SortBannerTitle.Text = Loc.T("Apps.Banner.Identifying");
+            SortBannerText.Text = Loc.T("Apps.Banner.IdentifyingText");
             SortBannerButton.Visibility = Visibility.Collapsed;
         }
         else if (toSort.Count > 0 && !searching && _chip == null)
         {
             SortBanner.Visibility = Visibility.Visible;
-            SortBannerTitle.Text = toSort.Count == 1 ? $"« {toSort[0].Name} » n'a pas pu être classée automatiquement"
-                                                     : $"{toSort.Count} applications n'ont pas pu être classées automatiquement";
-            SortBannerText.Text = "Rangez-les en un clic dans une catégorie existante, ou créez la catégorie qui leur convient.";
+            SortBannerTitle.Text = toSort.Count == 1 ? Loc.F("Apps.Banner.Unsorted.One", toSort[0].Name)
+                                                     : Loc.F("Apps.Banner.Unsorted.Other", toSort.Count);
+            SortBannerText.Text = Loc.T("Apps.Banner.UnsortedText");
             SortBannerButton.Visibility = Visibility.Visible;
         }
         else SortBanner.Visibility = Visibility.Collapsed;
         OnlineButton.Visibility = Visibility.Collapsed;
         UpdateObsoleteBanner();
         AppsSubtitle.Text = _apps.Count == 0
-            ? "Chargement des applications…"
-            : $"{_apps.Count(a => !Settings.IsHidden(a.Name))} applications · saisissez un nom pour lancer";
+            ? Loc.T("Apps.Loading")
+            : Loc.F("Apps.Subtitle", _apps.Count(a => !Settings.IsHidden(a.Name)));
         // Astuce affichée tant que l'utilisateur n'a créé aucun groupe
         AppsTip.Visibility = _apps.Count > 0 && Settings.Current.AppFolders.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -329,13 +328,13 @@ public partial class MainWindow : Window
     /// Message éphémère. Il reste affiché le temps de le lire (selon sa longueur), et tant que la souris est dessus.
     /// Avec <paramref name="undo"/>, un bouton « Annuler » défait l'action qui vient d'être faite.
     /// </summary>
-    private void ShowToast(string text, Action undo = null, string undoLabel = "Annuler")
+    private void ShowToast(string text, Action undo = null, string undoLabel = null)
     {
         ToastText.Text = text;
         // Lu aussitôt par le lecteur d'écran (zone « en direct »), sans déplacer le focus
         try { System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(ToastText)?.RaiseAutomationEvent(System.Windows.Automation.Peers.AutomationEvents.LiveRegionChanged); } catch { }
         _toastUndo = undo;
-        ToastAction.Content = undoLabel;
+        ToastAction.Content = undoLabel ?? Loc.T("Common.Undo");
         ToastAction.Visibility = undo != null ? Visibility.Visible : Visibility.Collapsed;
         Toast.IsHitTestVisible = undo != null;   // sans bouton, le message ne gêne jamais un clic en dessous
         Toast.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(150)));

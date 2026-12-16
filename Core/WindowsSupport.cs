@@ -81,7 +81,7 @@ public static class WindowsSupport
         return (name, end);
     }
 
-    private static string Date(DateTime d) => d.ToString("d MMMM yyyy", new System.Globalization.CultureInfo("fr-FR"));
+    private static string Date(DateTime d) => Loc.F("Common.DateLong", d);
 
     /// <summary>Le verdict, sans rien lire sur le PC : testable avec n'importe quelle situation.</summary>
     /// <summary>Pays de l'Espace économique européen : l'inscription aux mises à jour étendues de Windows 10 y est gratuite sans condition.</summary>
@@ -113,7 +113,7 @@ public static class WindowsSupport
         if (IsLtsc(os.Edition))
         {
             v.Level = DeviceStatus.Ok;
-            v.Headline = $"{label} LTSC : édition à support long, mises à jour de sécurité assurées.";
+            v.Headline = Loc.F("WindowsSupport.LtscLongTermSupport", label);
             return v;
         }
 
@@ -122,30 +122,30 @@ public static class WindowsSupport
             if (end == null)
             {
                 v.Level = DeviceStatus.Ok;
-                v.Headline = $"{label} : version récente, mises à jour de sécurité assurées.";
+                v.Headline = Loc.F("WindowsSupport.RecentVersionSecurityUpdates", label);
             }
             else if (end.Value.Date < today.Date)
             {
                 v.Level = DeviceStatus.Problem;
-                v.Headline = $"{label} ne reçoit plus de mises à jour de sécurité.";
+                v.Headline = Loc.F("WindowsSupport.NoLongerReceivesSecurity", label);
                 v.Issues.Add(new DeviceIssue
                 {
                     Level = DeviceStatus.Problem,
-                    Text = $"Cette version de Windows 11 n'est plus protégée depuis le {Date(end.Value)}. La version suivante est gratuite : installez-la depuis Windows Update.",
+                    Text = Loc.F("WindowsSupport.VersionWindows11Has", Date(end.Value)),
                     Actions = { update }
                 });
             }
             else
             {
-                v.Lines.Add($"Mises à jour de sécurité jusqu'au {Date(end.Value)}");
+                v.Lines.Add(Loc.F("WindowsSupport.SecurityUpdatesUntil", Date(end.Value)));
                 bool soon = (end.Value - today).TotalDays <= 90;
                 v.Level = soon ? DeviceStatus.Info : DeviceStatus.Ok;
-                v.Headline = soon ? $"{label} : plus de mises à jour de sécurité dans {(int)(end.Value - today).TotalDays} jours." : $"{label} : à jour et protégé.";
+                v.Headline = soon ? Loc.F("WindowsSupport.NoMoreSecurityUpdates", label, (int)(end.Value - today).TotalDays) : Loc.F("WindowsSupport.UpDateProtected", label);
                 if (soon)
                     v.Issues.Add(new DeviceIssue
                     {
                         Level = DeviceStatus.Info,
-                        Text = $"Cette version ne sera plus protégée après le {Date(end.Value)}. Installez la version suivante de Windows 11 (gratuite) d'ici là.",
+                        Text = Loc.F("WindowsSupport.VersionWillNoLonger", Date(end.Value)),
                         Actions = { update }
                     });
             }
@@ -157,12 +157,12 @@ public static class WindowsSupport
         if (!is22H2)
         {
             v.Level = DeviceStatus.Problem;
-            v.Headline = $"{label} ne reçoit plus aucune mise à jour de sécurité.";
+            v.Headline = Loc.F("WindowsSupport.NoLongerReceivesAny", label);
             v.Issues.Add(new DeviceIssue
             {
                 Level = DeviceStatus.Problem,
-                Text = "Cette version de Windows 10 n'est plus protégée et ne peut pas recevoir les mises à jour de sécurité étendues. "
-                     + "Installez d'abord la dernière version de Windows 10 (22H2) depuis Windows Update, ou passez directement à Windows 11 si le PC est compatible.",
+                Text = Loc.T("WindowsSupport.VersionWindows10No")
+                     + Loc.T("WindowsSupport.FirstInstallLatestVersion"),
                 Actions = { update }
             });
         }
@@ -170,20 +170,20 @@ public static class WindowsSupport
         {
             bool esuOver = today.Date > Windows10EsuEnd;
             v.Level = esuOver ? DeviceStatus.Problem : DeviceStatus.Warning;
-            v.Headline = esuOver ? $"{label} ne reçoit plus aucune mise à jour de sécurité." : $"{label} : la prise en charge de Windows 10 est terminée.";
+            v.Headline = esuOver ? Loc.F("WindowsSupport.NoLongerReceivesAny", label) : Loc.F("WindowsSupport.Windows10SupportHas", label);
             v.Issues.Add(new DeviceIssue
             {
                 Level = v.Level,
                 Text = esuOver
-                    ? $"Windows 10 n'est plus protégé, même avec les mises à jour étendues (fin le {Date(Windows10EsuEnd)}). Passez à Windows 11 ou à un autre système."
+                    ? Loc.F("WindowsSupport.Windows10NoLonger", Date(Windows10EsuEnd))
                     : InEea(region ?? CurrentRegion())
-                    ? $"Windows 10 n'est plus mis à jour depuis le 14 octobre 2025. Le programme gratuit de mises à jour de sécurité étendues le protège jusqu'au {Date(Windows10EsuEnd)}, "
-                      + "à condition de s'y inscrire : dans Windows Update, lien « S'inscrire maintenant » (un compte Microsoft est demandé). Si le lien n'apparaît pas, le PC est peut-être déjà inscrit."
+                    ? Loc.F("WindowsSupport.Windows10HasnT", Date(Windows10EsuEnd))
+                      + Loc.T("WindowsSupport.ProvidedEnrollWindowsUpdate")
                     // Hors de l'Espace économique européen, Microsoft pose des conditions à l'inscription
-                    : $"Windows 10 n'est plus mis à jour depuis le 14 octobre 2025. Le programme de mises à jour de sécurité étendues le protège jusqu'au {Date(Windows10EsuEnd)}, "
-                      + "à condition de s'y inscrire : dans Windows Update, lien « S'inscrire maintenant ». Dans votre pays, l'inscription est gratuite si vous sauvegardez vos réglages avec "
-                      + "Sauvegarde Windows (compte Microsoft) ; sinon elle s'obtient avec 1 000 points Microsoft Rewards ou un paiement unique (environ 30 dollars). "
-                      + "Si le lien n'apparaît pas, le PC est peut-être déjà inscrit.",
+                    : Loc.F("WindowsSupport.Windows10HasnT2", Date(Windows10EsuEnd))
+                      + Loc.T("WindowsSupport.ProvidedEnrollWindowsUpdate2")
+                      + Loc.T("WindowsSupport.WindowsBackupMicrosoftAccount")
+                      + Loc.T("WindowsSupport.IfLinkDoesnT"),
                 Actions = { update }
             });
         }
@@ -196,30 +196,29 @@ public static class WindowsSupport
     private static void AddWin11(Verdict v, Win11Check hw, string biosUrl)
     {
         var blockers = new List<string>();
-        var bios = biosUrl == null ? null : new DeviceAction { Label = "Page du BIOS (fabricant)", Glyph = "", Uri = biosUrl };
+        var bios = biosUrl == null ? null : new DeviceAction { Label = Loc.T("WindowsSupport.BiosPageManufacturer"), Glyph = "", Uri = biosUrl };
 
-        if (!hw.Sse42 || hw.CpuSupported == false) blockers.Add("processeur");
-        if (hw.RamGb > 0 && hw.RamGb < 3.8) blockers.Add("mémoire");
-        if (hw.SystemDiskGb > 0 && hw.SystemDiskGb < 60) blockers.Add("disque");
+        if (!hw.Sse42 || hw.CpuSupported == false) blockers.Add(Loc.T("WindowsSupport.Processor"));
+        if (hw.RamGb > 0 && hw.RamGb < 3.8) blockers.Add(Loc.T("WindowsSupport.Memory"));
+        if (hw.SystemDiskGb > 0 && hw.SystemDiskGb < 60) blockers.Add(Loc.T("WindowsSupport.Disk"));
 
         bool tpmFix = hw.TpmVersion == 0;
         bool tpmOld = hw.TpmVersion == 1;
         bool sbFix = hw.Uefi && hw.SecureBoot == false;
         bool legacy = !hw.Uefi;
 
-        v.Lines.Add("Compatibilité Windows 11 : "
-            + $"processeur {(hw.Sse42 && hw.CpuSupported == true ? "oui" : hw.CpuSupported == null && hw.Sse42 ? "à vérifier" : "non")} · "
-            + $"puce TPM 2.0 {(hw.TpmVersion == 2 ? "oui" : tpmOld ? "1.2 seulement" : "non détectée")} · "
-            + $"démarrage sécurisé {(legacy ? "impossible (BIOS ancien mode)" : hw.SecureBoot == true ? "oui" : "désactivé")} · "
-            + $"mémoire {hw.RamGb:0} Go · disque {hw.SystemDiskGb:0} Go");
+        v.Lines.Add(Loc.F("WindowsSupport.Compat",
+            Loc.T(hw.Sse42 && hw.CpuSupported == true ? "Common.Yes" : hw.CpuSupported == null && hw.Sse42 ? "WindowsSupport.ToCheck" : "Common.No"),
+            Loc.T(hw.TpmVersion == 2 ? "Common.Yes" : tpmOld ? "WindowsSupport.Tpm12Only" : "WindowsSupport.NotDetected"),
+            Loc.T(legacy ? "WindowsSupport.SecureBootImpossible" : hw.SecureBoot == true ? "Common.Yes" : "Checkup.Off"),
+            hw.RamGb, hw.SystemDiskGb));
 
         if (blockers.Count > 0)
         {
             v.Issues.Add(new DeviceIssue
             {
                 Level = DeviceStatus.Info,
-                Text = $"Ce PC ne peut pas passer à Windows 11 ({string.Join(", ", blockers)} insuffisant{(blockers.Count > 1 ? "s" : "")}). "
-                     + "Restez sur Windows 10 inscrit aux mises à jour étendues, et prévoyez un autre PC ou un autre système avant leur fin.",
+                Text = Loc.F("WindowsSupport.CantUpgrade", string.Join(", ", blockers)),
             });
             return;
         }
@@ -228,52 +227,52 @@ public static class WindowsSupport
             v.Issues.Add(new DeviceIssue
             {
                 Level = DeviceStatus.Info,
-                Text = "La puce de sécurité TPM n'est pas détectée. Sur les PC de moins de 8 ans, elle est presque toujours présente mais désactivée : "
-                     + "activez-la dans le BIOS (option « Intel PTT », « AMD fTPM » ou « TPM »), puis redémarrez.",
+                Text = Loc.T("WindowsSupport.TpmSecurityChipIsn")
+                     + Loc.T("WindowsSupport.TurnBiosIntelPtt"),
                 Actions = bios == null ? new() : new() { bios }
             });
         else if (tpmOld)
-            v.Issues.Add(new DeviceIssue { Level = DeviceStatus.Info, Text = "La puce TPM est en version 1.2 : Windows 11 demande la 2.0. Certains fabricants proposent une mise à jour dans le BIOS.", Actions = bios == null ? new() : new() { bios } });
+            v.Issues.Add(new DeviceIssue { Level = DeviceStatus.Info, Text = Loc.T("WindowsSupport.TpmChipVersion1"), Actions = bios == null ? new() : new() { bios } });
 
         if (sbFix)
             v.Issues.Add(new DeviceIssue
             {
                 Level = DeviceStatus.Info,
-                Text = "Le démarrage sécurisé (Secure Boot) est désactivé : activez-le dans le BIOS (menu « Boot » ou « Sécurité »).",
+                Text = Loc.T("WindowsSupport.SecureBootTurnedOff"),
                 Actions = bios == null ? new() : new() { bios }
             });
         if (legacy)
             v.Issues.Add(new DeviceIssue
             {
                 Level = DeviceStatus.Info,
-                Text = "Le PC démarre en mode BIOS ancien (« Legacy ») : Windows 11 demande le mode UEFI. La conversion est possible sans tout réinstaller (outil MBR2GPT de Windows), "
-                     + "mais elle est délicate : faites une sauvegarde complète et, si besoin, faites-vous aider."
+                Text = Loc.T("WindowsSupport.PcStartsLegacyBios")
+                     + Loc.T("WindowsSupport.ButDelicateMakeFull")
             });
 
         if (hw.CpuSupported == null)
             v.Issues.Add(new DeviceIssue
             {
                 Level = DeviceStatus.Info,
-                Text = $"Processeur à vérifier dans la liste de Microsoft : {hw.Cpu}.",
-                Actions = { new DeviceAction { Label = "Liste des processeurs", Glyph = "", Uri = "https://learn.microsoft.com/windows-hardware/design/minimum/windows-processor-requirements" } }
+                Text = Loc.F("WindowsSupport.ProcessorCheckMicrosoftList", hw.Cpu),
+                Actions = { new DeviceAction { Label = Loc.T("WindowsSupport.ListProcessors"), Glyph = "", Uri = "https://learn.microsoft.com/windows-hardware/design/minimum/windows-processor-requirements" } }
             });
 
         if (!tpmFix && !tpmOld && !sbFix && !legacy && hw.CpuSupported == true)
             v.Issues.Add(new DeviceIssue
             {
                 Level = DeviceStatus.Info,
-                Text = "Bonne nouvelle : ce PC peut passer à Windows 11, gratuitement. La mise à jour est proposée dans Windows Update ; vos fichiers et applications sont conservés.",
-                Actions = { new DeviceAction { Label = "Passer à Windows 11", Glyph = "", Uri = "ms-settings:windowsupdate", Primary = true } }
+                Text = Loc.T("WindowsSupport.GoodNewsPcMove"),
+                Actions = { new DeviceAction { Label = Loc.T("WindowsSupport.MoveWindows11"), Glyph = "", Uri = "ms-settings:windowsupdate", Primary = true } }
             });
     }
 
     private static string EditionName(string edition) => edition switch
     {
-        var e when e.StartsWith("Core", StringComparison.OrdinalIgnoreCase) => "Famille",
-        var e when e.StartsWith("Professional", StringComparison.OrdinalIgnoreCase) => "Professionnel",
-        var e when e.StartsWith("Education", StringComparison.OrdinalIgnoreCase) => "Éducation",
-        var e when IsLtsc(e) => "Entreprise LTSC",
-        var e when e.StartsWith("Enterprise", StringComparison.OrdinalIgnoreCase) => "Entreprise",
+        var e when e.StartsWith("Core", StringComparison.OrdinalIgnoreCase) => Loc.T("WindowsSupport.Edition.Home"),
+        var e when e.StartsWith("Professional", StringComparison.OrdinalIgnoreCase) => Loc.T("WindowsSupport.Edition.Pro"),
+        var e when e.StartsWith("Education", StringComparison.OrdinalIgnoreCase) => Loc.T("WindowsSupport.Edition.Education"),
+        var e when IsLtsc(e) => Loc.T("WindowsSupport.Edition.Ltsc"),
+        var e when e.StartsWith("Enterprise", StringComparison.OrdinalIgnoreCase) => Loc.T("WindowsSupport.Edition.Enterprise"),
         _ => edition
     };
 

@@ -26,11 +26,11 @@ public partial class MainWindow
     // ================================================================== préparation
     private void BuildBenchTest()
     {
-        DeviceTestHost.Children.Add(TestText("Pousse le PC à 100 % pour le mesurer ou valider une installation. Chaque calcul est vérifié ; "
-            + "le test s'arrête seul si une température devient dangereuse, et Échap l'arrête à tout moment."));
+        DeviceTestHost.Children.Add(TestText(Loc.T("Bench.PushesPc100Measure")
+            + Loc.T("Bench.TestStopsOwnIf")));
 
         var measures = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
-        DeviceTestHost.Children.Add(Section("Ce qui sera mesuré"));
+        DeviceTestHost.Children.Add(Section(Loc.T("Bench.WhatWillMeasured")));
         DeviceTestHost.Children.Add(measures);
         var gpus = Gpu.Adapters();
         if (_benchGpuLuid == 0 || gpus.All(g => g.Luid != _benchGpuLuid)) _benchGpuLuid = gpus.FirstOrDefault()?.Luid ?? 0;
@@ -39,38 +39,38 @@ public partial class MainWindow
         // Carte graphique testée (si plusieurs : portable avec puce intégrée et carte dédiée…)
         if (gpus.Count > 1)
         {
-            DeviceTestHost.Children.Add(Section("Carte graphique à tester"));
-            DeviceTestHost.Children.Add(Choices(gpus.Select(g => (g.Name + (g.DedicatedMemory > 512L << 20 ? $" · {g.DedicatedMemory / 1073741824.0:0} Go" : " · intégrée"), (object)g.Luid)).ToList(),
+            DeviceTestHost.Children.Add(Section(Loc.T("Bench.GraphicsCardTest")));
+            DeviceTestHost.Children.Add(Choices(gpus.Select(g => (g.Name + (g.DedicatedMemory > 512L << 20 ? $" · {g.DedicatedMemory / 1073741824.0:0} {Loc.T("Unit.GB")}" : Loc.T("Bench.Integrated")), (object)g.Luid)).ToList(),
                                                 _benchGpuLuid, v => _benchGpuLuid = (long)v));
         }
 
-        DeviceTestHost.Children.Add(Section("Choisir un test"));
+        DeviceTestHost.Children.Add(Section(Loc.T("Bench.ChooseTest")));
         _testRows.Clear();
-        DeviceTestHost.Children.Add(TestRow("Mesurer les performances", "Processeur (1 cœur, puis tous) et carte graphique. Pour comparer avant / après un réglage.", "1 min", null,
-            "Mesurer", () => StartBench(endurance: false)));
-        DeviceTestHost.Children.Add(TestRow("Endurance", "Charge maximale continue : températures, ventilateurs, bridage, erreurs de calcul.", "5 à 30 min", box =>
+        DeviceTestHost.Children.Add(TestRow(Loc.T("Bench.MeasurePerformance"), Loc.T("Bench.Processor1CoreAll"), "1 min", null,
+            Loc.T("Bench.Measure"), () => StartBench(endurance: false)));
+        DeviceTestHost.Children.Add(TestRow(Loc.T("Bench.Endurance"), Loc.T("Bench.ContinuousMaximumLoadTemperatures"), Loc.T("Bench.530Min"), box =>
         {
-            box.Children.Add(Choices(new List<(string, object)> { ("5 minutes", 5), ("15 minutes", 15), ("30 minutes", 30) }, _benchMinutes, v => _benchMinutes = (int)v));
+            box.Children.Add(Choices(new List<(string, object)> { (Loc.F("Common.MinutesN", 5), 5), (Loc.F("Common.MinutesN", 15), 15), (Loc.F("Common.MinutesN", 30), 30) }, _benchMinutes, v => _benchMinutes = (int)v));
             var what = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
-            what.Children.Add(Check("Processeur", _benchCpu, v => _benchCpu = v));
-            if (gpus.Count > 0) what.Children.Add(Check("Carte graphique", _benchGpu, v => _benchGpu = v));
+            what.Children.Add(Check(Loc.T("Common.Processor"), _benchCpu, v => _benchCpu = v));
+            if (gpus.Count > 0) what.Children.Add(Check(Loc.T("Bench.GraphicsCard"), _benchGpu, v => _benchGpu = v));
             box.Children.Add(what);
-        }, "Lancer", () => StartBench(endurance: true)));
-        DeviceTestHost.Children.Add(TestRow("Cœur par cœur", "Chaque cœur seul, à sa fréquence maximale : repère un cœur instable ou plus faible que les autres.", "1 à 10 min", box =>
-            box.Children.Add(Choices(new List<(string, object)> { ("10 s par cœur", 10), ("30 s par cœur", 30), ("1 min par cœur", 60) }, _coreSeconds, v => _coreSeconds = (int)v)),
-            "Lancer", StartCoreTest));
+        }, Loc.T("Bench.Start"), () => StartBench(endurance: true)));
+        DeviceTestHost.Children.Add(TestRow(Loc.T("Bench.CoreCore"), Loc.T("Bench.EachCoreAloneMaximum"), Loc.T("Bench.110Min"), box =>
+            box.Children.Add(Choices(new List<(string, object)> { (Loc.T("Bench.10PerCore"), 10), (Loc.T("Bench.30PerCore"), 30), (Loc.T("Bench.1MinPerCore"), 60) }, _coreSeconds, v => _coreSeconds = (int)v)),
+            Loc.T("Bench.Start"), StartCoreTest));
         if (gpus.Count > 0)
-            DeviceTestHost.Children.Add(TestRow("Contrainte graphique", "Vérifie que la carte graphique tient une charge 3D prolongée.", "5 ou 20 min", box =>
-                box.Children.Add(Choices(new List<(string, object)> { ("10 boucles × 30 s", 10), ("20 boucles × 60 s (comme 3DMark)", 20) }, _stressLoops, v => _stressLoops = (int)v)),
-                "Lancer", StartGraphicsStress));
-        DeviceTestHost.Children.Add(TestRow("Stabilité mémoire et processeur", "Vérifie que la mémoire et le processeur ne font aucune erreur sous charge.", "15 min à 2 h", box =>
+            DeviceTestHost.Children.Add(TestRow(Loc.T("Bench.GraphicsStress"), Loc.T("Bench.ChecksGraphicsCardHolds"), Loc.T("Bench.5Or20Min"), box =>
+                box.Children.Add(Choices(new List<(string, object)> { (Loc.T("Bench.10Loops30"), 10), (Loc.T("Bench.20Loops60Like"), 20) }, _stressLoops, v => _stressLoops = (int)v)),
+                Loc.T("Bench.Start"), StartGraphicsStress));
+        DeviceTestHost.Children.Add(TestRow(Loc.T("Bench.MemoryProcessorStability"), Loc.T("Bench.ChecksMemoryProcessorMake"), Loc.T("Bench.15Min2H"), box =>
         {
-            box.Children.Add(Choices(new List<(string, object)> { ("15 min", 15), ("30 min", 30), ("1 heure", 60), ("2 heures", 120) }, _stabMinutes, v => _stabMinutes = (int)v));
-            box.Children.Add(Choices(new List<(string, object)> { ("Mémoire + processeur", "both"), ("Mémoire seule", "mem"), ("Processeur seul", "cpu") }, _stabMode, v => _stabMode = (string)v));
-        }, "Lancer", StartStabilityTest));
-        if (ThirdPartyTools) DeviceTestHost.Children.Add(TestRow("Outils d'expert", "CPU-Z, GPU-Z, CrystalDiskInfo… installés le temps de l'utilisation, puis retirés.", "en cas de doute", box =>
+            box.Children.Add(Choices(new List<(string, object)> { ("15 min", 15), ("30 min", 30), (Loc.T("Common.Hour1"), 60), (Loc.F("Common.HoursN", 2), 120) }, _stabMinutes, v => _stabMinutes = (int)v));
+            box.Children.Add(Choices(new List<(string, object)> { (Loc.T("Bench.MemoryProcessor"), "both"), (Loc.T("Bench.MemoryOnly"), "mem"), (Loc.T("Bench.ProcessorOnly"), "cpu") }, _stabMode, v => _stabMode = (string)v));
+        }, Loc.T("Bench.Start"), StartStabilityTest));
+        if (ThirdPartyTools) DeviceTestHost.Children.Add(TestRow(Loc.T("Bench.ExpertTools"), Loc.T("Bench.CpuZGpuZ"), Loc.T("Bench.WhenDoubt"), box =>
         {
-            box.Children.Add(TestText("En les ouvrant, vous acceptez la licence de leur éditeur.\nUn outil déjà installé est simplement ouvert et laissé en place. Usage professionnel : voir Réglages, Usage professionnel.", 12.5));
+            box.Children.Add(TestText(Loc.T("Bench.OpeningThemAcceptTheir"), 12.5));
             var tools = new WrapPanel();
             foreach (var t in ToolSession.Tools)
             {
@@ -78,7 +78,7 @@ public partial class MainWindow
                 var b = TestButton("\uE8A7", t.Name, () =>
                 {
                     var err = ToolSession.Open(tool);
-                    ShowToast(err ?? $"{tool.Name} s'ouvre : acceptez l'autorisation de Windows.");
+                    ShowToast(err ?? Loc.F("Bench.OpeningAcceptWindowsPermission", tool.Name));
                 });
                 b.ToolTip = t.Purpose;
                 tools.Children.Add(b);
@@ -89,7 +89,7 @@ public partial class MainWindow
         var history = Settings.Current.BenchHistory;
         if (history.Any(h => h.Method == BenchResult.CurrentMethod))
         {
-            DeviceTestHost.Children.Add(Section("Résultats précédents"));
+            DeviceTestHost.Children.Add(Section(Loc.T("Bench.PreviousResults")));
             foreach (var r in history.Where(h => h.Method == BenchResult.CurrentMethod).Reverse().Take(6))
                 DeviceTestHost.Children.Add(TestText($"{r.Date:d MMM yyyy HH:mm} · {r.Kind} · " + Summary(r), 12.5));
         }
@@ -98,12 +98,12 @@ public partial class MainWindow
     private static string Summary(BenchResult r)
     {
         var parts = new List<string>();
-        if (r.CpuSingleGflops > 0) parts.Add($"1 cœur {r.CpuSingleGflops:0} GFLOPS");
-        if (r.CpuAllGflops > 0) parts.Add($"tous les cœurs {r.CpuAllGflops:0} GFLOPS");
-        if (r.GpuTflops > 0) parts.Add($"carte graphique {r.GpuTflops:0.0} TFLOPS");
-        if (r.CpuTempMax != null) parts.Add($"processeur max {r.CpuTempMax:0} °C");
-        if (r.GpuTempMax != null) parts.Add($"carte graphique max {r.GpuTempMax:0} °C");
-        parts.Add(r.Errors == 0 ? "stable" : $"{r.Errors} erreur(s)");
+        if (r.CpuSingleGflops > 0) parts.Add(Loc.F("Bench.1CoreGflops", r.CpuSingleGflops));
+        if (r.CpuAllGflops > 0) parts.Add(Loc.F("Bench.AllCoresGflops", r.CpuAllGflops));
+        if (r.GpuTflops > 0) parts.Add(Loc.F("Bench.GraphicsCardTflops", r.GpuTflops));
+        if (r.CpuTempMax != null) parts.Add(Loc.F("Bench.ProcessorMaxC", r.CpuTempMax));
+        if (r.GpuTempMax != null) parts.Add(Loc.F("Bench.GraphicsCardMaxC", r.GpuTempMax));
+        parts.Add(r.Errors == 0 ? Loc.T("Bench.Stable") : Loc.Plural("Common.Errors", r.Errors));
         if (!string.IsNullOrEmpty(r.Verdict)) parts.Add(r.Verdict);
         return string.Join(" · ", parts);
     }
@@ -112,7 +112,7 @@ public partial class MainWindow
     private async Task FillMeasuresAsync(StackPanel panel, List<Gpu.Adapter> gpus)
     {
         panel.Children.Clear();
-        panel.Children.Add(TestText("Lecture des capteurs…", 12.5));
+        panel.Children.Add(TestText(Loc.T("Bench.ReadingSensors"), 12.5));
         SensorSnapshot s = null;
         string monitor = null;
         await Task.Run(() =>
@@ -134,41 +134,41 @@ public partial class MainWindow
             Text = (ok ? "✓  " : "–  ") + text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 2),
             Foreground = ok ? BrushOfStatic("#10B981") : (Brush)FindResource("Text"), Opacity = ok ? 1 : 0.75
         });
-        Row(true, $"{Bench.CpuName()} : utilisation, fréquence réelle et bridage (chaleur ou puissance), calculs vérifiés");
+        Row(true, Loc.F("Bench.UsageRealFrequencyThrottling", Bench.CpuName()));
         foreach (var g in s.Gpus)
         {
             var got = new List<string>();
-            if (g.Temp != null) got.Add("température");
-            if (g.FanRpm != null || g.FanPercent != null) got.Add("ventilateur");
-            if (g.PowerW != null || g.PowerPercent != null) got.Add("consommation");
-            if (g.ClockMHz != null) got.Add("fréquence");
-            Row(got.Count > 0, $"{g.Name} : " + (got.Count > 0 ? string.Join(", ", got) : "performances seulement (le pilote ne donne pas de capteurs)"));
+            if (g.Temp != null) got.Add(Loc.T("Bench.Temperature"));
+            if (g.FanRpm != null || g.FanPercent != null) got.Add(Loc.T("Bench.Fan"));
+            if (g.PowerW != null || g.PowerPercent != null) got.Add(Loc.T("Bench.Power"));
+            if (g.ClockMHz != null) got.Add(Loc.T("Bench.Frequency"));
+            Row(got.Count > 0, $"{g.Name} : " + (got.Count > 0 ? string.Join(", ", got) : Loc.T("Bench.PerformanceOnlyDriverProvides")));
         }
         if (s.CpuTemp != null)
-            Row(true, $"Température du processeur et ventilateurs ({s.Fans.Count}) : lus dans {monitor ?? s.CpuTempSource}");
+            Row(true, Loc.F("Bench.TempFansFrom", s.Fans.Count, monitor ?? s.CpuTempSource));
         else if (monitor == "HWiNFO")
         {
-            Row(false, "Température du processeur et ventilateurs : HWiNFO est ouvert mais ne partage pas ses mesures.");
+            Row(false, Loc.T("Bench.ProcessorTemperatureFansHwinfo"));
             panel.Children.Add(MonitorHelp(panel, gpus, monitor));
         }
         else if (monitor == null && !ThirdPartyTools)
-            Row(false, "Température du processeur et ventilateurs : non mesurées. Ouvrez HWiNFO ou LibreHardwareMonitor avant le test pour les ajouter.");
+            Row(false, Loc.T("Bench.ProcessorTemperatureFansNot"));
         else if (monitor == null)
         {
             // HWiNFO géré par Centre PC le temps du test
             bool installed = Bench.FindMonitor("hwinfo") != null;
-            Row(_benchManaged, "Température du processeur et ventilateurs : " + (_benchManaged
-                ? (installed ? "HWiNFO sera ouvert par Centre PC pendant le test, puis refermé." : "HWiNFO sera installé le temps du test, puis désinstallé complètement.")
-                : "non mesurées (HWiNFO désactivé ci-dessous)."));
+            Row(_benchManaged, Loc.T("Bench.ProcessorTemperatureFans") + (_benchManaged
+                ? (installed ? Loc.T("Bench.HwinfoWillOpenedCentre") : Loc.T("Bench.HwinfoWillInstalledTest"))
+                : Loc.T("Bench.NotMeasuredHwinfoTurned")));
             var box = new StackPanel { Margin = new Thickness(18, 4, 0, 4) };
-            box.Children.Add(Check("Mesurer avec HWiNFO pendant le test (Centre PC s'en occupe)", _benchManaged, v => { _benchManaged = v; _ = FillMeasuresAsync(panel, gpus); }));
-            box.Children.Add(TestText("En cochant, vous acceptez la licence de HWiNFO (gratuit pour un usage personnel).\n"
-                + "Un usage professionnel demande sa licence Pro. Windows demande une autorisation au lancement du test. Son pilote n'est actif que pendant le test"
-                + (installed ? ", et vos réglages HWiNFO sont remis à l'identique." : ", et rien ne reste sur le PC après.") + " Si HWiNFO ne peut pas être installé, Centre PC utilise LibreHardwareMonitor (logiciel libre), "
-                + "installé puis retiré de la même façon.", 11.5));
+            box.Children.Add(Check(Loc.T("Bench.MeasureHwinfoDuringTest"), _benchManaged, v => { _benchManaged = v; _ = FillMeasuresAsync(panel, gpus); }));
+            box.Children.Add(TestText(Loc.T("Bench.CheckingAcceptHwinfoLicense")
+                + Loc.T("Bench.ProfessionalUseRequiresPro")
+                + (installed ? Loc.T("Bench.HwinfoSettingsRestoredThey") : Loc.T("Bench.NothingStaysPcAfterwards")) + Loc.T("Bench.IfHwinfoTInstalled")
+                + Loc.T("Bench.InstalledRemovedSameWay"), 11.5));
             panel.Children.Add(box);
         }
-        else Row(false, $"Température du processeur : non trouvée dans les mesures de {monitor}.");
+        else Row(false, Loc.F("Bench.ProcessorTemperatureNotFound", monitor));
     }
 
     /// <summary>
@@ -183,21 +183,21 @@ public partial class MainWindow
         var buttons = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
         var status = TestText("", 12.5);
         if (running == "HWiNFO")
-            box.Children.Add(TestText("Dans HWiNFO, activez « Prise en charge de la mémoire partagée ».\n"
-                + "Clic droit sur l'icône de HWiNFO près de l'horloge, Réglages, onglet « Général / Interface utilisateur », cochez « Prise en charge de la mémoire partagée » (« Shared Memory Support »), puis OK. En version gratuite, à recocher toutes les 12 heures.", 12.5));
+            box.Children.Add(TestText(Loc.T("Bench.HwinfoTurnSharedMemory")
+                + Loc.T("Bench.RightClickHwinfoIcon"), 12.5));
         if (lhm != null)
-            buttons.Children.Add(TestButton("", "Ouvrir LibreHardwareMonitor", () => OpenMonitor(lhm, "LibreHardwareMonitor", measures, gpus, status)));
+            buttons.Children.Add(TestButton("", Loc.T("Bench.OpenLibrehardwaremonitor"), () => OpenMonitor(lhm, "LibreHardwareMonitor", measures, gpus, status)));
         if (hw != null)
-            buttons.Children.Add(TestButton("", "Ouvrir HWiNFO", () => OpenMonitor(hw, "HWiNFO", measures, gpus, status)));
+            buttons.Children.Add(TestButton("", Loc.T("Bench.OpenHwinfo"), () => OpenMonitor(hw, "HWiNFO", measures, gpus, status)));
         if (lhm == null && hw == null)
         {
-            box.Children.Add(TestText("Installez l'un de ces programmes : Centre PC lira ses mesures pendant le test.\n"
-                + "Ces mesures demandent un pilote système, que Centre PC n'installe pas lui-même (sécurité, anti-triche des jeux).", 12.5));
-            buttons.Children.Add(TestButton("", "Installer LibreHardwareMonitor", () => _ = InstallMonitorAsync("LibreHardwareMonitor.LibreHardwareMonitor", "lhm", measures, gpus, status)));
-            buttons.Children.Add(TestButton("", "Installer HWiNFO", () => _ = InstallMonitorAsync("REALiX.HWiNFO", "hwinfo", measures, gpus, status)));
+            box.Children.Add(TestText(Loc.T("Bench.InstallOneThesePrograms")
+                + Loc.T("Bench.TheseMeasurementsRequireSystem"), 12.5));
+            buttons.Children.Add(TestButton("", Loc.T("Bench.InstallLibrehardwaremonitor"), () => _ = InstallMonitorAsync("LibreHardwareMonitor.LibreHardwareMonitor", "lhm", measures, gpus, status)));
+            buttons.Children.Add(TestButton("", Loc.T("Bench.InstallHwinfo"), () => _ = InstallMonitorAsync("REALiX.HWiNFO", "hwinfo", measures, gpus, status)));
             box.Children.Add(buttons);
-            box.Children.Add(TestText("LibreHardwareMonitor est le plus simple : libre, gratuit, sans réglage.\n"
-                + "LibreHardwareMonitor utilise le pilote PawnIO, refusé par l'anti-triche FACEIT : à désinstaller avant d'y jouer. HWiNFO est gratuit pour un usage personnel ; dans ses Réglages, cochez « Prise en charge de la mémoire partagée » (à recocher toutes les 12 heures en version gratuite) et laissez « Pilote persistant » décoché.", 11.5));
+            box.Children.Add(TestText(Loc.T("Bench.LibrehardwaremonitorSimplestFreeOpen")
+                + Loc.T("Bench.LibrehardwaremonitorUsesPawnioDriver"), 11.5));
         }
         else box.Children.Add(buttons);
         box.Children.Add(status);
@@ -206,7 +206,7 @@ public partial class MainWindow
 
     private async Task InstallMonitorAsync(string id, string which, StackPanel measures, List<Gpu.Adapter> gpus, TextBlock status)
     {
-        status.Text = "Installation en cours (Windows peut demander une autorisation)…";
+        status.Text = Loc.T("Bench.InstallingWindowsMayAsk");
         status.Style = null;
         int code;
         try
@@ -216,12 +216,12 @@ public partial class MainWindow
             await p.WaitForExitAsync();
             code = p.ExitCode;
         }
-        catch (Exception ex) { status.Text = "Installation impossible : " + ex.Message; return; }
+        catch (Exception ex) { status.Text = Loc.T("Bench.CouldnTInstall") + ex.Message; return; }
         if (_testKind != "bench") return;
         var exe = Bench.FindMonitor(which);
         if (exe == null)
         {
-            status.Text = code == 0 ? "Installé. Ouvrez-le depuis le menu Démarrer, puis revenez ici." : $"L'installation n'a pas abouti (code {code}).";
+            status.Text = code == 0 ? Loc.T("Bench.InstalledOpenStartMenu") : Loc.F("Bench.InstallationDidnTComplete", code);
             return;
         }
         OpenMonitor(exe, which == "hwinfo" ? "HWiNFO" : "LibreHardwareMonitor", measures, gpus, status);
@@ -231,13 +231,13 @@ public partial class MainWindow
     private void OpenMonitor(string exe, string name, StackPanel measures, List<Gpu.Adapter> gpus, TextBlock status)
     {
         try { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true }); }
-        catch (System.ComponentModel.Win32Exception) { status.Text = "Ouverture annulée."; return; }
-        catch (Exception ex) { status.Text = "Impossible d'ouvrir : " + ex.Message; return; }
+        catch (System.ComponentModel.Win32Exception) { status.Text = Loc.T("Bench.OpeningCanceled"); return; }
+        catch (Exception ex) { status.Text = Loc.T("Bench.CouldnTOpen") + ex.Message; return; }
         status.Style = null;
         status.Text = name == "HWiNFO"
-            ? "HWiNFO s'ouvre : cliquez sur « Réglages », onglet « Général / Interface utilisateur », cochez « Prise en charge de la mémoire partagée », OK, puis « Capteurs uniquement ». "
-            + "Centre PC détecte ses mesures automatiquement…"
-            : "LibreHardwareMonitor s'ouvre (acceptez l'installation de PawnIO s'il la demande). Centre PC détecte ses mesures automatiquement…";
+            ? Loc.T("Bench.HwinfoOpeningClickSettings")
+            + Loc.T("Bench.CentrePcDetectsMeasurements")
+            : Loc.T("Bench.LibrehardwaremonitorOpeningAcceptPawnio");
         _monitorWatch?.Stop();
         int tries = 0;
         _monitorWatch = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
@@ -250,7 +250,7 @@ public partial class MainWindow
             });
             if (!ready) return;
             _monitorWatch.Stop();
-            ShowToast($"{name} détecté : température et ventilateurs inclus.");
+            ShowToast(Loc.F("Bench.DetectedTemperatureFansIncluded", name));
             await FillMeasuresAsync(measures, gpus);
         };
         _monitorWatch.Start();
@@ -302,7 +302,7 @@ public partial class MainWindow
 
     private void StartBench(bool endurance)
     {
-        if (endurance && !_benchCpu && !_benchGpu) { ShowToast("Choisissez au moins le processeur ou la carte graphique."); return; }
+        if (endurance && !_benchCpu && !_benchGpu) { ShowToast(Loc.T("Bench.ChooseLeastProcessorGraphics")); return; }
         _monitorWatch?.Stop();
         if (_benchManaged && _hwinfo == null && Sensors.MonitorRunning() == null) { _ = PrepareHwinfoAsync(() => BeginBench(endurance)); return; }
         BeginBench(endurance);
@@ -322,11 +322,11 @@ public partial class MainWindow
         if (session == null) { _sensorIssue = error; ShowToast(error); Go(); return; }
         _hwinfo = session;
         DeviceTestHost.Children.Clear();
-        var title = TestText("Préparation des capteurs…", 15, subtle: false);
-        var detail = TestText("Acceptez l'autorisation demandée par Windows.", 13);
+        var title = TestText(Loc.T("Bench.PreparingSensors"), 15, subtle: false);
+        var detail = TestText(Loc.T("Bench.AcceptPermissionRequestedWindows"), 13);
         DeviceTestHost.Children.Add(title);
         DeviceTestHost.Children.Add(detail);
-        DeviceTestHost.Children.Add(TestButton("\uE768", "Lancer sans la température du processeur", () => { if (_hwinfo == session) { session.Stop(); _hwinfo = null; } Go(); }));
+        DeviceTestHost.Children.Add(TestButton("\uE768", Loc.T("Bench.StartWithoutProcessorTemperature"), () => { if (_hwinfo == session) { session.Stop(); _hwinfo = null; } Go(); }));
         _testCleanup = () => { if (_hwinfo == session) { session.Stop(); _hwinfo = null; } };
         var started = DateTime.Now;
         while (_hwinfo == session && _testKind == kind && !go)
@@ -339,16 +339,16 @@ public partial class MainWindow
                 Log.Info("HWiNFO géré : " + message);
                 _sensorIssue = message;
                 session.Stop(); _hwinfo = null;
-                title.Text = "Température du processeur indisponible";
-                detail.Text = message + " Le test peut se faire sans : tout le reste sera mesuré.";
+                title.Text = Loc.T("Bench.ProcessorTemperatureUnavailable");
+                detail.Text = message + Loc.T("Bench.TestRunWithoutEverything");
                 return;
             }
             // HWiNFO refermé avant que ses mesures arrivent : le test démarre sans lui (le script remet tout en ordre)
             if (state is "close" or "uninstall" or "done")
             {
                 Log.Info("Capteurs gérés : fermés avant le test (" + state + ")");
-                _sensorIssue = "Le programme de capteurs s'est fermé avant de fournir ses mesures.";
-                ShowToast("Capteurs indisponibles : le test démarre sans la température du processeur.");
+                _sensorIssue = Loc.T("Bench.SensorProgramClosedBefore");
+                ShowToast(Loc.T("Bench.SensorsUnavailableTestStarts"));
                 _hwinfo = null;
                 Go();
                 return;
@@ -361,8 +361,8 @@ public partial class MainWindow
             // Installation comprise : au plus 3 minutes, puis le test démarre quand même
             if (DateTime.Now - started > TimeSpan.FromMinutes(4))
             {
-                _sensorIssue = "Le programme de capteurs n'a pas fourni la température du processeur en 4 minutes.";
-                ShowToast("Les capteurs ne répondent pas : le test démarre sans la température du processeur.");
+                _sensorIssue = Loc.T("Bench.SensorProgramDidnT");
+                ShowToast(Loc.T("Bench.SensorsArenTResponding"));
                 Go();
                 return;
             }
@@ -377,7 +377,7 @@ public partial class MainWindow
         var run = new BenchRun { Endurance = endurance, Duration = endurance ? TimeSpan.FromMinutes(_benchMinutes) : TimeSpan.FromSeconds(12 + 15 + (gpu != null ? 15 : 0)) };
         run.Result.Date = DateTime.Now;
         run.Result.Method = BenchResult.CurrentMethod;
-        run.Result.Kind = endurance ? $"Endurance {_benchMinutes} min" : "Performances";
+        run.Result.Kind = endurance ? Loc.F("Bench.EnduranceMin", _benchMinutes) : Loc.T("Bench.Performance");
         run.Result.Cpu = Bench.CpuName();
         run.Result.Gpu = gpu?.Name;
         run.Gpuname = gpu?.Name;
@@ -432,16 +432,16 @@ public partial class MainWindow
                                             Background = (Brush)FindResource("Surface2"), BorderBrush = (Brush)FindResource("Line"), BorderThickness = new Thickness(1), Child = sp });
             return v;
         }
-        var cpuTile = Tile("Processeur", "");
-        var gpuTile = run.Gpuname != null ? Tile("Carte graphique", "") : null;
-        var fanTile = Tile("Ventilateurs", "");
-        var stableTile = Tile("Stabilité", "");
+        var cpuTile = Tile(Loc.T("Common.Processor"), "");
+        var gpuTile = run.Gpuname != null ? Tile(Loc.T("Bench.GraphicsCard"), "") : null;
+        var fanTile = Tile(Loc.T("Bench.Fans"), "");
+        var stableTile = Tile(Loc.T("Bench.Stability"), "");
 
-        var temps = new LiveChart("Températures (°C)") { Height = 150, Margin = new Thickness(0, 4, 0, 10) };
-        var perf = new LiveChart("Performance (% du début du test)") { Height = 120, Margin = new Thickness(0, 0, 0, 10) };
+        var temps = new LiveChart(Loc.T("Bench.TemperaturesC")) { Height = 150, Margin = new Thickness(0, 4, 0, 10) };
+        var perf = new LiveChart(Loc.T("Bench.PerformanceStartTest")) { Height = 120, Margin = new Thickness(0, 0, 0, 10) };
         DeviceTestHost.Children.Add(temps);
         DeviceTestHost.Children.Add(perf);
-        DeviceTestHost.Children.Add(TestButton("", "Arrêter le test", () => FinishBench(run, "Arrêté par vous")));
+        DeviceTestHost.Children.Add(TestButton("", Loc.T("Bench.StopTest"), () => FinishBench(run, Loc.T("Bench.Stopped"))));
 
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         double cpuRef = 0, gpuRef = 0;
@@ -507,39 +507,39 @@ public partial class MainWindow
                 // Affichage
                 cpuTile.Text = string.Join("\n", new[]
                 {
-                    s?.CpuUsage is double u ? $"Charge {u:0} %" : null,
-                    s?.CpuMHz is double m ? $"Fréquence {m:0} MHz" + (s.CpuBaseMHz is double b ? $" (base {b:0})" : "") : null,
-                    s?.CpuTemp is double t ? $"Température {t:0} °C" : "Température : non disponible",
-                    s?.CpuLimit is double l ? (l < 99 ? $"Bridé à {l:0} % de ses capacités" : "Aucun bridage") : null,
-                    s?.CpuPowerW is double w ? $"Consommation {w:0} W" : null,
+                    s?.CpuUsage is double u ? Loc.F("Bench.LoadPct", u) : null,
+                    s?.CpuMHz is double m ? Loc.F("Bench.FrequencyMhz", m) + (s.CpuBaseMHz is double b ? Loc.F("Bench.BaseMhz", b) : "") : null,
+                    s?.CpuTemp is double t ? Loc.F("Bench.TemperatureC", t) : Loc.T("Bench.TemperatureNotAvailable"),
+                    s?.CpuLimit is double l ? (l < 99 ? Loc.F("Bench.ThrottledCapacity", l) : Loc.T("Bench.NoThrottling")) : null,
+                    s?.CpuPowerW is double w ? Loc.F("Bench.PowerW", w) : null,
                     run.Cpu != null ? $"{cpuRate:0} GFLOPS" : null
                 }.Where(x => x != null));
                 if (gpuTile != null)
                     gpuTile.Text = string.Join("\n", new[]
                     {
-                        g?.Usage is double gu ? $"Charge {gu:0} %" : null,
-                        g?.Temp is double gtNow ? $"Température {gtNow:0} °C" + (g.Hotspot is double hs ? $" · point chaud {hs:0} °C" : "") + (g.TempMax is double mx ? $" (limite {mx:0})" : "") : "Température : non fournie par le pilote",
-                        g?.FanRpm is double r ? $"Ventilateur {r:0} tr/min" : g?.FanPercent is double fp ? $"Ventilateur {fp:0} %" : null,
-                        g?.PowerW is double pw ? $"Consommation {pw:0} W" : g?.PowerPercent is double pp ? $"Puissance {pp:0} %" : null,
-                        g?.ClockMHz is double c ? $"Fréquence {c:0} MHz" : null,
-                        g?.Throttle != null && run.Gpu != null ? $"Bridée : {g.Throttle}" : null,
-                        run.Gpu != null ? $"{gpuRate:0.00} TFLOPS" + (run.Gpu.MemoryRate > 0 ? $" · mémoire {run.Gpu.MemoryRate / 1e9:0} Go/s" : "") : "En attente"
+                        g?.Usage is double gu ? Loc.F("Bench.LoadPct", gu) : null,
+                        g?.Temp is double gtNow ? Loc.F("Bench.TemperatureC", gtNow) + (g.Hotspot is double hs ? Loc.F("Bench.HotSpotC", hs) : "") + (g.TempMax is double mx ? Loc.F("Bench.LimitC", mx) : "") : Loc.T("Bench.TemperatureNotProvidedDriver"),
+                        g?.FanRpm is double r ? Loc.F("Bench.FanRpm", r) : g?.FanPercent is double fp ? Loc.F("Bench.FanPct", fp) : null,
+                        g?.PowerW is double pw ? Loc.F("Bench.PowerW", pw) : g?.PowerPercent is double pp ? Loc.F("Bench.PowerPct", pp) : null,
+                        g?.ClockMHz is double c ? Loc.F("Bench.FrequencyMhz", c) : null,
+                        g?.Throttle != null && run.Gpu != null ? Loc.F("Bench.Throttled", g.Throttle) : null,
+                        run.Gpu != null ? $"{gpuRate:0.00} TFLOPS" + (run.Gpu.MemoryRate > 0 ? Loc.F("Bench.MemoryGb", run.Gpu.MemoryRate / 1e9) : "") : Loc.T("Bench.Waiting")
                     }.Where(x => x != null));
                 fanTile.Text = s == null || s.Fans.Count == 0
-                    ? (s?.CpuTemp == null ? "Non disponibles (programme de surveillance non ouvert)" : "Aucun ventilateur signalé")
-                    : string.Join("\n", s.Fans.OrderByDescending(f => f.Rpm).Take(6).Select(f => $"{f.Name} : {f.Rpm:0} tr/min"));
+                    ? (s?.CpuTemp == null ? Loc.T("Bench.NotAvailableMonitoringProgram") : Loc.T("Bench.NoFanReported"))
+                    : string.Join("\n", s.Fans.OrderByDescending(f => f.Rpm).Take(6).Select(f => Loc.F("Bench.FanNameRpm", f.Name, f.Rpm)));
                 long errors = (run.Cpu?.Errors ?? 0) + (run.Gpu?.Errors ?? 0);
-                stableTile.Text = errors == 0 ? "Aucune erreur de calcul" : $"{errors} erreur(s) de calcul !";
+                stableTile.Text = errors == 0 ? Loc.T("Bench.NoCalculationErrors") : Loc.F("Bench.CalculationError", errors);
                 stableTile.Foreground = errors == 0 ? BrushOfStatic("#10B981") : BrushOfStatic("#EF4444");
 
                 // Courbes
-                temps.Add("Processeur", "#F59E0B", s?.CpuTemp);
-                if (run.Gpuname != null) temps.Add("Carte graphique", "#22C55E", g?.Temp);
-                if (s?.SystemTemp != null) temps.Add("Système", "#64748B", s.SystemTemp);
+                temps.Add(Loc.T("Common.Processor"), "#F59E0B", s?.CpuTemp);
+                if (run.Gpuname != null) temps.Add(Loc.T("Bench.GraphicsCard"), "#22C55E", g?.Temp);
+                if (s?.SystemTemp != null) temps.Add(Loc.T("Bench.System"), "#64748B", s.SystemTemp);
                 if (cpuRef == 0 && run.CpuRates.Count >= 3 && (run.Endurance || run.Phase == 1)) cpuRef = run.CpuRates.Take(5).Average();
                 if (gpuRef == 0 && run.GpuRates.Count >= 3) gpuRef = run.GpuRates.Take(5).Average();
-                if (run.Cpu != null && cpuRef > 0) perf.Add("Processeur", "#F59E0B", cpuRate / cpuRef * 100);
-                if (run.Gpu != null && gpuRef > 0) perf.Add("Carte graphique", "#22C55E", gpuRate / gpuRef * 100);
+                if (run.Cpu != null && cpuRef > 0) perf.Add(Loc.T("Common.Processor"), "#F59E0B", cpuRate / cpuRef * 100);
+                if (run.Gpu != null && gpuRef > 0) perf.Add(Loc.T("Bench.GraphicsCard"), "#22C55E", gpuRate / gpuRef * 100);
                 temps.Redraw(); perf.Redraw();
 
                 // Avancement et phases
@@ -547,10 +547,10 @@ public partial class MainWindow
                 progress.Width = Math.Min(1, elapsed.TotalSeconds / run.Duration.TotalSeconds) * Math.Max(0, ((FrameworkElement)progress.Parent).ActualWidth);
                 var left = run.Duration - elapsed;
                 if (run.Endurance)
-                    phase.Text = $"Test d'endurance en cours · {elapsed:mm\\:ss} écoulées · encore {Math.Max(0, left.TotalMinutes):0} min {Math.Max(0, left.Seconds)} s";
+                    phase.Text = Loc.F("Bench.EnduranceTestRunningElapsed", elapsed, Math.Max(0, left.TotalMinutes), Math.Max(0, left.Seconds));
                 else
                 {
-                    phase.Text = run.Phase switch { 0 => "Processeur, 1 cœur…", 1 => $"Processeur, tous les cœurs ({Environment.ProcessorCount})…", _ => "Carte graphique…" };
+                    phase.Text = run.Phase switch { 0 => Loc.T("Bench.Processor1Core"), 1 => Loc.F("Bench.ProcessorAllCores", Environment.ProcessorCount), _ => Loc.T("Bench.GraphicsCard2") };
                     if (run.Phase == 0 && phaseSec >= 12)
                     {
                         run.Result.CpuSingleGflops = Steady(run.CpuRates);
@@ -573,10 +573,10 @@ public partial class MainWindow
                 }
 
                 // Sécurité : arrêt immédiat en cas de danger ou d'erreur
-                if (run.Gpu?.Failure != null) { FinishBench(run, "Carte graphique : " + run.Gpu.Failure); return; }
-                if (errors > 0 && run.Endurance) { FinishBench(run, "Erreur de calcul détectée : le PC n'est pas stable"); return; }
-                if (s?.CpuTemp >= 98) { FinishBench(run, $"Arrêt de sécurité : processeur à {s.CpuTemp:0} °C"); return; }
-                if (g?.Temp is double gtemp && run.Gpu != null && gtemp >= (g.TempMax is double gmax ? gmax - 2 : 95)) { FinishBench(run, $"Arrêt de sécurité : carte graphique à {gtemp:0} °C"); return; }
+                if (run.Gpu?.Failure != null) { FinishBench(run, Loc.T("Bench.GraphicsCard3") + run.Gpu.Failure); return; }
+                if (errors > 0 && run.Endurance) { FinishBench(run, Loc.T("Bench.CalculationErrorDetectedPc")); return; }
+                if (s?.CpuTemp >= 98) { FinishBench(run, Loc.F("Bench.SafetyStopProcessorC", s.CpuTemp)); return; }
+                if (g?.Temp is double gtemp && run.Gpu != null && gtemp >= (g.TempMax is double gmax ? gmax - 2 : 95)) { FinishBench(run, Loc.F("Bench.SafetyStopGraphicsCard", gtemp)); return; }
                 if (run.Endurance && elapsed >= run.Duration) { FinishBench(run, null); return; }
             }
             catch (Exception ex) { Log.Error("Test processeur / carte graphique", ex); }
@@ -610,13 +610,12 @@ public partial class MainWindow
 
         // Points du verdict : (niveau, texte)
         var points = new List<(DeviceStatus level, string text)>();
-        bool partial = stopReason == "Arrêté par vous";
+        bool partial = stopReason == Loc.T("Bench.Stopped");
         if (stopReason != null && !partial) points.Add((DeviceStatus.Problem, stopReason + "."));
-        if (partial) points.Add((DeviceStatus.Info, "Test arrêté avant la fin : les résultats ne portent que sur la partie effectuée."));
+        if (partial) points.Add((DeviceStatus.Info, Loc.T("Bench.TestStoppedBeforeEnd")));
         points.Add(r.Errors == 0
-            ? (DeviceStatus.Ok, "Stable : aucune erreur de calcul.")
-            : (DeviceStatus.Problem, $"{r.Errors} erreur(s) de calcul{(firstError != null ? $" ({firstError})" : "")} : le PC n'est pas stable. Causes fréquentes : overclocking ou XMP / EXPO trop poussé, "
-                                   + "tension insuffisante, RAM défectueuse (testez-la depuis la carte Mémoire vive), alimentation faible."));
+            ? (DeviceStatus.Ok, Loc.T("Bench.StableNoCalculationErrors"))
+            : (DeviceStatus.Problem, Loc.F("Bench.CalcErrors", r.Errors, firstError != null ? $" ({firstError})" : "")));
 
         // Processeur : bridage et baisse de performance
         if (run.CpuMHz.Count >= 10 || run.LimitMin != null)
@@ -626,20 +625,20 @@ public partial class MainWindow
             double drop = start > 0 ? (1 - end / start) * 100 : 0;
             double limitedPct = run.Seconds > 0 ? run.LimitedSeconds * 100.0 / run.Seconds : 0;
             if (run.CpuTempMax is double ct && ct >= 95)
-                points.Add((DeviceStatus.Problem, $"Processeur : {ct:0} °C, à la limite. Il se bride pour se protéger : refroidissement insuffisant (ventirad, pâte thermique, flux d'air du boîtier)."));
+                points.Add((DeviceStatus.Problem, Loc.F("Bench.ProcessorCLimitThrottles", ct)));
             else if (limitedPct > 20 || drop > 10)
-                points.Add((DeviceStatus.Warning, $"Processeur bridé {limitedPct:0} % du temps" + (drop > 5 ? $", fréquence en baisse de {drop:0} % au fil du test" : "")
-                    + (run.CpuTempMax is double t2 ? (t2 >= 88 ? $" : la chaleur ({t2:0} °C) en est probablement la cause." : $" alors que la température reste correcte ({t2:0} °C) : limite de puissance (réglages du BIOS, mode d'alimentation, portable sur batterie).")
-                                                   : " : chaleur ou limite de puissance (température du processeur non mesurée).")));
+                points.Add((DeviceStatus.Warning, Loc.F("Bench.ProcessorThrottledTime", limitedPct) + (drop > 5 ? Loc.F("Bench.FrequencyDroppingOverTest", drop) : "")
+                    + (run.CpuTempMax is double t2 ? (t2 >= 88 ? Loc.F("Bench.HeatCProbablyCause", t2) : Loc.F("Bench.WhileTemperatureStaysFine", t2))
+                                                   : Loc.T("Bench.HeatPowerLimitProcessor"))));
             else
-                points.Add((DeviceStatus.Ok, "Processeur : aucun bridage notable" + (start > 0 ? $", {end:0} MHz en fin de test" : "") + "."));
+                points.Add((DeviceStatus.Ok, Loc.T("Bench.ProcessorNoNotableThrottling") + (start > 0 ? Loc.F("Bench.MhzEndTest", end) : "") + "."));
         }
         if (run.CpuTempMax is double cmax && cmax < 95)
-            points.Add((cmax >= 90 ? DeviceStatus.Warning : DeviceStatus.Ok, $"Température maximale du processeur : {cmax:0} °C" + (cmax >= 90 ? " : élevée, peu de marge." : cmax >= 80 ? " : normale en charge maximale." : " : excellente.")));
+            points.Add((cmax >= 90 ? DeviceStatus.Warning : DeviceStatus.Ok, Loc.F("Bench.MaximumProcessorTemperatureC", cmax) + (cmax >= 90 ? Loc.T("Bench.HighLittleHeadroom") : cmax >= 80 ? Loc.T("Bench.NormalMaximumLoad") : " : excellente.")));
         else if (run.CpuTempMax == null && (r.CpuAllGflops > 0))
             points.Add((DeviceStatus.Info, (Sensors.MonitorRunning() is string mon
-                ? $"Température du processeur non trouvée dans les mesures de {mon}"
-                : "Température du processeur non mesurée (aucun programme de surveillance ouvert)") + " : le bridage a servi d'indicateur."));
+                ? Loc.F("Bench.ProcessorTemperatureNotFound2", mon)
+                : Loc.T("Bench.ProcessorTemperatureNotMeasured")) + Loc.T("Bench.ThrottlingWasUsedIndicator")));
 
         // Carte graphique
         if (r.GpuTflops > 0)
@@ -651,34 +650,34 @@ public partial class MainWindow
             {
                 double limit = run.GpuTempLimit ?? 95;
                 points.Add((gt >= limit - 5 ? DeviceStatus.Warning : DeviceStatus.Ok,
-                    $"Température maximale de la carte graphique : {gt:0} °C (limite {limit:0} °C)"
-                    + (run.GpuHotspotMax is double hot ? $", point chaud {hot:0} °C" + (hot >= 105 ? " (élevé : pâte thermique ou refroidissement à vérifier)" : "") : "")
-                    + (gt >= limit - 5 ? " : très peu de marge, vérifiez son refroidissement." : ".")));
+                    Loc.F("Bench.MaximumGraphicsCardTemperature", gt, limit)
+                    + (run.GpuHotspotMax is double hot ? Loc.F("Bench.HotSpotC2", hot) + (hot >= 105 ? Loc.T("Bench.HighCheckThermalPaste") : "") : "")
+                    + (gt >= limit - 5 ? Loc.T("Bench.VeryLittleHeadroomCheck") : ".")));
             }
             if (run.GpuUsage.Count >= 5 && run.GpuUsage.Average() < 80)
-                points.Add((DeviceStatus.Info, $"La carte graphique n'a été chargée qu'à {run.GpuUsage.Average():0} % en moyenne : une autre application l'utilisait peut-être."));
+                points.Add((DeviceStatus.Info, Loc.F("Bench.GraphicsCardWasOnly", run.GpuUsage.Average())));
             if (!run.Endurance)
-                points.Add((DeviceStatus.Info, "Mesure courte : la carte n'a pas le temps de chauffer. Pour vérifier son refroidissement, lancez le test d'endurance."));
+                points.Add((DeviceStatus.Info, Loc.T("Bench.ShortMeasurementCardDoesn")));
             if (run.Endurance && drop > 10)
-                points.Add((DeviceStatus.Warning, $"La carte graphique a perdu {drop:0} % de performance au fil du test" + (run.GpuThrottle != null ? $" (bridée : {run.GpuThrottle})." : " (chaleur ou limite de puissance).")));
+                points.Add((DeviceStatus.Warning, Loc.F("Bench.GraphicsCardLostPerformance", drop) + (run.GpuThrottle != null ? Loc.F("Bench.Throttled2", run.GpuThrottle) : Loc.T("Bench.HeatPowerLimit"))));
             else if (run.Endurance)
-                points.Add((DeviceStatus.Ok, "Carte graphique : performance constante du début à la fin."));
+                points.Add((DeviceStatus.Ok, Loc.T("Bench.GraphicsCardConsistentPerformance")));
         }
 
         // Ventilateurs
         if (run.FanStopped.Count > 0)
-            points.Add((DeviceStatus.Problem, $"Ventilateur arrêté pendant le test : {string.Join(", ", run.FanStopped)}. Vérifiez son branchement et sa courbe dans le BIOS."));
+            points.Add((DeviceStatus.Problem, Loc.F("Bench.FanStopped", string.Join(", ", run.FanStopped))));
         else if (run.FanMax.Count > 0)
         {
             var silent = run.FanMax.Where(f => f.Value < 1).Select(f => f.Key).ToList();
-            var spinning = run.FanMax.Where(f => f.Value >= 1).OrderByDescending(f => f.Value).Select(f => $"{f.Key} {f.Value:0} tr/min").Take(5);
-            points.Add((DeviceStatus.Ok, "Ventilateurs : " + string.Join(", ", spinning) + "."));
+            var spinning = run.FanMax.Where(f => f.Value >= 1).OrderByDescending(f => f.Value).Select(f => Loc.F("Bench.FanKeyRpm", f.Key, f.Value)).Take(5);
+            points.Add((DeviceStatus.Ok, Loc.T("Bench.Fans2") + string.Join(", ", spinning) + "."));
             if (silent.Count > 0)
-                points.Add((DeviceStatus.Info, $"Restés à 0 tr/min : {string.Join(", ", silent)} — normal si rien n'est branché sur ces prises, sinon vérifiez le branchement."));
+                points.Add((DeviceStatus.Info, Loc.F("Bench.FansSilent", string.Join(", ", silent))));
         }
 
         var worst = points.Max(p => p.level);
-        r.Verdict = worst switch { DeviceStatus.Problem => "problème détecté", DeviceStatus.Warning => "à surveiller", _ => partial ? "partiel" : "validé" };
+        r.Verdict = worst switch { DeviceStatus.Problem => Loc.T("Bench.ProblemDetected"), DeviceStatus.Warning => Loc.T("Bench.Watch"), _ => partial ? Loc.T("Bench.Partial") : Loc.T("Bench.Validated") };
         var history = Settings.Current.BenchHistory;
         // Comparaison avec le dernier test du même type et de la même méthode de mesure (même carte graphique)
         var previous = history.LastOrDefault(h => h.Kind == r.Kind && h.Method == r.Method && h.Gpu == r.Gpu);
@@ -690,12 +689,12 @@ public partial class MainWindow
         DeviceTestHost.Children.Clear();
         var (title, color) = worst switch
         {
-            DeviceStatus.Problem => ("Problème détecté", "#EF4444"),
-            DeviceStatus.Warning => ("Fonctionne, avec des points à surveiller", "#F59E0B"),
-            _ => (partial ? "Test partiel" : run.Endurance ? "Installation validée" : "Mesure terminée", "#10B981")
+            DeviceStatus.Problem => (Loc.T("Bench.ProblemDetected2"), "#EF4444"),
+            DeviceStatus.Warning => (Loc.T("Bench.WorkingPointsWatch"), "#F59E0B"),
+            _ => (partial ? Loc.T("Bench.PartialTest") : run.Endurance ? Loc.T("Bench.BuildValidated") : Loc.T("Bench.MeasurementFinished"), "#10B981")
         };
         DeviceTestHost.Children.Add(new TextBlock { Text = title, FontSize = 20, FontWeight = FontWeights.SemiBold, Foreground = BrushOfStatic(color), Margin = new Thickness(0, 0, 0, 12) });
-        Accessibility.Announce(DeviceTestHost, "Test terminé : " + title, interrupt: false);
+        Accessibility.Announce(DeviceTestHost, Loc.T("Bench.TestFinished") + title, interrupt: false);
         foreach (var (level, text) in points)
         {
             var (_, c, glyph) = StatusLook(level);
@@ -706,19 +705,19 @@ public partial class MainWindow
             row.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap });
             DeviceTestHost.Children.Add(row);
         }
-        DeviceTestHost.Children.Add(Section("Performances"));
+        DeviceTestHost.Children.Add(Section(Loc.T("Bench.Performance")));
         string Cmp(double now, double? before, string unit, string format) =>
-            $"{now.ToString(format, CultureInfo.CurrentCulture)} {unit}" + (before is double b && b > 0 ? $" ({(now / b - 1) * 100:+0;-0;±0} % par rapport à la dernière fois)" : "");
-        if (r.CpuSingleGflops > 0) DeviceTestHost.Children.Add(TestText("Processeur, 1 cœur : " + Cmp(r.CpuSingleGflops, previous?.CpuSingleGflops, "GFLOPS", "0"), 13, subtle: false));
-        if (r.CpuAllGflops > 0) DeviceTestHost.Children.Add(TestText($"Processeur, {Environment.ProcessorCount} cœurs logiques : " + Cmp(r.CpuAllGflops, previous?.CpuAllGflops, "GFLOPS", "0")
-            + $" · hachage {r.CpuHashGBs:0.0} Go/s · compression {r.CpuCompMBs:0} Mo/s", 13, subtle: false));
+            $"{now.ToString(format, CultureInfo.CurrentCulture)} {unit}" + (before is double b && b > 0 ? Loc.F("Bench.ComparedLastTime", (now / b - 1) * 100) : "");
+        if (r.CpuSingleGflops > 0) DeviceTestHost.Children.Add(TestText(Loc.T("Bench.Processor1Core2") + Cmp(r.CpuSingleGflops, previous?.CpuSingleGflops, "GFLOPS", "0"), 13, subtle: false));
+        if (r.CpuAllGflops > 0) DeviceTestHost.Children.Add(TestText(Loc.F("Bench.ProcessorLogicalCores", Environment.ProcessorCount) + Cmp(r.CpuAllGflops, previous?.CpuAllGflops, "GFLOPS", "0")
+            + Loc.F("Bench.HashingGbCompressionMb", r.CpuHashGBs, r.CpuCompMBs), 13, subtle: false));
         if (r.GpuTflops > 0) DeviceTestHost.Children.Add(TestText($"{r.Gpu} : " + Cmp(r.GpuTflops, previous?.GpuTflops, "TFLOPS", "0.00")
-            + (r.GpuMemGBs > 0 ? $" · mémoire vidéo {r.GpuMemGBs:0} Go/s" : "") + (r.GpuUsageAvg is double ua ? $" · chargée à {ua:0} % en moyenne" : "")
-            + (run.GpuPowerMax is double pm ? $" · jusqu'à {pm:0} W" : ""), 13, subtle: false));
-        DeviceTestHost.Children.Add(TestText("Ces scores servent à comparer vos propres mesures dans le temps.\n"
-            + "GFLOPS et TFLOPS : milliards et billions de calculs par seconde, mesurés par Centre PC. Comparez avant et après un réglage, un nettoyage ou un nouveau pilote. D'autres logiciels de test utilisent d'autres calculs.", 11.5));
+            + (r.GpuMemGBs > 0 ? Loc.F("Bench.VideoMemoryGb", r.GpuMemGBs) : "") + (r.GpuUsageAvg is double ua ? Loc.F("Bench.LoadedAverage", ua) : "")
+            + (run.GpuPowerMax is double pm ? Loc.F("Bench.UpW", pm) : ""), 13, subtle: false));
+        DeviceTestHost.Children.Add(TestText(Loc.T("Bench.TheseScoresComparingOwn")
+            + Loc.T("Bench.GflopsTflopsBillionsTrillions"), 11.5));
         var again = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
-        again.Children.Add(TestButton("", "Refaire un test", () => OpenDeviceTest("bench"), accent: true));
+        again.Children.Add(TestButton("", Loc.T("Bench.RunAnotherTest"), () => OpenDeviceTest("bench"), accent: true));
         DeviceTestHost.Children.Add(again);
         _testCleanup = null;
     }
@@ -847,7 +846,7 @@ public sealed class LiveChart : FrameworkElement
         var all = _series.Values.SelectMany(s => s.values).Where(v => v != null).Select(v => v.Value).ToList();
         if (all.Count == 0)
         {
-            dc.DrawText(new FormattedText("Pas de mesure", CultureInfo.CurrentCulture, FlowDirection.LeftToRight, tf, 11, text, dpi), new Point(12, h / 2));
+            dc.DrawText(new FormattedText(Loc.T("Bench.NoMeasurement"), CultureInfo.CurrentCulture, FlowDirection.LeftToRight, tf, 11, text, dpi), new Point(12, h / 2));
             return;
         }
         double lo = Math.Floor(Math.Min(all.Min(), all.Max() - 10) / 10) * 10, hi = Math.Ceiling((all.Max() + 2) / 10) * 10;

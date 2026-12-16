@@ -47,22 +47,22 @@ public sealed class CheckupReport
 
     public string VerdictTitle => Worst switch
     {
-        DeviceStatus.Problem => "Des problèmes sont à corriger",
-        DeviceStatus.Warning => "La machine fonctionne, avec des points à surveiller",
-        _ => Interrupted ? "Bilan partiel : rien d'anormal sur la partie effectuée" : "La machine est saine"
+        DeviceStatus.Problem => Loc.T("Checkup.ProblemsNeedFixing"),
+        DeviceStatus.Warning => Loc.T("Checkup.MachineWorksPointsWatch"),
+        _ => Interrupted ? Loc.T("Checkup.PartialCheckupNothingAbnormal") : Loc.T("Checkup.MachineHealthy")
     };
 
     /// <summary>Résumé texte pour le client (à coller dans un e-mail ou un ticket).</summary>
     public string ClientText()
     {
         var sb = new StringBuilder();
-        sb.AppendLine($"Bilan de la machine {Machine} — {Start:dddd d MMMM yyyy à HH:mm}" + (string.IsNullOrWhiteSpace(Customer) ? "" : $" — {Customer}"));
-        sb.AppendLine($"Résultat : {VerdictTitle}.");
+        sb.AppendLine(Loc.F("Checkup.CheckupMachine", Machine, Start) + (string.IsNullOrWhiteSpace(Customer) ? "" : $" — {Customer}"));
+        sb.AppendLine(Loc.F("Checkup.Result", VerdictTitle));
         sb.AppendLine();
         foreach (var f in Findings.OrderByDescending(f => f.Level))
             sb.AppendLine($"{Mark(f.Level)} {f.Area} : {f.Client}" + (f.Advice != null ? $" → {f.Advice}" : ""));
         sb.AppendLine();
-        sb.AppendLine($"Durée du bilan : {(End - Start).TotalMinutes:0} min ({Level}). Rapport technique complet disponible.");
+        sb.AppendLine(Loc.F("Checkup.CheckupDurationMinFull", (End - Start).TotalMinutes, Level));
         return sb.ToString();
     }
 
@@ -79,22 +79,22 @@ public sealed class CheckupReport
             Inventory.FirstOrDefault(i => i.Section == section).Rows?.FirstOrDefault(r => r.Key == key).Value;
 
         var sb = new StringBuilder();
-        sb.AppendLine($"Bilan de mon PC ({Start:d MMMM yyyy}, bilan {Level?.ToLowerInvariant()})");
-        sb.AppendLine($"Résultat : {VerdictTitle}.");
+        sb.AppendLine(Loc.F("Checkup.Share.Title", Start, Loc.T("Checkup.Level." + Level).ToLowerInvariant()));
+        sb.AppendLine(Loc.F("Checkup.Result", VerdictTitle));
 
         var config = new List<string>();
         // « NOM-DU-PC · Fabricant Modèle » : seul le fabricant et le modèle sont gardés
-        var machine = Row("Système", "Machine");
+        var machine = Row(Loc.T("Checkup.System"), "Machine");
         if (machine != null && machine.Contains(" · ")) machine = machine[(machine.IndexOf(" · ", StringComparison.Ordinal) + 3)..].Trim();
         else machine = null;
         void Line(string label, string value) { if (!string.IsNullOrWhiteSpace(value) && value != "—") config.Add($"- {label} : {Clean(value)}"); }
-        Line("Windows", Row("Système", "Windows"));
-        Line("Modèle", machine);
-        Line("Carte mère", Row("Système", "Carte mère"));
-        Line("Processeur", Row("Processeur et mémoire", "Processeur"));
-        Line("Mémoire", Row("Processeur et mémoire", "Mémoire installée"));
-        foreach (var (name, value) in Inventory.FirstOrDefault(i => i.Section == "Cartes graphiques").Rows ?? new()) Line("Carte graphique", $"{name}, {value}");
-        foreach (var (name, value) in Inventory.FirstOrDefault(i => i.Section == "Disques").Rows ?? new()) Line("Disque", $"{name}, {value}");
+        Line("Windows", Row(Loc.T("Checkup.System"), "Windows"));
+        Line(Loc.T("Checkup.Model"), machine);
+        Line(Loc.T("Checkup.Motherboard"), Row(Loc.T("Checkup.System"), Loc.T("Checkup.Motherboard")));
+        Line(Loc.T("Common.Processor"), Row(Loc.T("Checkup.ProcessorMemory"), Loc.T("Common.Processor")));
+        Line(Loc.T("Checkup.Memory2"), Row(Loc.T("Checkup.ProcessorMemory"), Loc.T("Checkup.InstalledMemory")));
+        foreach (var (name, value) in Inventory.FirstOrDefault(i => i.Section == Loc.T("Checkup.GraphicsCards")).Rows ?? new()) Line(Loc.T("Checkup.GraphicsCard"), $"{name}, {value}");
+        foreach (var (name, value) in Inventory.FirstOrDefault(i => i.Section == Loc.T("Checkup.Drives")).Rows ?? new()) Line(Loc.T("Checkup.Drive"), $"{name}, {value}");
         if (config.Count > 0)
         {
             sb.AppendLine();
@@ -105,21 +105,21 @@ public sealed class CheckupReport
         if (KeyFigures.Count > 0)
         {
             sb.AppendLine();
-            sb.AppendLine("Chiffres clés");
+            sb.AppendLine(Loc.T("Checkup.KeyFigures"));
             foreach (var (name, value) in KeyFigures) sb.AppendLine($"- {name} : {Clean(value)}");
         }
 
         sb.AppendLine();
-        sb.AppendLine("Points relevés");
+        sb.AppendLine(Loc.T("Checkup.Findings"));
         var findings = Findings.Where(f => f.Level >= DeviceStatus.Info).OrderByDescending(f => f.Level).ThenBy(f => f.Area).ToList();
-        if (findings.Count == 0) sb.AppendLine("- Aucun problème détecté.");
+        if (findings.Count == 0) sb.AppendLine(Loc.T("Checkup.NoProblemsDetected"));
         foreach (var f in findings)
             sb.AppendLine($"{Mark(f.Level)} {f.Area} : {Clean(f.Client)}" + (f.Advice != null ? $" → {Clean(f.Advice)}" : ""));
 
         if (!string.IsNullOrEmpty(storeLink))
         {
             sb.AppendLine();
-            sb.AppendLine($"Bilan fait avec Centre PC (gratuit, sans publicité, logiciel libre) : {storeLink}");
+            sb.AppendLine(Loc.F("Checkup.CheckupDoneCentrePc", storeLink));
         }
         return sb.ToString().TrimEnd() + Environment.NewLine;
     }
@@ -132,7 +132,7 @@ public sealed class CheckupReport
         static string E(string s) => WebUtility.HtmlEncode(s ?? "");
         string color(DeviceStatus l) => l switch { DeviceStatus.Problem => "#dc2626", DeviceStatus.Warning => "#d97706", DeviceStatus.Info => "#2563eb", _ => "#059669" };
         var sb = new StringBuilder();
-        sb.Append("<!DOCTYPE html><html lang=\"fr\"><head><meta charset=\"utf-8\"><title>").Append(E(Title ?? $"Bilan {Machine} {Start:yyyy-MM-dd}")).Append("</title><style>");
+        sb.Append("<!DOCTYPE html><html lang=\"" + Loc.Language + "\"><head><meta charset=\"utf-8\"><title>").Append(E(Title ?? Loc.F("Checkup.Html.TitleTag", Machine, Start))).Append("</title><style>");
         sb.Append(@"*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .kf{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin:8px 0 6px}.kf div{border:1px solid #e5e7eb;border-radius:10px;padding:8px 12px}
 .kf b{display:block;font-size:17px}.kf span{color:#6b7280;font-size:12px}h4{margin:16px 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:#6b7280}
@@ -147,12 +147,12 @@ th{background:#f9fafb;font-weight:600}td.k{width:34%;color:#4b5563}.ops td:first
 .foot{margin-top:40px;color:#9ca3af;font-size:12px}@media print{.bar{display:none}body{margin:0}h2{break-after:avoid}table{break-inside:auto}tr{break-inside:avoid}}
 .client .techonly{display:none}");
         sb.Append("</style></head><body>");
-        sb.Append("<div class=\"bar\"><button onclick=\"document.body.classList.remove('client')\">Version technique</button>")
-          .Append("<button onclick=\"document.body.classList.add('client')\">Version client</button><button onclick=\"print()\">Imprimer / PDF</button></div>");
-        sb.Append("<h1>").Append(E(Title ?? "Bilan de la machine " + Machine)).Append("</h1><div class=\"meta\">")
-          .Append(E(Subtitle ?? $"{Start:dddd d MMMM yyyy}, de {Start:HH:mm} à {End:HH:mm} ({(End - Start).TotalMinutes:0} min) · niveau {Level}"));
-        if (!string.IsNullOrWhiteSpace(Customer)) sb.Append(" · client : ").Append(E(Customer));
-        if (!string.IsNullOrWhiteSpace(Technician)) sb.Append(" · réalisé par : ").Append(E(Technician));
+        sb.Append("<div class=\"bar\"><button onclick=\"document.body.classList.remove('client')\">").Append(E(Loc.T("Checkup.Html.TechVersion"))).Append("</button>")
+          .Append("<button onclick=\"document.body.classList.add('client')\">").Append(E(Loc.T("Checkup.Html.ClientVersion"))).Append("</button><button onclick=\"print()\">").Append(E(Loc.T("Checkup.Html.Print"))).Append("</button></div>");
+        sb.Append("<h1>").Append(E(Title ?? Loc.F("Checkup.Html.Title", Machine))).Append("</h1><div class=\"meta\">")
+          .Append(E(Subtitle ?? Loc.F("Checkup.Html.Meta", Start, Start, End, (End - Start).TotalMinutes, Loc.T("Checkup.Level." + Level))));
+        if (!string.IsNullOrWhiteSpace(Customer)) sb.Append(" · " + Loc.T("Checkup.Html.Customer") + " ").Append(E(Customer));
+        if (!string.IsNullOrWhiteSpace(Technician)) sb.Append(" · " + Loc.T("Checkup.Html.DoneBy") + " ").Append(E(Technician));
         if (!string.IsNullOrWhiteSpace(Contact)) sb.Append(" · ").Append(E(Contact));
         sb.Append("</div>");
         // Une comparaison ne juge pas la machine : pas de verdict, seulement ce qui a changé
@@ -161,20 +161,20 @@ th{background:#f9fafb;font-weight:600}td.k{width:34%;color:#4b5563}.ops td:first
         // Chiffres clés
         if (KeyFigures.Count > 0)
         {
-            sb.Append("<h2>Chiffres clés</h2><div class=\"kf\">");
+            sb.Append("<h2>").Append(E(Loc.T("Checkup.KeyFigures"))).Append("</h2><div class=\"kf\">");
             foreach (var (name, value) in KeyFigures) sb.Append("<div><span>").Append(E(name)).Append("</span><b>").Append(E(value)).Append("</b></div>");
             sb.Append("</div>");
         }
 
         // Synthèse, par degré d'urgence
-        sb.Append("<h2>Synthèse</h2>");
+        sb.Append("<h2>").Append(E(Loc.T("Checkup.Html.Summary"))).Append("</h2>");
         DeviceStatus? group = null;
         foreach (var f in Findings.OrderByDescending(f => f.Level).ThenBy(f => f.Area))
         {
             if (group != f.Level)
             {
                 group = f.Level;
-                sb.Append("<h4>").Append(f.Level switch { DeviceStatus.Problem => "À corriger", DeviceStatus.Warning => "À surveiller", DeviceStatus.Info => "Bon à savoir", _ => "Vérifié et conforme" }).Append("</h4>");
+                sb.Append("<h4>").Append(f.Level switch { DeviceStatus.Problem => Loc.T("Checkup.Fix"), DeviceStatus.Warning => Loc.T("Checkup.Watch"), DeviceStatus.Info => Loc.T("Checkup.GoodKnow"), _ => Loc.T("Checkup.CheckedCompliant") }).Append("</h4>");
             }
             sb.Append("<div class=\"f\"><div class=\"dot\" style=\"background:").Append(color(f.Level)).Append("\"></div><div><b>").Append(E(f.Area)).Append(" :</b> ").Append(E(f.Client));
             if (f.Advice != null) sb.Append("<div class=\"adv\">→ ").Append(E(f.Advice)).Append("</div>");
@@ -183,12 +183,12 @@ th{background:#f9fafb;font-weight:600}td.k{width:34%;color:#4b5563}.ops td:first
         }
 
         // Opérations
-        sb.Append("<h2>Opérations réalisées</h2><table class=\"ops\">");
+        sb.Append("<h2>").Append(E(Loc.T("Checkup.Html.Operations"))).Append("</h2><table class=\"ops\">");
         foreach (var (time, step, text) in Operations) sb.Append("<tr><td>").Append(time.ToString("HH:mm:ss")).Append("</td><td><b>").Append(E(step)).Append("</b> — ").Append(E(text)).Append("</td></tr>");
         sb.Append("</table>");
 
         // Annexe technique
-        sb.Append("<div class=\"techonly\"><h2>Annexe technique</h2>");
+        sb.Append("<div class=\"techonly\"><h2>").Append(E(Loc.T("Checkup.Html.Appendix"))).Append("</h2>");
         foreach (var (section, rows) in Inventory)
         {
             sb.Append("<h3>").Append(E(section)).Append("</h3><table>");
@@ -197,7 +197,7 @@ th{background:#f9fafb;font-weight:600}td.k{width:34%;color:#4b5563}.ops td:first
         }
         if (Measures.Count > 0)
         {
-            sb.Append("<h3>Mesures</h3><table><tr><th>Domaine</th><th>Mesure</th><th>Valeur</th><th>Commentaire</th></tr>");
+            sb.Append($"<h3>{E(Loc.T("Checkup.Html.Measures"))}</h3><table><tr><th>{E(Loc.T("Checkup.Html.Area"))}</th><th>{E(Loc.T("Checkup.Html.Measure"))}</th><th>{E(Loc.T("Checkup.Html.Value"))}</th><th>{E(Loc.T("Checkup.Html.Comment"))}</th></tr>");
             foreach (var m in Measures) sb.Append("<tr><td>").Append(E(m.Area)).Append("</td><td>").Append(E(m.Name)).Append("</td><td><b>").Append(E(m.Value)).Append("</b></td><td>").Append(E(m.Note)).Append("</td></tr>");
             sb.Append("</table>");
         }
@@ -209,11 +209,8 @@ th{background:#f9fafb;font-weight:600}td.k{width:34%;color:#4b5563}.ops td:first
             foreach (var r in rows) { sb.Append("<tr>"); foreach (var c in r) sb.Append("<td>").Append(E(c)).Append("</td>"); sb.Append("</tr>"); }
             sb.Append("</table>");
         }
-        sb.Append("<h3>Méthode</h3><p class=\"adv\">Charges de calcul générées par Centre PC : processeur (multiplications-additions vectorielles, SHA-256, compression Brotli, résultats vérifiés), "
-                + "carte graphique (Direct3D 11 : calcul et passes mémoire vidéo, résultats vérifiés), mémoire vive (copies multi-fils), disque (lecture / écriture sans cache Windows). "
-                + "Capteurs : compteurs de Windows, données des pilotes graphiques, et HWiNFO s'il était disponible (température du processeur, ventilateurs). "
-                + "Historique : journaux d'événements de Windows (30 derniers jours). GFLOPS / TFLOPS : valeurs propres à Centre PC, comparables entre deux bilans Centre PC.</p></div>");
-        sb.Append("<div class=\"foot\">Rapport généré par Centre PC ").Append(E(version)).Append(" le ").Append(E(End.ToString("g"))).Append(".</div>");
+        sb.Append("<h3>").Append(E(Loc.T("Checkup.Html.Method"))).Append("</h3><p class=\"adv\">").Append(E(Loc.T("Checkup.Html.MethodText"))).Append("</p></div>");
+        sb.Append("<div class=\"foot\">").Append(E(Loc.F("Checkup.Html.Footer", version, End))).Append("</div>");
         sb.Append("</body></html>");
         return sb.ToString();
     }
@@ -246,7 +243,7 @@ public static class SystemInventory
     private static string S(ManagementBaseObject o, string p) { try { return o?[p]?.ToString()?.Trim(); } catch { return null; } }
     private static long N(ManagementBaseObject o, string p) { try { return o == null ? 0 : Convert.ToInt64(o[p] ?? 0); } catch { return 0; } }
     private static DateTime? D(ManagementBaseObject o, string p) { try { var v = S(o, p); return string.IsNullOrEmpty(v) ? null : ManagementDateTimeConverter.ToDateTime(v); } catch { return null; } }
-    private static string Gb(double b) => b >= 1e12 ? $"{b / 1e12:0.##} To" : $"{b / 1073741824.0:0.#} Go";
+    private static string Gb(double b) => b >= 1e12 ? $"{b / 1e12:0.##} {Loc.T("Unit.TB")}" : $"{b / 1073741824.0:0.#} {Loc.T("Unit.GB")}";
 
     public static Facts Collect(CheckupReport report)
     {
@@ -285,39 +282,39 @@ public static class SystemInventory
         foreach (var p in Q("SELECT FriendlyName, MediaType, BusType, Size, HealthStatus FROM MSFT_PhysicalDisk", @"\\.\root\Microsoft\Windows\Storage"))
         {
             long bus = N(p, "BusType"), media = N(p, "MediaType");
-            f.Disks.Add((S(p, "FriendlyName"), bus == 17 ? "SSD NVMe" : media == 4 ? "SSD" : media == 3 ? "Disque dur" : bus == 7 ? "USB" : "Disque",
-                         Gb(N(p, "Size")), N(p, "HealthStatus") switch { 0 => "bonne santé", 1 => "avertissement", 2 => "défaillant", _ => "inconnue" }));
+            f.Disks.Add((S(p, "FriendlyName"), bus == 17 ? Loc.T("Checkup.NvmeSsd") : media == 4 ? "SSD" : media == 3 ? Loc.T("Checkup.HardDrive") : bus == 7 ? "USB" : Loc.T("Checkup.Drive"),
+                         Gb(N(p, "Size")), N(p, "HealthStatus") switch { 0 => Loc.T("Checkup.GoodHealth"), 1 => Loc.T("Checkup.HealthWarning"), 2 => Loc.T("Checkup.Failing"), _ => Loc.T("Checkup.HealthUnknown") }));
         }
         f.PowerPlan = PowerPlan();
         try
         {
             using var k = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\SecureBoot\State");
-            f.SecureBoot = k?.GetValue("UEFISecureBootEnabled") is int sb ? (sb == 1 ? "activé" : "désactivé") : "non disponible (BIOS ancien mode)";
+            f.SecureBoot = k?.GetValue("UEFISecureBootEnabled") is int sb ? (sb == 1 ? Loc.T("Checkup.On") : Loc.T("Checkup.Off")) : Loc.T("Checkup.SecureBootUnavailable");
         }
-        catch { f.SecureBoot = "inconnu"; }
+        catch { f.SecureBoot = Loc.T("Checkup.Unknown"); }
 
-        report.Inventory.Add(("Système", new()
+        report.Inventory.Add((Loc.T("Checkup.System"), new()
         {
             ("Machine", $"{Environment.MachineName} · {S(cs, "Manufacturer")} {S(cs, "Model")}".Trim()),
             ("Windows", $"{f.Os} {f.OsVersion} (build {f.Build})"),
-            ("Installé le", f.InstallDate?.ToString("d MMMM yyyy") ?? "—"),
-            ("Démarré depuis", f.LastBoot is DateTime lb ? $"{(DateTime.Now - lb).TotalDays:0.#} jour(s) (le {lb:g})" : "—"),
-            ("Carte mère", string.IsNullOrWhiteSpace(f.Board) ? "—" : f.Board),
-            ("BIOS / UEFI", $"{f.Bios}" + (f.BiosReleased is DateTime bd ? $" du {bd:d MMMM yyyy}" : "")),
-            ("Démarrage sécurisé (Secure Boot)", f.SecureBoot),
-            ("Mode d'alimentation", f.PowerPlan ?? "—"),
-            ("Type", f.Laptop ? "Ordinateur portable" : "Ordinateur fixe")
+            (Loc.T("Checkup.Inv.Installed"), f.InstallDate is DateTime inst ? Loc.F("Common.DateLong", inst) : "—"),
+            (Loc.T("Checkup.Inv.UpSince"), f.LastBoot is DateTime lb ? Loc.F("Checkup.Inv.UpDays", (DateTime.Now - lb).TotalDays, lb) : "—"),
+            (Loc.T("Checkup.Motherboard"), string.IsNullOrWhiteSpace(f.Board) ? "—" : f.Board),
+            ("BIOS / UEFI", $"{f.Bios}" + (f.BiosReleased is DateTime bd ? Loc.F("Checkup.Inv.BiosOf", bd) : "")),
+            (Loc.T("Checkup.SecureBoot"), f.SecureBoot),
+            (Loc.T("Checkup.Inv.PowerMode"), f.PowerPlan ?? "—"),
+            ("Type", f.Laptop ? Loc.T("Checkup.Laptop") : Loc.T("Checkup.DesktopComputer"))
         }));
-        report.Inventory.Add(("Processeur et mémoire", new List<(string Key, string Value)>
+        report.Inventory.Add((Loc.T("Checkup.ProcessorMemory"), new List<(string Key, string Value)>
         {
-            ("Processeur", $"{f.Cpu} · {f.Cores} cœurs, {f.Threads} fils"),
+            (Loc.T("Common.Processor"), Loc.F("Checkup.CoresThreads", f.Cpu, f.Cores, f.Threads)),
             ("Microcode", CpuMicrocode.Assess(f.Cpu).tech),
-            ("Mémoire installée", $"{Gb(f.RamInstalled)} en {f.RamModules} barrette(s) sur {f.RamSlots} emplacement(s)" + (f.RamType != null ? $" · {f.RamType}" : "")),
-            ("Mémoire utilisable", f.RamUsable > 0 ? Gb(f.RamUsable) : "—"),
-            ("Vitesse de la mémoire", f.RamConfigured > 0 ? $"{f.RamConfigured} MT/s (annoncée par les barrettes : {f.RamRated} MT/s)" : "—")
+            (Loc.T("Checkup.InstalledMemory"), Loc.F("Checkup.ModuleOutSlot", Gb(f.RamInstalled), f.RamModules, f.RamSlots) + (f.RamType != null ? $" · {f.RamType}" : "")),
+            (Loc.T("Checkup.UsableMemory"), f.RamUsable > 0 ? Gb(f.RamUsable) : "—"),
+            (Loc.T("Checkup.MemorySpeed"), f.RamConfigured > 0 ? Loc.F("Checkup.MtRatedModulesMt", f.RamConfigured, f.RamRated) : "—")
         }.Concat(modules.Select(m => ($"  {S(m, "DeviceLocator")}", $"{Gb(N(m, "Capacity"))} · {S(m, "Manufacturer")} {S(m, "PartNumber")}".Trim()))).ToList()));
-        report.Inventory.Add(("Cartes graphiques", f.Gpus.Select(g => (g.Name, $"pilote {g.Driver}" + (g.Date is DateTime d ? $" du {d:d MMMM yyyy}" : ""))).ToList()));
-        report.Inventory.Add(("Disques", f.Disks.Select(d => (d.Name, $"{d.Kind} · {d.Size} · santé : {d.Health}")).ToList()));
+        report.Inventory.Add((Loc.T("Checkup.GraphicsCards"), f.Gpus.Select(g => (g.Name, Loc.F("Checkup.Inv.Driver", g.Driver) + (g.Date is DateTime d ? Loc.F("Checkup.Inv.BiosOf", d) : ""))).ToList()));
+        report.Inventory.Add((Loc.T("Checkup.Drives"), f.Disks.Select(d => (d.Name, Loc.F("Checkup.Health", d.Kind, d.Size, d.Health))).ToList()));
         return f;
     }
 
@@ -372,7 +369,7 @@ public static class StabilityHistory
             {
                 string code = null;
                 try { code = Regex.Match(e.FormatDescription() ?? "", @"0x[0-9a-fA-F]{8}").Value; } catch { }
-                res.BlueScreens.Add((e.TimeCreated ?? DateTime.MinValue, string.IsNullOrEmpty(code) ? "code inconnu" : code));
+                res.BlueScreens.Add((e.TimeCreated ?? DateTime.MinValue, string.IsNullOrEmpty(code) ? Loc.T("Checkup.UnknownCode") : code));
             }
         foreach (var e in Read("System", "(Provider[@Name='Microsoft-Windows-Kernel-Power'] and EventID=41)")) using (e) res.UnexpectedShutdowns.Add(e.TimeCreated ?? DateTime.MinValue);
         foreach (var e in Read("System", "Provider[@Name='Microsoft-Windows-WHEA-Logger']"))
@@ -383,7 +380,7 @@ public static class StabilityHistory
                 if (e.Level <= 2) res.WheaErrors++; else res.WheaWarnings++;
                 string text = null;
                 try { text = e.FormatDescription()?.Split('\n')[0].Trim(); } catch { }
-                if (res.WheaDetails.Count < 8) res.WheaDetails.Add($"{e.TimeCreated:g} · événement {e.Id}" + (string.IsNullOrEmpty(text) ? "" : $" · {(text.Length > 140 ? text[..140] + "…" : text)}"));
+                if (res.WheaDetails.Count < 8) res.WheaDetails.Add(Loc.F("Checkup.Event", e.TimeCreated, e.Id) + (string.IsNullOrEmpty(text) ? "" : $" · {(text.Length > 140 ? text[..140] + "…" : text)}"));
             }
         foreach (var e in Read("System", "(Provider[@Name='Display'] and EventID=4101)"))
             using (e) { res.GpuDriverResets++; res.LastGpuReset ??= e.TimeCreated; }

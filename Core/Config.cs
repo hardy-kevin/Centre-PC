@@ -22,7 +22,7 @@ public class Config
     /// <summary>Applis épinglées en favoris (page Applications).</summary>
     public List<string> Favorites { get; set; } = new();
     /// <summary>Noms de fichiers qui restent toujours sur le bureau.</summary>
-    public List<string> KeepOnDesktop { get; set; } = new() { "Centre PC", "Corbeille", "Recycle Bin" };
+    public List<string> KeepOnDesktop { get; set; } = new() { "Centre PC", "PC Center", "Corbeille", "Recycle Bin" };
     /// <summary>Fichier rangé (nom dans le dossier de rangement) → chemin d'origine.</summary>
     public Dictionary<string, string> Stored { get; set; } = new();
     public bool TidyFiles { get; set; } = true;
@@ -134,6 +134,8 @@ public class Config
     public bool AutoCheckAppUpdate { get; set; } = true;
     /// <summary>Version proposée et refusée : elle n'est plus proposée au démarrage (reste installable dans Réglages).</summary>
     public string SkippedAppVersion { get; set; }
+    /// <summary>Langue de l'interface (« fr », « en »…) ; vide = celle de Windows (voir Loc).</summary>
+    public string Language { get; set; }
     public List<string> WingetExclusions { get; set; } = new();
     /// <summary>
     /// Mises à jour installées avec succès mais toujours proposées par winget (version mal lue) :
@@ -233,7 +235,7 @@ public static class Settings
         cfg.Favorites ??= new(); cfg.KeepOnDesktop ??= new(); cfg.WingetExclusions ??= new(); cfg.PhantomUpdates ??= new(); cfg.DriverExclusions ??= new(); cfg.DocFolders ??= new(); cfg.DocRecent ??= new(); cfg.DriverExclusionNames ??= new(); cfg.IconBackups ??= new(); cfg.HiddenApps ??= new(); cfg.SortSkipped ??= new(); cfg.ObsoleteKept ??= new(); cfg.DeclinedThemes ??= new(); cfg.SuiteExcluded ??= new(); cfg.DocRejected ??= new(); cfg.DocReview ??= new(); cfg.RecentApps ??= new(); cfg.HotkeyBackups ??= new(); cfg.HotkeyIdentified ??= new(); cfg.DeviceFixBackups ??= new(); cfg.BenchHistory ??= new();
         cfg.AppFolders = new Dictionary<string, List<string>>(cfg.AppFolders ?? new(), StringComparer.CurrentCultureIgnoreCase);
         cfg.DocFoldersRemoved ??= new(); cfg.OtherInstallNoticed ??= new();
-        if (!cfg.KeepOnDesktop.Contains("Centre PC", StringComparer.OrdinalIgnoreCase)) cfg.KeepOnDesktop.Add("Centre PC");
+        foreach (var n in AppScanner.OwnNames) if (!cfg.KeepOnDesktop.Contains(n, StringComparer.OrdinalIgnoreCase)) cfg.KeepOnDesktop.Add(n);
     }
 
     /// <summary>
@@ -291,7 +293,7 @@ public static class Settings
     public static void Import(string path)
     {
         var p = JsonSerializer.Deserialize<PortableConfig>(File.ReadAllText(path), JsonOpts);
-        if (p == null || p.Format != "CentrePC") throw new InvalidDataException("Ce fichier n'est pas une configuration Centre PC.");
+        if (p == null || p.Format != "CentrePC") throw new InvalidDataException(Loc.T("Config.FileNotCentrePc"));
         var c = Current;
         if (p.Categories?.Count > 0) { c.Categories = p.Categories; c.DefaultsVersion = DefaultsVersion; }
         if (!string.IsNullOrWhiteSpace(p.DefaultCategory)) c.DefaultCategory = p.DefaultCategory;
@@ -315,7 +317,7 @@ public static class Settings
         if (p.TidyFiles != null) c.TidyFiles = p.TidyFiles.Value;
         if (p.StyleFolders != null) c.StyleFolders = p.StyleFolders.Value;
         if (p.AutoOnline != null) { c.AutoOnline = p.AutoOnline.Value; c.OnlineAsked = true; }   // choix exporté par l'utilisateur (ou fixé par le déploiement)
-        if (!c.KeepOnDesktop.Contains("Centre PC", StringComparer.OrdinalIgnoreCase)) c.KeepOnDesktop.Add("Centre PC");
+        foreach (var n in AppScanner.OwnNames) if (!c.KeepOnDesktop.Contains(n, StringComparer.OrdinalIgnoreCase)) c.KeepOnDesktop.Add(n);
         Rebuild();
         Save();
     }
@@ -511,19 +513,20 @@ public static class Settings
     public static string CheckCategoryName(string name)
     {
         name = (name ?? "").Trim();
-        if (name.Length < 2) return "Saisissez un nom d'au moins 2 caractères.";
-        if (name.Length > 40) return "Nom trop long (40 caractères au plus).";
-        if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return "Ce nom contient un caractère non autorisé.";
-        if (Find(name) != null || name.Equals(Current.DefaultCategory, StringComparison.OrdinalIgnoreCase)
+        if (name.Length < 2) return Loc.T("Config.EnterNameLeast2");
+        if (name.Length > 40) return Loc.T("Config.NameTooLong40");
+        if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return Loc.T("Config.NameContainsCharacterNot");
+        if (Find(name) != null || Find(IdOf(name)) != null || AllCategoryNames.Any(c => DisplayName(c).Equals(name, StringComparison.CurrentCultureIgnoreCase))
+            || name.Equals(Current.DefaultCategory, StringComparison.OrdinalIgnoreCase)
             || name.Equals(FavoritesCategory, StringComparison.OrdinalIgnoreCase) || name.Equals(FilesCategory, StringComparison.OrdinalIgnoreCase))
-            return "Une catégorie porte déjà ce nom.";
+            return Loc.T("Config.CategoryAlreadyHasName");
         return null;
     }
 
     /// <summary>Catégorie créée par l'utilisateur (depuis l'assistant de tri ou le menu d'une tuile).</summary>
     public static Category CreateCategory(string name)
     {
-        name = name.Trim();
+        name = IdOf(name.Trim());
         var existing = Find(name);
         if (existing != null) return existing;
         Current.DeclinedThemes.RemoveAll(n => n.Equals(name, StringComparison.OrdinalIgnoreCase));
@@ -639,31 +642,31 @@ public static class Settings
     /// <summary>Pourquoi une application est dans ce thème (affiché dans l'assistant de tri).</summary>
     public static string Explain(string name, string target, string context = null, bool looksLikeGame = false)
     {
-        if (Current.Overrides.ContainsKey(name) || Current.Overrides.ContainsKey(Normalize(name))) return "défini manuellement";
+        if (Current.Overrides.ContainsKey(name) || Current.Overrides.ContainsKey(Normalize(name))) return Loc.T("Config.SetManually");
         var n = Normalize(AppKinds.StripShortcutSuffix(name));
         if (AppKinds.IsPersonalScript(target) && IsAvailable(AppKinds.ScriptsCategory))
-            return $"script personnel ({Path.GetFileName(AppKinds.ScriptPath(target))})";
+            return Loc.F("Config.PersonalScript", Path.GetFileName(AppKinds.ScriptPath(target)));
         var pkg = AppKinds.AndroidPackage(target);
         target = AppKinds.ClassifyTarget(target);
-        if (_exact.ContainsKey(n)) return "nom exact connu";
+        if (_exact.ContainsKey(n)) return Loc.T("Config.KnownExactName");
         var byName = BestMatch(n, out var k);
         if (byName == null) { var split = AppKinds.SplitWords(n); if (split != n) byName = BestMatch(split, out k); }
         if (byName != null)
-            return GameToolOr(byName, n) != byName ? $"outil pour un jeu (« {k} » et « {GameToolWords.Match(n).Value} » dans le nom)" : $"mot-clé « {k} » dans le nom";
-        if (looksLikeGame && Find("Jeux") != null) return "jeu détecté (fichiers d'un moteur de jeu)";
+            return GameToolOr(byName, n) != byName ? Loc.F("Config.GameToolName", k, GameToolWords.Match(n).Value) : Loc.F("Config.KeywordName", k);
+        if (looksLikeGame && Find("Jeux") != null) return Loc.T("Config.GameDetectedGameEngine");
         var hay = Normalize($"{AppKinds.MatchableTarget(target)} {context}");
         var byContext = BestMatch(hay, out k);
         if (byContext != null)
-            return GameToolOr(byContext, hay) != byContext ? $"outil pour un jeu (« {k} » dans sa description)" : $"mot-clé « {k} » (dossier, éditeur, description ou cible)";
+            return GameToolOr(byContext, hay) != byContext ? Loc.F("Config.GameToolDescription", k) : Loc.F("Config.KeywordFolderPublisherDescription", k);
         var src = OnlineClassifier.SourceOf(name);
-        if (src != null) return $"trouvé en ligne ({src})";
-        if (pkg != null) return $"application Android ({pkg}) : identifiée en ligne dès que possible";
-        if (OnlineClassifier.Decide(context, out var ev) != null) return $"description de l'application ({ev})";
-        if (WindowsTool.IsMatch(target ?? "") || WindowsTool.IsMatch(context ?? "")) return "outil intégré à Windows";
+        if (src != null) return Loc.F("Config.FoundOnline", src == "contenu du programme" ? Loc.T("Config.SourceProgramContent") : src.StartsWith("site ") ? Loc.F("Config.SourceSite", src[5..]) : src);
+        if (pkg != null) return Loc.F("Config.AndroidAppIdentifiedOnline", pkg);
+        if (OnlineClassifier.Decide(context, out var ev) != null) return Loc.F("Config.AppDescription", ev);
+        if (WindowsTool.IsMatch(target ?? "") || WindowsTool.IsMatch(context ?? "")) return Loc.T("Config.BuiltWindowsTool");
         var aff = Affinity.Reason(name);
         if (aff != null) return aff;
-        if (BestMatch(n, _weak, out k) != null || BestMatch(hay, _weak, out k) != null) return $"mot-clé général « {k} » (faute de mieux)";
-        return "aucun indice trouvé";
+        if (BestMatch(n, _weak, out k) != null || BestMatch(hay, _weak, out k) != null) return Loc.F("Config.GeneralKeywordBestAvailable", k);
+        return Loc.T("Config.NoClueFound");
     }
 
     // Outils intégrés à Windows : dossier System32, applications « Microsoft.Windows… », dossiers « Outils d'administration »…
@@ -803,6 +806,69 @@ public static class Settings
 
     public static IEnumerable<string> AllCategoryNames =>
         Current.Categories.Select(c => c.Name).Append(Current.DefaultCategory);
+
+    // ------------------------------------------------------------------ noms affichés des catégories
+    // Les catégories fournies par Centre PC gardent leur nom français comme identifiant (configuration, choix manuels,
+    // catalogue, retours d'expérience) ; seul le nom affiché suit la langue de l'interface. Une catégorie créée ou
+    // renommée par l'utilisateur s'affiche telle qu'il l'a écrite.
+    private static readonly Dictionary<string, string> BuiltInCategoryKeys = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Jeux"] = "Category.Games",
+        ["Lanceurs de jeux"] = "Category.GameLaunchers",
+        ["Internet"] = "Category.Internet",
+        ["Communication"] = "Category.Communication",
+        ["IA et assistants"] = "Category.AiAssistants",
+        ["Musique et audio"] = "Category.MusicAudio",
+        ["Vidéo et streaming"] = "Category.VideoStreaming",
+        ["Photo et graphisme"] = "Category.PhotoGraphics",
+        ["Bureautique"] = "Category.Office",
+        ["Gestion et finance"] = "Category.BusinessFinance",
+        ["Ingénierie et CAO"] = "Category.EngineeringCad",
+        ["Science et données"] = "Category.ScienceData",
+        ["Éducation"] = "Category.Education",
+        ["Développement"] = "Category.Development",
+        ["Administration système et réseau"] = "Category.SysAdmin",
+        ["Sécurité"] = "Category.Security",
+        ["Cloud et sauvegarde"] = "Category.CloudBackup",
+        ["Matériel et pilotes"] = "Category.HardwareDrivers",
+        ["Utilitaires"] = "Category.Utilities",
+        ["Outils Windows"] = "Category.WindowsTools",
+        ["Autres"] = "Category.Other",
+        ["Fichiers"] = "Category.Files",
+        ["Favoris"] = "Category.Favorites",
+        ["Outils pour les jeux"] = "Category.GameTools",
+        ["Santé et sport"] = "Category.HealthFitness",
+        ["Voyages et transports"] = "Category.TravelTransport",
+        ["Lecture et bandes dessinées"] = "Category.ReadingComics",
+        ["Maison connectée"] = "Category.SmartHome",
+        ["Scripts"] = "Category.Scripts"
+    };
+
+    /// <summary>Nom affiché d'une catégorie (traduit pour les catégories fournies par Centre PC).</summary>
+    public static string DisplayName(string category) =>
+        category != null && BuiltInCategoryKeys.TryGetValue(category, out var key) ? Loc.T(key) : category;
+
+    /// <summary>Identifiant d'une catégorie d'après le nom saisi ou affiché (« Games » → « Jeux »), sinon le nom lui-même.</summary>
+    public static string IdOf(string label)
+    {
+        if (string.IsNullOrWhiteSpace(label) || BuiltInCategoryKeys.ContainsKey(label)) return label;
+        foreach (var language in Loc.Available)
+        {
+            var texts = Loc.Texts(language);
+            foreach (var (id, key) in BuiltInCategoryKeys)
+                if (texts.TryGetValue(key, out var t) && t.Equals(label.Trim(), StringComparison.CurrentCultureIgnoreCase)) return id;
+        }
+        return label;
+    }
+
+    /// <summary>Tous les noms possibles d'une catégorie : identifiant et nom affiché dans chaque langue (dossiers du bureau).</summary>
+    public static IEnumerable<string> NamesInAllLanguages(string category)
+    {
+        yield return category;
+        if (category == null || !BuiltInCategoryKeys.TryGetValue(category, out var key)) yield break;
+        foreach (var language in Loc.Available)
+            if (Loc.Texts(language).TryGetValue(key, out var t)) yield return t;
+    }
 
     public static int Order(string category)
     {

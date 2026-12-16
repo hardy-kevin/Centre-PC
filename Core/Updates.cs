@@ -236,7 +236,9 @@ public static class Updates
                 string id = null, version = null;
                 foreach (var line in File.ReadLines(f.FullName))
                 {
+                    // Ligne écrite par maj.ps1 en français ou en anglais selon la langue de l'interface
                     if (line.StartsWith("> Mise à jour de ")) { id = line[17..].Trim(); version = null; continue; }
+                    if (line.StartsWith("> Updating ")) { id = line[11..].Trim(); version = null; continue; }
                     var m = Regex.Match(line, @"\[(?<id>[^\]]+)\]\s+\S+\s+(?<v>\S+)\s*$");   // « Trouvé Nom [Id] Version x.y »
                     if (id != null && m.Success && m.Groups["id"].Value.Equals(id, StringComparison.OrdinalIgnoreCase)) version = m.Groups["v"].Value;
                     if (id != null && version != null && line.StartsWith($"##APP|{id}|À jour")) res.Add($"{id}|{version}");
@@ -293,7 +295,7 @@ public static class Updates
             if (code != 0 || start < 0 || end < start)
             {
                 var msg = (stderr + " " + json).Trim();
-                throw new InvalidDataException("réponse inattendue : " + (msg.Length > 300 ? msg[..300] : msg));
+                throw new InvalidDataException(Loc.T("CoreUpdates.UnexpectedResponse") + (msg.Length > 300 ? msg[..300] : msg));
             }
             using var doc = JsonDocument.Parse(json.Substring(start, end - start + 1));
             var res = new List<WingetUpdate>();
@@ -382,7 +384,7 @@ public static class Updates
                 int type = u.Type;
                 decimal size = 0;
                 try { size = (decimal)u.MaxDownloadSize; } catch { }
-                var sizeText = size > 0 ? $"{size / 1024m / 1024m:0} Mo" : "";
+                var sizeText = size > 0 ? $"{size / 1024m / 1024m:0} {Loc.T("Unit.MB")}" : "";
                 if (type != 2)
                 {
                     scan.System.Add(new WuUpdate { Title = title, Size = sizeText });
@@ -402,7 +404,7 @@ public static class Updates
                     NewDate = date,
                     NewVersion = VersionInTitle(title),
                     Size = sizeText,
-                    ManagedBy = gpuFilter != null && gpuFilter.IsMatch(title) ? hw?.GpuToolName ?? "le logiciel du fabricant" : null,
+                    ManagedBy = gpuFilter != null && gpuFilter.IsMatch(title) ? hw?.GpuToolName ?? Loc.T("CoreUpdates.ManufacturerSoftware") : null,
                 };
                 d.IsFirmware = Regex.IsMatch($"{Str(() => u.DriverClass)} {title}", @"\bfirmware\b", RegexOptions.IgnoreCase);
                 if (d.IsFirmware) d.Selected = false;
@@ -459,22 +461,22 @@ public static class Updates
         var c = (driverClass ?? "").ToUpperInvariant();
         return c switch
         {
-            "DISPLAY" => "Carte graphique",
+            "DISPLAY" => Loc.T("CoreUpdates.GraphicsCard"),
             "MEDIA" or "AUDIOENDPOINT" or "AUDIOPROCESSINGOBJECT" or "SOFTWARECOMPONENT" when Regex.IsMatch(title ?? "", "audio|sound|son", RegexOptions.IgnoreCase) => "Audio",
             "MEDIA" or "AUDIOENDPOINT" => "Audio",
-            "NET" or "NETSERVICE" => "Réseau",
+            "NET" or "NETSERVICE" => Loc.T("CoreUpdates.Network"),
             "BLUETOOTH" => "Bluetooth",
             "USB" or "USBDEVICE" => "USB",
-            "HIDCLASS" or "KEYBOARD" or "MOUSE" => "Souris, clavier, manettes",
-            "PRINTER" or "PRINTQUEUE" => "Imprimante",
-            "IMAGE" or "CAMERA" => "Caméra, scanner",
-            "MONITOR" => "Écran",
-            "SCSIADAPTER" or "HDCONTROLLER" or "DISKDRIVE" or "STORAGEVOLUME" => "Stockage",
+            "HIDCLASS" or "KEYBOARD" or "MOUSE" => Loc.T("CoreUpdates.InputDevices"),
+            "PRINTER" or "PRINTQUEUE" => Loc.T("CoreUpdates.Printer"),
+            "IMAGE" or "CAMERA" => Loc.T("CoreUpdates.CameraScanner"),
+            "MONITOR" => Loc.T("CoreUpdates.Display"),
+            "SCSIADAPTER" or "HDCONTROLLER" or "DISKDRIVE" or "STORAGEVOLUME" => Loc.T("CoreUpdates.Storage"),
             "FIRMWARE" => "Firmware",
-            "SYSTEM" or "COMPUTER" => "Système (carte mère)",
-            "BIOMETRIC" => "Biométrie",
-            "SOFTWARECOMPONENT" or "EXTENSION" => "Composant logiciel",
-            "" => "Pilote",
+            "SYSTEM" or "COMPUTER" => Loc.T("CoreUpdates.SystemMotherboard"),
+            "BIOMETRIC" => Loc.T("CoreUpdates.Biometrics"),
+            "SOFTWARECOMPONENT" or "EXTENSION" => Loc.T("CoreUpdates.SoftwareComponent"),
+            "" => Loc.T("Models.Driver"),
             _ => driverClass
         };
     }
@@ -660,6 +662,8 @@ public static class Updates
         public bool Store { get; set; } = true;
         public bool Defender { get; set; } = true;
         public string GpuFilter { get; set; } = "";
+        /// <summary>Langue des messages écrits par le script (fr ou en).</summary>
+        public string Langue { get; set; } = "fr";
         public string Log { get; set; }
         /// <summary>Dossier de Centre PC (installateurs prêts, mémoire des mises à jour qui désinstallent d'abord).</summary>
         public string DataDir { get; set; }
@@ -732,6 +736,7 @@ public static class Updates
         opt.UserDesktop = AppScanner.UserDesktop;
         opt.ReplacedDir = ShortcutGuard.ReplacedDir;
         opt.StoreDir = Settings.StoreDir;
+        opt.Langue = Loc.Language;
         var paramsFile = Path.Combine(dir, "maj-params.json");
         var paramsText = JsonSerializer.Serialize(opt);
         File.WriteAllText(paramsFile, paramsText, new UTF8Encoding(false));

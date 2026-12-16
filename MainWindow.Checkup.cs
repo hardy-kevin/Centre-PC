@@ -43,53 +43,53 @@ public partial class MainWindow
         var p = _ckPlan;
         int cores = Math.Max(1, CpuTopology.Cores().Count);
         var fixedDrives = DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady).ToList();
-        DeviceTestHost.Children.Add(TestText("Vérifie tout le PC et produit un rapport clair, avec une annexe technique.\n"
-            + "Chaque bilan garde aussi une photo de l'installation (Windows, mises à jour, pilotes, applications, mesures) : le bilan suivant montre ce qui a changé."));
+        DeviceTestHost.Children.Add(TestText(Loc.T("Checkup.ChecksWholePcProduces")
+            + Loc.T("Checkup.EachCheckupAlsoKeeps")));
 
-        DeviceTestHost.Children.Add(Section("Niveau"));
+        DeviceTestHost.Children.Add(Section(Loc.T("Checkup.Level")));
         DeviceTestHost.Children.Add(Choices(new List<(string, object)>
         {
-            ($"Express · ≈ {CkPlan.For("Express").EstimateSeconds(cores, fixedDrives.Count) / 60 + 1} min", "Express"),
-            ($"Standard · ≈ {CkPlan.For("Standard").EstimateSeconds(cores, fixedDrives.Count) / 60 + 1} min", "Standard"),
-            ($"Approfondi · ≈ {CkPlan.For("Approfondi").EstimateSeconds(cores, fixedDrives.Count) / 60 + 1} min", "Approfondi")
+            ($"{Loc.T("Checkup.Level.Express")} · ≈ {CkPlan.For("Express").EstimateSeconds(cores, fixedDrives.Count) / 60 + 1} min", "Express"),
+            ($"{Loc.T("Checkup.Level.Standard")} · ≈ {CkPlan.For("Standard").EstimateSeconds(cores, fixedDrives.Count) / 60 + 1} min", "Standard"),
+            ($"{Loc.T("Checkup.Level.Approfondi")} · ≈ {CkPlan.For("Approfondi").EstimateSeconds(cores, fixedDrives.Count) / 60 + 1} min", "Approfondi")
         }, p.Level, v => { _ckPlan = CkPlan.For((string)v); OpenDeviceTest("checkup"); }));
         DeviceTestHost.Children.Add(TestText(p.Level switch
         {
-            "Express" => "Contrôle rapide : santé, historique et performances.\nIdéal avant et après une intervention simple.",
-            "Approfondi" => "Pour un PC neuf ou instable : chaque composant est poussé longuement.\n"
-                          + "Stabilité mémoire et processeur 1 heure, contrainte graphique 20 boucles (seuil 97 %), endurance 20 min, chaque cœur, tous les disques, températures processeur, carte graphique, VRM et SSD.",
-            _ => "Recommandé : chaque point du PC est vérifié.\nStabilité mémoire et processeur 10 min, contrainte graphique 10 boucles, endurance 5 min."
+            "Express" => Loc.T("Checkup.QuickCheckHealthHistory"),
+            "Approfondi" => Loc.T("Checkup.NewUnstablePcEach")
+                          + Loc.T("Checkup.MemoryProcessorStability1"),
+            _ => Loc.T("Checkup.RecommendedEveryPartPc")
         }, 12.5));
 
-        DeviceTestHost.Children.Add(Section("Étapes"));
+        DeviceTestHost.Children.Add(Section(Loc.T("Checkup.Steps")));
         var steps = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
         var estimate = TestText("", 13, subtle: false);
-        void Refresh() => estimate.Text = $"Durée estimée : environ {p.EstimateSeconds(cores, fixedDrives.Count) / 60 + 1} minutes.";
+        void Refresh() => estimate.Text = Loc.F("Checkup.EstimatedDurationAboutMinutes", p.EstimateSeconds(cores, fixedDrives.Count) / 60 + 1);
         void Step(string text, bool value, Action<bool> set) { var c = Check(text, value, v => { set(v); Refresh(); }); c.Margin = new Thickness(0, 0, 18, 8); steps.Children.Add(c); }
-        steps.Children.Add(new TextBlock { Text = "Toujours inclus : inventaire, santé des périphériques, stabilité des 30 derniers jours, photo de l'installation", Opacity = 0.75, Margin = new Thickness(0, 0, 0, 8), Width = 900, TextWrapping = TextWrapping.Wrap });
-        Step($"Mesures au repos ({p.IdleSec} s)", p.Idle, v => p.Idle = v);
-        Step("Processeur", p.Cpu, v => p.Cpu = v);
-        Step("Mémoire vive (débit)", p.Ram, v => p.Ram = v);
-        Step($"Chaque cœur ({p.CoreSec} s × {cores})", p.Cores, v => p.Cores = v);
-        Step("Carte graphique", p.GpuStep, v => p.GpuStep = v);
-        Step($"Contrainte graphique ({p.StressLoops} boucles, façon 3DMark)", p.Stress, v => p.Stress = v);
-        Step($"Stabilité mémoire + processeur ({p.MemMin} min, façon OCCT)", p.Mem, v => p.Mem = v);
-        Step("Endurance processeur + carte graphique", p.Endurance, v => p.Endurance = v);
-        Step("Refroidissement après l'effort", p.Cooldown, v => p.Cooldown = v);
-        Step(fixedDrives.Count > 1 ? "Disques" : "Disque", p.Disks, v => p.Disks = v);
-        if (fixedDrives.Count > 1) Step($"Tous les disques ({fixedDrives.Count})", p.AllDisks, v => p.AllDisks = v);
-        Step("Internet", p.Net, v => p.Net = v);
+        steps.Children.Add(new TextBlock { Text = Loc.T("Checkup.AlwaysIncludedInventoryDevice"), Opacity = 0.75, Margin = new Thickness(0, 0, 0, 8), Width = 900, TextWrapping = TextWrapping.Wrap });
+        Step(Loc.F("Checkup.IdleMeasurements", p.IdleSec), p.Idle, v => p.Idle = v);
+        Step(Loc.T("Common.Processor"), p.Cpu, v => p.Cpu = v);
+        Step(Loc.T("Checkup.RamThroughput"), p.Ram, v => p.Ram = v);
+        Step(Loc.F("Checkup.EachCore", p.CoreSec, cores), p.Cores, v => p.Cores = v);
+        Step(Loc.T("Checkup.GraphicsCard"), p.GpuStep, v => p.GpuStep = v);
+        Step(Loc.F("Checkup.GraphicsStressLoops3dmark", p.StressLoops), p.Stress, v => p.Stress = v);
+        Step(Loc.F("Checkup.MemoryProcessorStabilityMin", p.MemMin), p.Mem, v => p.Mem = v);
+        Step(Loc.T("Checkup.ProcessorGraphicsCardEndurance"), p.Endurance, v => p.Endurance = v);
+        Step(Loc.T("Checkup.CoolingLoad"), p.Cooldown, v => p.Cooldown = v);
+        Step(fixedDrives.Count > 1 ? Loc.T("Checkup.Drives") : Loc.T("Checkup.Drive"), p.Disks, v => p.Disks = v);
+        if (fixedDrives.Count > 1) Step(Loc.F("Checkup.AllDrives", fixedDrives.Count), p.AllDisks, v => p.AllDisks = v);
+        Step(Loc.T("Checkup.Internet"), p.Net, v => p.Net = v);
         DeviceTestHost.Children.Add(steps);
-        DeviceTestHost.Children.Add(TestText("Durée du test de stabilité mémoire + processeur (1 heure = validation complète) :", 12.5));
-        DeviceTestHost.Children.Add(Choices(new List<(string, object)> { ("10 min", 10), ("30 min", 30), ("1 heure", 60), ("2 heures", 120) }, p.MemMin, v => { p.MemMin = (int)v; OpenDeviceTest("checkup"); }));
-        DeviceTestHost.Children.Add(TestText("Durée de l'endurance :", 12.5));
+        DeviceTestHost.Children.Add(TestText(Loc.T("Checkup.DurationMemoryProcessorStability"), 12.5));
+        DeviceTestHost.Children.Add(Choices(new List<(string, object)> { ("10 min", 10), ("30 min", 30), (Loc.T("Common.Hour1"), 60), (Loc.F("Common.HoursN", 2), 120) }, p.MemMin, v => { p.MemMin = (int)v; OpenDeviceTest("checkup"); }));
+        DeviceTestHost.Children.Add(TestText(Loc.T("Checkup.EnduranceDuration"), 12.5));
         DeviceTestHost.Children.Add(Choices(new List<(string, object)> { ("5 min", 5), ("10 min", 10), ("20 min", 20), ("30 min", 30) }, p.EnduranceMin, v => { p.EnduranceMin = (int)v; Refresh(); }));
-        var managed = Check("Mesurer la température et les ventilateurs avec HWiNFO (j'accepte sa licence) ou LibreHardwareMonitor", _benchManaged, v => _benchManaged = v);
+        var managed = Check(Loc.T("Checkup.MeasureTemperatureFansHwinfo"), _benchManaged, v => _benchManaged = v);
         managed.Margin = new Thickness(0, 4, 0, 10);
         if (ThirdPartyTools) DeviceTestHost.Children.Add(managed);
-        else DeviceTestHost.Children.Add(TestText("Pour inclure la température du processeur, ouvrez HWiNFO ou LibreHardwareMonitor avant le bilan.", 12.5));
+        else DeviceTestHost.Children.Add(TestText(Loc.T("Checkup.IncludeProcessorTemperatureOpen"), 12.5));
 
-        DeviceTestHost.Children.Add(Section("Rapport"));
+        DeviceTestHost.Children.Add(Section(Loc.T("Checkup.Report")));
         var who = new WrapPanel();
         TextBox Field(string label, string value, Action<string> set)
         {
@@ -102,17 +102,17 @@ public partial class MainWindow
             who.Children.Add(sp);
             return t;
         }
-        Field("Client ou machine (facultatif)", _ckCustomer, v => _ckCustomer = v);
+        Field(Loc.T("Checkup.CustomerMachineOptional"), _ckCustomer, v => _ckCustomer = v);
         // Mode technicien : nom et coordonnées mémorisés d'un bilan à l'autre (le client, lui, change à chaque machine)
         _ckTechnician ??= Settings.Current.TechnicianName;
         _ckContact ??= Settings.Current.TechnicianContact;
-        Field("Réalisé par (facultatif, mémorisé)", _ckTechnician, v => _ckTechnician = v);
-        Field("Coordonnées sur le rapport (facultatif, mémorisé)", _ckContact, v => _ckContact = v);
+        Field(Loc.T("Checkup.DoneOptionalRemembered"), _ckTechnician, v => _ckTechnician = v);
+        Field(Loc.T("Checkup.ContactDetailsReportOptional"), _ckContact, v => _ckContact = v);
         DeviceTestHost.Children.Add(who);
         Refresh();
         DeviceTestHost.Children.Add(estimate);
-        DeviceTestHost.Children.Add(TestText("Fermez jeux et applications lourdes : le PC sera lent pendant les mesures.", 12));
-        DeviceTestHost.Children.Add(TestButton("", "Lancer le bilan", StartCheckup, accent: true));
+        DeviceTestHost.Children.Add(TestText(Loc.T("Checkup.CloseGamesHeavyApps"), 12));
+        DeviceTestHost.Children.Add(TestButton("", Loc.T("Checkup.StartCheckup"), StartCheckup, accent: true));
 
         // Bilans précédents
         try
@@ -120,16 +120,16 @@ public partial class MainWindow
             var reports = Directory.EnumerateFiles(MachineSnapshot.Folder, "Bilan *.html").OrderByDescending(File.GetLastWriteTime).Take(5).ToList();
             if (reports.Count > 0)
             {
-                DeviceTestHost.Children.Add(Section("Bilans précédents"));
+                DeviceTestHost.Children.Add(Section(Loc.T("Checkup.PreviousCheckups")));
                 foreach (var r in reports)
                 {
                     var path = r;
                     var row = new WrapPanel();
                     row.Children.Add(new TextBlock { Text = Path.GetFileNameWithoutExtension(r), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 8) });
-                    row.Children.Add(TestButton("", "Ouvrir", () => OpenTarget(path)));
+                    row.Children.Add(TestButton("", Loc.T("Checkup.Open"), () => OpenTarget(path)));
                     DeviceTestHost.Children.Add(row);
                 }
-                DeviceTestHost.Children.Add(TestButton("", "Ouvrir le dossier des bilans", () => OpenTarget(MachineSnapshot.Folder)));
+                DeviceTestHost.Children.Add(TestButton("", Loc.T("Checkup.OpenCheckupsFolder"), () => OpenTarget(MachineSnapshot.Folder)));
             }
             BuildCompareSection();
         }
@@ -185,21 +185,21 @@ public partial class MainWindow
         if (!plan.AllDisks) drives = drives.Take(1).ToList();
 
         // Liste des étapes affichée, avec leur état
-        var names = new List<string> { "Inventaire et instantané", "Santé des périphériques", "Historique de stabilité" };
-        if (plan.Idle) names.Add("Mesures au repos");
-        if (plan.Cpu) names.Add("Processeur");
-        if (plan.Ram) names.Add("Mémoire vive");
-        if (plan.Cores && cores.Count > 0) names.Add("Chaque cœur");
-        if (plan.GpuStep && adapter != null) names.Add("Carte graphique");
-        if (plan.Stress && adapter != null) names.Add("Contrainte graphique");
-        if (plan.Mem) names.Add("Stabilité mémoire + processeur");
+        var names = new List<string> { Loc.T("Checkup.InventorySnapshot"), Loc.T("Checkup.DeviceHealth"), Loc.T("Checkup.StabilityHistory") };
+        if (plan.Idle) names.Add(Loc.T("Checkup.IdleMeasurements2"));
+        if (plan.Cpu) names.Add(Loc.T("Common.Processor"));
+        if (plan.Ram) names.Add(Loc.T("Checkup.Ram"));
+        if (plan.Cores && cores.Count > 0) names.Add(Loc.T("Checkup.EachCore2"));
+        if (plan.GpuStep && adapter != null) names.Add(Loc.T("Checkup.GraphicsCard"));
+        if (plan.Stress && adapter != null) names.Add(Loc.T("Checkup.GraphicsStress"));
+        if (plan.Mem) names.Add(Loc.T("Checkup.MemoryProcessorStability"));
         if (plan.Endurance) names.Add($"Endurance ({plan.EnduranceMin} min)");
-        if (plan.Endurance && plan.Cooldown) names.Add("Refroidissement");
-        if (plan.Disks && drives.Count > 0) names.Add(drives.Count > 1 ? "Disques" : "Disque");
-        if (plan.Net) names.Add("Internet");
+        if (plan.Endurance && plan.Cooldown) names.Add(Loc.T("Checkup.Cooling"));
+        if (plan.Disks && drives.Count > 0) names.Add(drives.Count > 1 ? Loc.T("Checkup.Drives") : Loc.T("Checkup.Drive"));
+        if (plan.Net) names.Add(Loc.T("Checkup.Internet"));
 
         DeviceTestHost.Children.Clear();
-        var title = TestText($"Bilan {plan.Level.ToLowerInvariant()} en cours…", 15, subtle: false);
+        var title = TestText(Loc.F("Checkup.Running", Loc.T("Checkup.Level." + plan.Level).ToLowerInvariant()), 15, subtle: false);
         DeviceTestHost.Children.Add(title);
         DeviceTestHost.Children.Add(Bar(out var progress, "#7C5CFF", 8));
         var live = TestText("", 13, subtle: false);
@@ -219,9 +219,9 @@ public partial class MainWindow
             rows[n] = (icon, t);
         }
         DeviceTestHost.Children.Add(list);
-        var temps = new LiveChart("Températures (°C)") { Height = 130, Margin = new Thickness(0, 0, 0, 10) };
+        var temps = new LiveChart(Loc.T("Checkup.TemperaturesC")) { Height = 130, Margin = new Thickness(0, 0, 0, 10) };
         DeviceTestHost.Children.Add(temps);
-        DeviceTestHost.Children.Add(TestButton("", "Arrêter le bilan (le rapport porte sur ce qui a été fait)", () => cts.Cancel()));
+        DeviceTestHost.Children.Add(TestButton("", Loc.T("Checkup.StopCheckupReportCovers"), () => cts.Cancel()));
         _testCleanup = () => { cts.Cancel(); };
 
         Sensors sensors = null;
@@ -280,22 +280,22 @@ public partial class MainWindow
                             if (fan.Rpm < 1 && st.FanMax.GetValueOrDefault(fan.Name) > 200) st.FanStopped.Add(fan.Name);
                         }
                     st.Errors = (cpu?.Errors ?? 0) + (gpu?.Errors ?? 0) + (mem?.Errors ?? 0);
-                    st.FirstError ??= cpu?.FirstError ?? (mem?.Errors > 0 ? "mémoire : " + mem.FirstError : null);
+                    st.FirstError ??= cpu?.FirstError ?? (mem?.Errors > 0 ? Loc.T("Checkup.Memory") + mem.FirstError : null);
                     if (minutes && st.Seconds % 60 == 0)
                         st.Minutes.Add(new[] { $"{st.Seconds / 60} min", s?.CpuTemp is double a ? $"{a:0} °C" : "—", s?.CpuMHz is double b ? $"{b:0} MHz" : "—", $"{cr:0}",
                                                g?.Temp is double c2 ? $"{c2:0} °C" : "—", g?.Hotspot is double d ? $"{d:0} °C" : "—", g?.PowerW is double e ? $"{e:0} W" : "—", gpu != null ? $"{gr:0.00}" : "—" });
-                    temps.Add("Processeur", "#F59E0B", s?.CpuTemp);
-                    if (adapter != null) temps.Add("Carte graphique", "#22C55E", g?.Temp);
+                    temps.Add(Loc.T("Common.Processor"), "#F59E0B", s?.CpuTemp);
+                    if (adapter != null) temps.Add(Loc.T("Checkup.GraphicsCard"), "#22C55E", g?.Temp);
                     temps.Redraw();
-                    live.Text = $"{label} · {st.Seconds / 60} min {st.Seconds % 60:00} s / {seconds / 60} min" + (mem != null ? $" · mémoire {mem.BytesTested / 1073741824.0:0} Go, {mem.Verified / 1e12:0.##} To vérifiés" : "")
-                              + (cpu != null ? $" · processeur {cr:0} GFLOPS" : "") + (gpu != null ? $" · carte graphique {gr:0.00} TFLOPS" : "")
-                              + (s?.CpuTemp is double t3 ? $" · {t3:0} °C" : "") + (g?.Temp is double t4 && gpu != null ? $" · GPU {t4:0} °C" : "") + (st.Errors > 0 ? $" · {st.Errors} erreur(s) !" : "");
+                    live.Text = $"{label} · {st.Seconds / 60} min {st.Seconds % 60:00} s / {seconds / 60} min" + (mem != null ? Loc.F("Checkup.MemoryGbTbVerified", mem.BytesTested / 1073741824.0, mem.Verified / 1e12) : "")
+                              + (cpu != null ? Loc.F("Checkup.ProcessorGflops", cr) : "") + (gpu != null ? Loc.F("Checkup.GraphicsCardTflops", gr) : "")
+                              + (s?.CpuTemp is double t3 ? $" · {t3:0} °C" : "") + (g?.Temp is double t4 && gpu != null ? $" · GPU {t4:0} °C" : "") + (st.Errors > 0 ? " · " + Loc.Plural("Common.Errors", st.Errors) + " !" : "");
                     Progress();
-                    if (gpu?.Failure != null) { st.Aborted = "carte graphique : " + gpu.Failure; break; }
-                    if (s?.CpuTemp >= 98) { st.Aborted = $"arrêt de sécurité, processeur à {s.CpuTemp:0} °C"; break; }
-                    if (g?.Temp is double gt2 && gpu != null && gt2 >= (g.TempMax is double gm ? gm - 2 : 95)) { st.Aborted = $"arrêt de sécurité, carte graphique à {gt2:0} °C"; break; }
-                    if (st.Errors > 0 && (cpu?.Threads > 1 || gpu != null || mem != null)) { st.Aborted = mem?.Errors > 0 ? "erreur de mémoire" : "erreur de calcul"; break; }
-                    if (s?.VrmTemp >= 120) { st.Aborted = $"arrêt de sécurité, VRM à {s.VrmTemp:0} °C"; break; }
+                    if (gpu?.Failure != null) { st.Aborted = Loc.T("Checkup.GraphicsCard2") + gpu.Failure; break; }
+                    if (s?.CpuTemp >= 98) { st.Aborted = Loc.F("Checkup.SafetyStopProcessorC", s.CpuTemp); break; }
+                    if (g?.Temp is double gt2 && gpu != null && gt2 >= (g.TempMax is double gm ? gm - 2 : 95)) { st.Aborted = Loc.F("Checkup.SafetyStopGraphicsCard", gt2); break; }
+                    if (st.Errors > 0 && (cpu?.Threads > 1 || gpu != null || mem != null)) { st.Aborted = mem?.Errors > 0 ? Loc.T("Checkup.MemoryError") : Loc.T("Checkup.CalculationError"); break; }
+                    if (s?.VrmTemp >= 120) { st.Aborted = Loc.F("Checkup.SafetyStopVrmC", s.VrmTemp); break; }
                 }
             }
             finally { cpu?.Dispose(); gpu?.Dispose(); mem?.Dispose(); }
@@ -308,29 +308,29 @@ public partial class MainWindow
         {
             if (PhaseStats.Max(st.Vrm) is double v)
             {
-                report.Measure("Températures", "Étage d'alimentation (VRM) max", $"{v:0} °C");
+                report.Measure(Loc.T("Checkup.Temperatures"), Loc.T("Checkup.PowerStageVrmMax"), $"{v:0} °C");
                 if (thermalDone.Add("vrm") || v >= 95)
-                    report.Add(v >= 110 ? DeviceStatus.Problem : v >= 95 ? DeviceStatus.Warning : DeviceStatus.Ok, "Carte mère",
-                        v >= 95 ? $"L'étage d'alimentation du processeur (VRM) monte à {v:0} °C : élevé." : $"Étage d'alimentation (VRM) à {v:0} °C au maximum : dans la norme (sous 95 °C).",
-                        "Seuils retenus : < 95 °C normal, 95-110 °C élevé, > 110 °C critique (composants prévus jusqu'à 125 °C environ).",
-                        v >= 95 ? "Améliorer le flux d'air autour du socket (ventilateur de façade / arrière, ventirad à flux vertical)." : null);
-                report.KeyFigures.Add(("VRM max", $"{v:0} °C"));
+                    report.Add(v >= 110 ? DeviceStatus.Problem : v >= 95 ? DeviceStatus.Warning : DeviceStatus.Ok, Loc.T("Checkup.Motherboard"),
+                        v >= 95 ? Loc.F("Checkup.ProcessorPowerStageVrm", v) : Loc.F("Checkup.PowerStageVrmC", v),
+                        Loc.T("Checkup.ThresholdsUsed95C"),
+                        v >= 95 ? Loc.T("Checkup.ImproveAirflowAroundSocket") : null);
+                report.KeyFigures.Add((Loc.T("Checkup.VrmMax"), $"{v:0} °C"));
             }
-            if (PhaseStats.Max(st.Chip) is double c) report.Measure("Températures", "Chipset max", $"{c:0} °C", c >= 85 ? "élevé" : "normal");
+            if (PhaseStats.Max(st.Chip) is double c) report.Measure(Loc.T("Checkup.Temperatures"), Loc.T("Checkup.ChipsetMax"), $"{c:0} °C", c >= 85 ? Loc.T("Checkup.High") : "normal");
             foreach (var (d, t) in st.DriveMax)
             {
-                report.Measure("Températures", $"Disque {d} max", $"{t:0} °C", t >= 80 ? "critique : le disque ralentit pour se protéger" : t >= 70 ? "élevé" : "normal");
+                report.Measure(Loc.T("Checkup.Temperatures"), Loc.F("Checkup.DriveMax", d), $"{t:0} °C", t >= 80 ? Loc.T("Checkup.CriticalDriveSlowsDown") : t >= 70 ? Loc.T("Checkup.High") : "normal");
                 if (t >= 70 && thermalDone.Add("ssd" + d))
-                    report.Add(t >= 80 ? DeviceStatus.Problem : DeviceStatus.Warning, "Disques", $"Le disque {d} chauffe : {t:0} °C.", "NVMe : ralentissement automatique vers 75-80 °C.", "Ajouter un dissipateur sur le SSD ou améliorer le flux d'air.");
+                    report.Add(t >= 80 ? DeviceStatus.Problem : DeviceStatus.Warning, Loc.T("Checkup.Drives"), Loc.F("Checkup.DriveRunningHotC", d, t), Loc.T("Checkup.NvmeAutomaticSlowdownAround"), Loc.T("Checkup.AddHeatsinkSsdImprove"));
             }
             if (PhaseStats.Max(st.CpuPow) is double w)
             {
-                report.Measure("Processeur", "Consommation maximale", $"{w:0} W", st.Pl1 is double l1 ? $"limites PL1 {l1:0} W / PL2 {st.Pl2:0} W" : null);
+                report.Measure(Loc.T("Common.Processor"), Loc.T("Checkup.MaximumPowerDraw"), $"{w:0} W", st.Pl1 is double l1 ? Loc.F("Checkup.LimitsPl1WPl2", l1, st.Pl2) : null);
                 if (st.Pl1 is double pl1 && thermalDone.Add("pl"))
-                    report.Add(w > (st.Pl2 ?? pl1) * 1.05 ? DeviceStatus.Warning : DeviceStatus.Ok, "Processeur",
-                        w > (st.Pl2 ?? pl1) * 1.05 ? $"Le processeur consomme {w:0} W, au-delà de ses limites ({pl1:0} / {st.Pl2:0} W) : limites débridées par la carte mère."
-                                                    : $"Consommation du processeur dans la norme : {w:0} W au maximum pour des limites de {pl1:0} W (longue durée) et {st.Pl2:0} W (courte durée).",
-                        "Mesure HWiNFO « CPU Package Power » et limites PL1 / PL2 actives.", w > (st.Pl2 ?? pl1) * 1.05 ? "Appliquer les limites Intel / AMD dans le BIOS (profil « Intel Default » ou équivalent)." : null);
+                    report.Add(w > (st.Pl2 ?? pl1) * 1.05 ? DeviceStatus.Warning : DeviceStatus.Ok, Loc.T("Common.Processor"),
+                        w > (st.Pl2 ?? pl1) * 1.05 ? Loc.F("Checkup.ProcessorDrawsWBeyond", w, pl1, st.Pl2)
+                                                    : Loc.F("Checkup.ProcessorPowerDrawWithin", w, pl1, st.Pl2),
+                        Loc.T("Checkup.HwinfoCpuPackagePower"), w > (st.Pl2 ?? pl1) * 1.05 ? Loc.T("Checkup.ApplyIntelAmdLimits") : null);
             }
         }
 
@@ -342,32 +342,32 @@ public partial class MainWindow
             facts = await Task.Run(() => SystemInventory.Collect(report));
             await Task.Run(snap.CaptureInstallation);
             snap.Windows = $"{facts.Os} {facts.OsVersion}"; snap.Build = facts.Build; snap.Bios = facts.Bios + (facts.BiosReleased is DateTime br ? $" ({br:yyyy-MM-dd})" : "");
-            snap.Board = facts.Board; snap.Cpu = facts.Cpu; snap.Ram = $"{facts.RamInstalled / 1073741824.0:0} Go {facts.RamType} {facts.RamConfigured} MT/s ({facts.RamModules} barrette(s))";
+            snap.Board = facts.Board; snap.Cpu = facts.Cpu; snap.Ram = Loc.F("Checkup.GbMtModule", facts.RamInstalled / 1073741824.0, facts.RamType, facts.RamConfigured, facts.RamModules);
             snap.Gpus = facts.Gpus.Select(g => $"{g.Name} {g.Driver}").ToList(); snap.Disks = facts.Disks.Select(d => $"{d.Name} {d.Size}").ToList();
             if (sensors?.Read().CpuTemp == null)
-                report.Add(DeviceStatus.Info, "Capteurs", "La température du processeur et les ventilateurs n'ont pas été mesurés pendant ce bilan.",
-                           _sensorIssue ?? (_benchManaged ? "HWiNFO n'a pas fourni ses mesures." : "Aucun programme de surveillance ouvert pendant le bilan."),
-                           ThirdPartyTools ? "Cocher « Température du processeur et ventilateurs avec HWiNFO » avant de lancer le bilan, ou ouvrir HWiNFO / LibreHardwareMonitor."
-                                           : "Ouvrir HWiNFO ou LibreHardwareMonitor avant de lancer le bilan.");
+                report.Add(DeviceStatus.Info, Loc.T("Checkup.Sensors"), Loc.T("Checkup.ProcessorTemperatureFansWere"),
+                           _sensorIssue ?? (_benchManaged ? Loc.T("Checkup.HwinfoDidnTProvide") : Loc.T("Checkup.NoMonitoringProgramOpen")),
+                           ThirdPartyTools ? Loc.T("Checkup.CheckProcessorTemperatureFans")
+                                           : Loc.T("Checkup.OpenHwinfoLibrehardwaremonitorBefore"));
             if (facts.PowerPlan != null && facts.PowerPlan.Contains("conomi", StringComparison.OrdinalIgnoreCase) && !facts.Laptop)
-                report.Add(DeviceStatus.Warning, "Alimentation", "Le PC est en mode « économie d'énergie » : il est volontairement bridé.",
-                           $"Mode d'alimentation actif : {facts.PowerPlan}.", "Passer en mode « Équilibré » ou « Performances élevées » (Paramètres > Système > Alimentation).");
+                report.Add(DeviceStatus.Warning, Loc.T("Checkup.Power"), Loc.T("Checkup.PcPowerSaverMode"),
+                           Loc.F("Checkup.ActivePowerMode", facts.PowerPlan), Loc.T("Checkup.SwitchBalancedHighPerformance"));
             if (facts.LastBoot is DateTime lb && (DateTime.Now - lb).TotalDays > 30)
-                report.Add(DeviceStatus.Info, "Système", $"Le PC n'a pas redémarré depuis {(DateTime.Now - lb).TotalDays:0} jours.", "Démarrage rapide de Windows : « Arrêter » ne remet pas le système à zéro.",
-                           "Redémarrer (et non éteindre) de temps en temps applique les mises à jour et libère la mémoire.");
+                report.Add(DeviceStatus.Info, Loc.T("Checkup.System"), Loc.F("Checkup.PcHasnTRestarted", (DateTime.Now - lb).TotalDays), Loc.T("Checkup.WindowsFastStartupShut"),
+                           Loc.T("Checkup.RestartingNotShuttingDown"));
             if (facts.BiosReleased is DateTime bd && (DateTime.Now - bd).TotalDays > 3 * 365)
-                report.Add(DeviceStatus.Info, "BIOS", $"Le BIOS date de {bd:yyyy} : des versions plus récentes corrigent souvent stabilité et compatibilité.",
-                           $"{facts.Bios} du {bd:d MMMM yyyy}, carte mère {facts.Board}.", "Vérifier sur le site du fabricant de la carte mère (opération délicate : à confier à un technicien si besoin).");
+                report.Add(DeviceStatus.Info, "BIOS", Loc.F("Checkup.BiosDatesNewerVersions", bd),
+                           Loc.F("Checkup.Motherboard2", facts.Bios, bd, facts.Board), Loc.T("Checkup.CheckMotherboardManufacturerWebsite"));
             if (facts.GpuDriverDate is DateTime gd && (DateTime.Now - gd).TotalDays > 365)
-                report.Add(DeviceStatus.Info, "Carte graphique", $"Le pilote graphique date de {gd:MMMM yyyy}.", string.Join(" · ", facts.Gpus.Select(g => $"{g.Name} {g.Driver}")),
-                           "Le mettre à jour (page Mises à jour de Centre PC ou logiciel du fabricant).");
+                report.Add(DeviceStatus.Info, Loc.T("Checkup.GraphicsCard"), Loc.F("Checkup.GraphicsDriverDates", gd), string.Join(" · ", facts.Gpus.Select(g => $"{g.Name} {g.Driver}")),
+                           Loc.T("Checkup.UpdateCentrePcUpdates"));
             var micro = CpuMicrocode.Assess(facts.Cpu);
             if (CpuMicrocode.Affected(facts.Cpu))
-                report.Add(micro.level, "Processeur", micro.text, micro.tech,
-                           micro.level == DeviceStatus.Ok ? null : "Mettre à jour le BIOS depuis la page du fabricant de la carte mère (bouton dans Mises à jour).");
-            if (facts.SecureBoot == "désactivé")
-                report.Add(DeviceStatus.Info, "Sécurité", "Le démarrage sécurisé (Secure Boot) est désactivé.", "UEFISecureBootEnabled = 0.", "L'activer dans le BIOS protège contre les logiciels malveillants au démarrage (requis par certains jeux).");
-            End(n, $"{facts.Cpu}, {facts.RamInstalled / 1073741824.0:0} Go, {facts.Gpus.Count} carte(s) graphique(s), {facts.Disks.Count} disque(s), {snap.Apps.Count} applications, {snap.Drivers.Count} pilotes, {snap.Updates.Count} mises à jour relevés");
+                report.Add(micro.level, Loc.T("Common.Processor"), micro.text, micro.tech,
+                           micro.level == DeviceStatus.Ok ? null : Loc.T("Checkup.UpdateBiosMotherboardManufacturer"));
+            if (facts.SecureBoot == Loc.T("Checkup.Off"))
+                report.Add(DeviceStatus.Info, Loc.T("Checkup.Security"), Loc.T("Checkup.SecureBootTurnedOff"), "UEFISecureBootEnabled = 0.", Loc.T("Checkup.TurningBiosProtectsAgainst"));
+            End(n, Loc.F("Checkup.GbGraphicsCardDrive", facts.Cpu, facts.RamInstalled / 1073741824.0, facts.Gpus.Count, facts.Disks.Count, snap.Apps.Count, snap.Drivers.Count, snap.Updates.Count));
 
             // 2. Santé des périphériques
             n = names[1]; Begin(n);
@@ -378,149 +378,149 @@ public partial class MainWindow
                 DeviceCard card = null;
                 try { card = await DeviceHealth.Collector(key)(); } catch { }
                 if (card == null) continue;
-                report.Inventory.Add(($"État : {card.Title}", card.Lines.Select(l => ("", l)).Concat(card.Groups.SelectMany(g => g.Gauges.Select(x => ($"{g.Title} {x.Label}", x.Detail)))).ToList()));
-                foreach (var issue in card.Issues.Where(i => !i.Text.StartsWith("Corrigé par Centre PC")))
+                report.Inventory.Add((Loc.F("Checkup.Status", card.Title), card.Lines.Select(l => ("", l)).Concat(card.Groups.SelectMany(g => g.Gauges.Select(x => ($"{g.Title} {x.Label}", x.Detail)))).ToList()));
+                foreach (var issue in card.Issues.Where(i => !i.Text.StartsWith(Loc.T("Checkup.FixedCentrePc"))))
                 {
                     report.Add(issue.Level, card.Title, issue.Text, "");
                     if (issue.Level >= DeviceStatus.Warning) healthIssues++;
                 }
             }
-            End(n, healthIssues == 0 ? "aucun problème" : $"{healthIssues} point(s) à vérifier", healthIssues == 0 ? DeviceStatus.Ok : DeviceStatus.Warning);
+            End(n, healthIssues == 0 ? Loc.T("Checkup.NoProblems") : Loc.F("Checkup.ItemCheck", healthIssues), healthIssues == 0 ? DeviceStatus.Ok : DeviceStatus.Warning);
 
             // 3. Historique de stabilité
             n = names[2]; Begin(n);
             var h = await Task.Run(StabilityHistory.Collect);
             snap.Metrics["Écrans bleus (30 j)"] = h.BlueScreens.Count;
             snap.Metrics["Arrêts brutaux (30 j)"] = h.UnexpectedShutdowns.Count;
-            report.KeyFigures.Insert(0, ("Incidents (30 jours)", h.BlueScreens.Count + h.UnexpectedShutdowns.Count + h.WheaErrors == 0 ? "aucun" : $"{h.BlueScreens.Count} écran(s) bleu(s), {h.UnexpectedShutdowns.Count} arrêt(s)"));
-            report.Measure("Stabilité (30 jours)", "Écrans bleus", h.BlueScreens.Count.ToString(), string.Join(", ", h.BlueScreens.Take(5).Select(b => $"{b.When:d/MM HH:mm} {b.Code}")));
-            report.Measure("Stabilité (30 jours)", "Arrêts brutaux (Kernel-Power 41)", h.UnexpectedShutdowns.Count.ToString());
-            report.Measure("Stabilité (30 jours)", "Erreurs matérielles WHEA", $"{h.WheaErrors} erreur(s), {h.WheaWarnings} corrigée(s)");
-            report.Measure("Stabilité (30 jours)", "Réinitialisations du pilote graphique (Display 4101)", h.GpuDriverResets.ToString());
-            report.Measure("Stabilité (30 jours)", "Erreurs disque (disk, Ntfs, stornvme)", h.DiskErrors.ToString());
-            if (h.AppCrashes.Count > 0) report.Measure("Stabilité (30 jours)", "Applications qui plantent", string.Join(", ", h.AppCrashes.Select(a => $"{a.App} ({a.Count})")));
+            report.KeyFigures.Insert(0, (Loc.T("Checkup.Incidents30Days"), h.BlueScreens.Count + h.UnexpectedShutdowns.Count + h.WheaErrors == 0 ? Loc.T("Checkup.NoneM") : Loc.F("Checkup.BlueScreenShutdown", h.BlueScreens.Count, h.UnexpectedShutdowns.Count)));
+            report.Measure(Loc.T("Checkup.Stability30Days"), Loc.T("Checkup.BlueScreens"), h.BlueScreens.Count.ToString(), string.Join(", ", h.BlueScreens.Take(5).Select(b => Loc.F("Checkup.CodeShortDate", b.When, b.Code))));
+            report.Measure(Loc.T("Checkup.Stability30Days"), Loc.T("Checkup.UnexpectedShutdownsKernelPower"), h.UnexpectedShutdowns.Count.ToString());
+            report.Measure(Loc.T("Checkup.Stability30Days"), Loc.T("Checkup.WheaHardwareErrors"), Loc.F("Checkup.ErrorCorrected", h.WheaErrors, h.WheaWarnings));
+            report.Measure(Loc.T("Checkup.Stability30Days"), Loc.T("Checkup.GraphicsDriverResetsDisplay"), h.GpuDriverResets.ToString());
+            report.Measure(Loc.T("Checkup.Stability30Days"), Loc.T("Checkup.DiskErrorsDiskNtfs"), h.DiskErrors.ToString());
+            if (h.AppCrashes.Count > 0) report.Measure(Loc.T("Checkup.Stability30Days"), Loc.T("Checkup.AppsCrash"), string.Join(", ", h.AppCrashes.Select(a => $"{a.App} ({a.Count})")));
             var hl = DeviceStatus.Ok;
             if (h.BlueScreens.Count > 0)
             {
                 hl = DeviceStatus.Problem;
-                report.Add(DeviceStatus.Problem, "Stabilité", $"{h.BlueScreens.Count} écran(s) bleu(s) ces 30 derniers jours.",
-                    "Codes d'arrêt : " + string.Join(", ", h.BlueScreens.Select(b => $"{b.Code} le {b.When:g}")),
-                    "Les codes indiquent la cause : pilote, mémoire (testez la RAM), stockage ou surchauffe.");
+                report.Add(DeviceStatus.Problem, Loc.T("Checkup.Stability"), Loc.F("Checkup.BlueScreenLast30", h.BlueScreens.Count),
+                    Loc.T("Checkup.StopCodes") + string.Join(", ", h.BlueScreens.Select(b => Loc.F("Checkup.CodeOn", b.Code, b.When))),
+                    Loc.T("Checkup.CodesIndicateCauseDriver"));
             }
             if (h.UnexpectedShutdowns.Count > h.BlueScreens.Count)
             {
                 hl = (DeviceStatus)Math.Max((int)hl, (int)DeviceStatus.Warning);
-                report.Add(DeviceStatus.Warning, "Stabilité", $"{h.UnexpectedShutdowns.Count} arrêt(s) brutal(aux) : le PC s'est éteint sans passer par « Arrêter ».",
+                report.Add(DeviceStatus.Warning, Loc.T("Checkup.Stability"), Loc.F("Checkup.UnexpectedShutdownPcTurned", h.UnexpectedShutdowns.Count),
                     "Kernel-Power 41 : " + string.Join(", ", h.UnexpectedShutdowns.Take(5).Select(d => d.ToString("g"))),
-                    "Coupure de courant, bouton maintenu, ou plantage complet (alimentation, surchauffe, instabilité).");
+                    Loc.T("Checkup.PowerCutButtonHeld"));
             }
             if (h.WheaErrors > 0 || h.WheaWarnings > 0)
             {
                 var lvl = h.WheaErrors > 0 ? DeviceStatus.Problem : DeviceStatus.Warning;
                 hl = (DeviceStatus)Math.Max((int)hl, (int)lvl);
-                report.Add(lvl, "Matériel", $"Le matériel a signalé {h.WheaErrors + h.WheaWarnings} erreur(s) à Windows (processeur, mémoire ou bus PCI Express).",
-                    $"WHEA-Logger : {h.WheaErrors} erreur(s) graves, {h.WheaWarnings} corrigée(s). " + string.Join(" | ", h.WheaDetails), "Souvent un overclocking / XMP instable, une barrette ou une carte d'extension mal enfoncée.");
+                report.Add(lvl, Loc.T("Checkup.Hardware"), Loc.F("Checkup.HardwareReportedErrorWindows", h.WheaErrors + h.WheaWarnings),
+                    Loc.F("Checkup.WheaLoggerSeriousError", h.WheaErrors, h.WheaWarnings) + string.Join(" | ", h.WheaDetails), Loc.T("Checkup.OftenUnstableOverclockXmp"));
             }
             if (h.GpuDriverResets > 0)
             {
                 hl = (DeviceStatus)Math.Max((int)hl, (int)DeviceStatus.Warning);
-                report.Add(DeviceStatus.Warning, "Carte graphique", $"Le pilote graphique a cessé de répondre {h.GpuDriverResets} fois (écran noir quelques secondes, jeu fermé).",
-                    $"Display 4101, dernier le {h.LastGpuReset:g}.", "Mettre à jour ou réinstaller le pilote graphique ; vérifier la température et l'alimentation de la carte.");
+                report.Add(DeviceStatus.Warning, Loc.T("Checkup.GraphicsCard"), Loc.F("Checkup.GraphicsDriverStoppedResponding", h.GpuDriverResets),
+                    Loc.F("Checkup.Display4101Last", h.LastGpuReset), Loc.T("Checkup.UpdateReinstallGraphicsDriver"));
             }
             if (h.DiskErrors > 0)
             {
                 hl = DeviceStatus.Problem;
-                report.Add(DeviceStatus.Problem, "Disques", $"Windows a enregistré {h.DiskErrors} erreur(s) de lecture ou d'écriture sur un disque.",
-                    $"Journaux disk / Ntfs / stornvme, dernière le {h.LastDiskError:g}.", "Sauvegarder les fichiers importants, puis vérifier le câble et la santé du disque.");
+                report.Add(DeviceStatus.Problem, Loc.T("Checkup.Drives"), Loc.F("Checkup.WindowsRecordedReadWrite", h.DiskErrors),
+                    Loc.F("Checkup.DiskNtfsStornvmeLogs", h.LastDiskError), Loc.T("Checkup.BackUpImportantFiles"));
             }
             if (h.AppCrashes.Count > 0)
-                report.Add(DeviceStatus.Info, "Applications", $"Applications qui se sont fermées brutalement ce mois-ci : {string.Join(", ", h.AppCrashes.Take(3).Select(a => a.App))}.",
-                    string.Join(", ", h.AppCrashes.Select(a => $"{a.App} × {a.Count}")));
-            if (hl == DeviceStatus.Ok) report.Add(DeviceStatus.Ok, "Stabilité", "Aucun écran bleu, arrêt brutal ni erreur matérielle depuis 30 jours.", "Journaux Système : WER 1001, Kernel-Power 41, WHEA, Display 4101, disk : 0.");
-            End(n, hl == DeviceStatus.Ok ? "aucun incident en 30 jours" : "incidents relevés", hl);
+                report.Add(DeviceStatus.Info, Loc.T("Checkup.Apps"), Loc.F("Checkup.AppCrashes", string.Join(", ", h.AppCrashes.Take(3).Select(a => a.App))),
+                    string.Join(", ", h.AppCrashes.Select(a => Loc.F("Checkup.Text", a.App, a.Count))));
+            if (hl == DeviceStatus.Ok) report.Add(DeviceStatus.Ok, Loc.T("Checkup.Stability"), Loc.T("Checkup.NoBlueScreenUnexpected"), Loc.T("Checkup.SystemLogsWer1001"));
+            End(n, hl == DeviceStatus.Ok ? Loc.T("Checkup.NoIncidents30Days") : Loc.T("Checkup.IncidentsRecorded"), hl);
 
             // 4. Repos
             if (plan.Idle && !ct.IsCancellationRequested)
             {
-                n = "Mesures au repos"; Begin(n);
-                var st = await Phase(plan.IdleSec, null, null, "Repos (rien ne doit tourner)");
+                n = Loc.T("Checkup.IdleMeasurements2"); Begin(n);
+                var st = await Phase(plan.IdleSec, null, null, Loc.T("Checkup.IdleNothingShouldRunning"));
                 double use = PhaseStats.Avg(st.Usage);
-                report.Measure("Repos", "Utilisation du processeur", $"{use:0} %");
-                if (st.CpuT.Count > 0) { report.Measure("Repos", "Température du processeur", $"{PhaseStats.Avg(st.CpuT):0} °C"); snap.Metrics["Processeur au repos °C"] = Math.Round(PhaseStats.Avg(st.CpuT)); }
-                if (st.GpuT.Count > 0) report.Measure("Repos", "Température de la carte graphique", $"{PhaseStats.Avg(st.GpuT):0} °C");
-                foreach (var (fan, rpm) in st.FanMax) report.Measure("Repos", $"Ventilateur {fan}", $"{rpm:0} tr/min");
+                report.Measure(Loc.T("Checkup.Idle"), Loc.T("Checkup.ProcessorUsage"), $"{use:0} %");
+                if (st.CpuT.Count > 0) { report.Measure(Loc.T("Checkup.Idle"), Loc.T("Checkup.ProcessorTemperature"), $"{PhaseStats.Avg(st.CpuT):0} °C"); snap.Metrics["Processeur au repos °C"] = Math.Round(PhaseStats.Avg(st.CpuT)); }
+                if (st.GpuT.Count > 0) report.Measure(Loc.T("Checkup.Idle"), Loc.T("Checkup.GraphicsCardTemperature"), $"{PhaseStats.Avg(st.GpuT):0} °C");
+                foreach (var (fan, rpm) in st.FanMax) report.Measure(Loc.T("Checkup.Idle"), Loc.F("Checkup.FanN", fan), $"{rpm:0} {Loc.T("Unit.Rpm")}");
                 var lvl = DeviceStatus.Ok;
                 if (use > 20)
                 {
                     lvl = DeviceStatus.Warning;
-                    report.Add(DeviceStatus.Warning, "Processeur", $"Sans rien lancer, le processeur travaille déjà à {use:0} % : un programme tourne en arrière-plan.",
-                        $"% Processor Utility moyen sur {st.Seconds} s : {use:0.0} %.", "Regarder le Gestionnaire des tâches (onglet Processus, trier par Processeur) : mise à jour, antivirus, logiciel indésirable…");
+                    report.Add(DeviceStatus.Warning, Loc.T("Common.Processor"), Loc.F("Checkup.WithoutLaunchingAnythingProcessor", use),
+                        Loc.F("Checkup.AverageProcessorUtilityOver", st.Seconds, use), Loc.T("Checkup.CheckTaskManagerProcesses"));
                 }
                 if (PhaseStats.Avg(st.CpuT) > 60 && !facts.Laptop)
                 {
                     lvl = DeviceStatus.Warning;
-                    report.Add(DeviceStatus.Warning, "Refroidissement", $"Le processeur est déjà à {PhaseStats.Avg(st.CpuT):0} °C au repos.",
-                        $"Moyenne sur {st.Seconds} s, utilisation {use:0} %.", "Vérifier le ventirad (bien fixé, pâte thermique) et le flux d'air du boîtier.");
+                    report.Add(DeviceStatus.Warning, Loc.T("Checkup.Cooling"), Loc.F("Checkup.ProcessorAlreadyCIdle", PhaseStats.Avg(st.CpuT)),
+                        Loc.F("Checkup.AverageOverUsage", st.Seconds, use), Loc.T("Checkup.CheckCpuCoolerFirmly"));
                 }
-                End(n, $"processeur à {use:0} %" + (st.CpuT.Count > 0 ? $", {PhaseStats.Avg(st.CpuT):0} °C" : ""), lvl);
+                End(n, Loc.F("Checkup.Processor", use) + (st.CpuT.Count > 0 ? $", {PhaseStats.Avg(st.CpuT):0} °C" : ""), lvl);
             }
 
             // 5. Processeur
             double single = 0, all = 0;
             if (plan.Cpu && !ct.IsCancellationRequested)
             {
-                n = "Processeur"; Begin(n);
+                n = Loc.T("Common.Processor"); Begin(n);
                 // Fixée sur un cœur de performance : sinon Windows peut placer la mesure sur un cœur d'efficacité, bien plus lent
                 int fastCore = CpuTopology.FastestLogical();
-                var s1 = await Phase(plan.CpuSingleSec, fastCore >= 0 ? new CpuLoad(1, fastCore) : new CpuLoad(1), null, "Processeur, 1 cœur");
+                var s1 = await Phase(plan.CpuSingleSec, fastCore >= 0 ? new CpuLoad(1, fastCore) : new CpuLoad(1), null, Loc.T("Checkup.Processor1Core"));
                 var cpuAll = new CpuLoad(Environment.ProcessorCount);
-                var s2 = await Phase(plan.CpuAllSec, cpuAll, null, $"Processeur, {Environment.ProcessorCount} fils");
+                var s2 = await Phase(plan.CpuAllSec, cpuAll, null, Loc.F("Checkup.ProcessorThreadsN", Environment.ProcessorCount));
                 single = PhaseStats.Steady(s1.Cpu); all = PhaseStats.Steady(s2.Cpu);
-                report.Measure("Processeur", "Calcul sur 1 cœur", $"{single:0} GFLOPS", PhaseStats.Max(s1.MHz) is double m1 ? $"jusqu'à {m1:0} MHz" : null);
-                report.Measure("Processeur", $"Calcul sur {Environment.ProcessorCount} fils", $"{all:0} GFLOPS", PhaseStats.Avg(s2.MHz) > 0 ? $"{PhaseStats.Avg(s2.MHz):0} MHz en moyenne" : null);
-                report.Measure("Processeur", "Hachage SHA-256 (tous les fils)", $"{cpuAll.HashRate / 1e9:0.0} Go/s");
-                report.Measure("Processeur", "Compression Brotli (tous les fils)", $"{cpuAll.CompressRate / 1e6:0} Mo/s");
-                if (PhaseStats.Max(s2.CpuT) is double tmax) report.Measure("Processeur", "Température maximale (charge courte)", $"{tmax:0} °C");
+                report.Measure(Loc.T("Common.Processor"), Loc.T("Checkup.SingleCoreCalculation"), $"{single:0} GFLOPS", PhaseStats.Max(s1.MHz) is double m1 ? Loc.F("Checkup.UpMhz", m1) : null);
+                report.Measure(Loc.T("Common.Processor"), Loc.F("Checkup.CalculationThreads", Environment.ProcessorCount), $"{all:0} GFLOPS", PhaseStats.Avg(s2.MHz) > 0 ? Loc.F("Checkup.MhzAverage", PhaseStats.Avg(s2.MHz)) : null);
+                report.Measure(Loc.T("Common.Processor"), Loc.T("Checkup.Sha256HashingAll"), $"{cpuAll.HashRate / 1e9:0.0} {Loc.T("Unit.GBps")}");
+                report.Measure(Loc.T("Common.Processor"), Loc.T("Checkup.BrotliCompressionAllThreads"), $"{cpuAll.CompressRate / 1e6:0} {Loc.T("Unit.MBps")}");
+                if (PhaseStats.Max(s2.CpuT) is double tmax) report.Measure(Loc.T("Common.Processor"), Loc.T("Checkup.MaximumTemperatureShortLoad"), $"{tmax:0} °C");
                 snap.Metrics["Processeur 1 cœur GFLOPS"] = Math.Round(single); snap.Metrics["Processeur tous les cœurs GFLOPS"] = Math.Round(all);
                 long errs = s1.Errors + s2.Errors;
-                if (errs > 0) report.Add(DeviceStatus.Problem, "Processeur", "Le processeur a fait des erreurs de calcul : la machine n'est pas stable.",
-                                         $"{errs} erreur(s) ({s1.FirstError ?? s2.FirstError}).", "Revenir aux réglages d'usine du BIOS (overclocking, XMP / EXPO, tensions), puis refaire le bilan.");
-                report.KeyFigures.Add(("Processeur, 1 cœur", $"{single:0} GFLOPS"));
-                report.KeyFigures.Add(("Processeur, tous les cœurs", $"{all:0} GFLOPS"));
-                End(n, $"{single:0} GFLOPS sur 1 cœur, {all:0} GFLOPS sur tous" + (errs > 0 ? $", {errs} erreur(s)" : ", calculs justes"), errs > 0 ? DeviceStatus.Problem : DeviceStatus.Ok);
+                if (errs > 0) report.Add(DeviceStatus.Problem, Loc.T("Common.Processor"), Loc.T("Checkup.ProcessorMadeCalculationErrors"),
+                                         Loc.F("Checkup.ErrorsDetail", Loc.Plural("Common.Errors", errs), s1.FirstError ?? s2.FirstError), Loc.T("Checkup.GoBackBiosFactory"));
+                report.KeyFigures.Add((Loc.T("Checkup.Processor1Core"), $"{single:0} GFLOPS"));
+                report.KeyFigures.Add((Loc.T("Checkup.ProcessorAllCores"), $"{all:0} GFLOPS"));
+                End(n, Loc.F("Checkup.Gflops1CoreGflops", single, all) + (errs > 0 ? ", " + Loc.Plural("Common.Errors", errs) : Loc.T("Checkup.CorrectCalculations")), errs > 0 ? DeviceStatus.Problem : DeviceStatus.Ok);
             }
 
             // 6. Mémoire vive
             if (plan.Ram && !ct.IsCancellationRequested)
             {
-                n = "Mémoire vive"; Begin(n);
+                n = Loc.T("Checkup.Ram"); Begin(n);
                 double gbs = await Task.Run(() => MemoryBench.MeasureGBs(5, ct));
                 double theory = facts.RamConfigured * 8.0 * Math.Max(1, Math.Min(2, facts.RamModules)) / 1000;
-                report.Measure("Mémoire vive", "Débit en copie (lecture + écriture)", $"{gbs:0} Go/s", theory > 0 ? $"maximum théorique {theory:0} Go/s ({Math.Min(2, Math.Max(1, facts.RamModules))} canal/canaux à {facts.RamConfigured} MT/s)" : null);
-                report.KeyFigures.Add(("Mémoire vive", $"{gbs:0} Go/s"));
+                report.Measure(Loc.T("Checkup.Ram"), Loc.T("Checkup.CopyThroughputReadWrite"), $"{gbs:0} {Loc.T("Unit.GBps")}", theory > 0 ? Loc.F("Checkup.TheoreticalMaximumGbChannel", theory, Math.Min(2, Math.Max(1, facts.RamModules)), facts.RamConfigured) : null);
+                report.KeyFigures.Add((Loc.T("Checkup.Ram"), $"{gbs:0} {Loc.T("Unit.GBps")}"));
                 if (facts.RamRated > facts.RamConfigured + 150 && facts.RamConfigured > 0)
-                    report.Measure("Mémoire vive", "Avec le profil XMP / EXPO", $"≈ {facts.RamRated * 8.0 * Math.Max(1, Math.Min(2, facts.RamModules)) / 1000:0} Go/s théoriques",
-                                   $"barrettes prévues pour {facts.RamRated} MT/s : +{(facts.RamRated / (double)facts.RamConfigured - 1) * 100:0} % de débit");
+                    report.Measure(Loc.T("Checkup.Ram"), Loc.T("Checkup.XmpExpoProfile"), Loc.F("Checkup.GbTheoretical", facts.RamRated * 8.0 * Math.Max(1, Math.Min(2, facts.RamModules)) / 1000),
+                                   Loc.F("Checkup.ModulesRatedMtThroughput", facts.RamRated, (facts.RamRated / (double)facts.RamConfigured - 1) * 100));
                 snap.Metrics["Mémoire Go/s"] = Math.Round(gbs);
-                End(n, $"{gbs:0} Go/s" + (theory > 0 ? $" (théorique {theory:0} Go/s)" : ""));
+                End(n, $"{gbs:0} {Loc.T("Unit.GBps")}" + (theory > 0 ? Loc.F("Checkup.TheoreticalGb", theory) : ""));
             }
 
             // 7. Chaque cœur
             if (plan.Cores && cores.Count > 0 && !ct.IsCancellationRequested)
             {
-                n = "Chaque cœur"; Begin(n);
+                n = Loc.T("Checkup.EachCore2"); Begin(n);
                 bool hybrid = cores.Select(c => c.Efficiency).Distinct().Count() > 1;
                 int perf = cores.Max(c => c.Efficiency);
                 var res = new List<(CpuCore core, double gflops, double mhz, long errors)>();
                 foreach (var c in cores)
                 {
                     if (ct.IsCancellationRequested) break;
-                    var st = await Phase(plan.CoreSec, new CpuLoad(1, c.FirstLogical), null, $"Cœur {c.Index + 1}/{cores.Count}" + (hybrid ? (c.Efficiency == perf ? " (P)" : " (E)") : ""));
+                    var st = await Phase(plan.CoreSec, new CpuLoad(1, c.FirstLogical), null, Loc.F("Checkup.Core", c.Index + 1, cores.Count) + (hybrid ? (c.Efficiency == perf ? " (P)" : " (E)") : ""));
                     res.Add((c, PhaseStats.Steady(st.Cpu), st.CoreMHz.GetValueOrDefault(c.FirstLogical), st.Errors));
                 }
-                var table = res.Select(r => new[] { $"Cœur {r.core.Index + 1}", hybrid ? (r.core.Efficiency == perf ? "performance" : "efficacité") : "—", $"{r.core.FirstLogical}",
-                                                   $"{r.gflops:0}", r.mhz > 0 ? $"{r.mhz:0}" : "—", r.errors == 0 ? "aucune" : r.errors.ToString() }).ToList();
-                report.Tables.Add(("Test cœur par cœur", new[] { "Cœur", "Type", "Processeur logique", "GFLOPS", "MHz", "Erreurs" }, table));
+                var table = res.Select(r => new[] { Loc.F("Checkup.Core2", r.core.Index + 1), hybrid ? (r.core.Efficiency == perf ? "performance" : Loc.T("Checkup.Efficiency")) : "—", $"{r.core.FirstLogical}",
+                                                   $"{r.gflops:0}", r.mhz > 0 ? $"{r.mhz:0}" : "—", r.errors == 0 ? Loc.T("Checkup.NoneF") : r.errors.ToString() }).ToList();
+                report.Tables.Add((Loc.T("Checkup.CoreCoreTest"), new[] { Loc.T("Checkup.Core3"), Loc.T("Checkup.Col.Type"), Loc.T("Checkup.LogicalProcessor"), "GFLOPS", "MHz", Loc.T("Checkup.Col.Errors") }, table));
                 var bad = res.Where(r => r.errors > 0).ToList();
                 var slow = new List<string>();
                 foreach (var grp in res.Where(r => r.errors == 0 && r.gflops > 0).GroupBy(r => r.core.Efficiency))
@@ -528,110 +528,110 @@ public partial class MainWindow
                     var l = grp.OrderBy(r => r.gflops).ToList();
                     if (l.Count < 2) continue;
                     double med = l[l.Count / 2].gflops;
-                    slow.AddRange(l.Where(r => r.gflops < med * 0.85).Select(r => $"cœur {r.core.Index + 1} ({(1 - r.gflops / med) * 100:0} % plus lent)"));
+                    slow.AddRange(l.Where(r => r.gflops < med * 0.85).Select(r => Loc.F("Checkup.CoreSlower", r.core.Index + 1, (1 - r.gflops / med) * 100)));
                 }
                 if (bad.Count > 0)
-                    report.Add(DeviceStatus.Problem, "Processeur", $"{bad.Count} cœur(s) font des erreurs de calcul quand ils travaillent seuls, à pleine vitesse.",
-                        string.Join(", ", bad.Select(b => $"cœur {b.core.Index + 1} (logique {b.core.FirstLogical}) : {b.errors} erreur(s)")), "Réglage de tension par cœur trop agressif (undervolt, Curve Optimizer) ou processeur défectueux.");
+                    report.Add(DeviceStatus.Problem, Loc.T("Common.Processor"), Loc.F("Checkup.CoreMakeCalculationErrors", bad.Count),
+                        string.Join(", ", bad.Select(b => Loc.F("Checkup.CoreLogicalError", b.core.Index + 1, b.core.FirstLogical, b.errors))), Loc.T("Checkup.PerCoreVoltageSetting"));
                 else if (slow.Count > 0)
-                    report.Add(DeviceStatus.Warning, "Processeur", "Un ou plusieurs cœurs sont nettement plus lents que les autres.", string.Join(", ", slow), "Refaire le test ; si cela se confirme, vérifier les réglages du BIOS.");
+                    report.Add(DeviceStatus.Warning, Loc.T("Common.Processor"), Loc.T("Checkup.OneMoreCoresClearly"), string.Join(", ", slow), Loc.T("Checkup.RunTestAgainIf"));
                 else if (res.Count == cores.Count)
-                    report.Add(DeviceStatus.Ok, "Processeur", $"Les {res.Count} cœurs sont stables et homogènes.", string.Join(" · ", res.GroupBy(r => r.core.Efficiency).OrderByDescending(g => g.Key)
-                        .Select(g => $"{(hybrid ? (g.Key == perf ? "P" : "E") : "cœurs")} : {g.Min(r => r.gflops):0}–{g.Max(r => r.gflops):0} GFLOPS, {g.Where(r => r.mhz > 0).Select(r => r.mhz).DefaultIfEmpty(0).Max():0} MHz max")));
-                End(n, bad.Count > 0 ? $"{bad.Count} cœur(s) instable(s)" : slow.Count > 0 ? $"{slow.Count} cœur(s) plus lent(s)" : $"{res.Count} cœurs stables",
+                    report.Add(DeviceStatus.Ok, Loc.T("Common.Processor"), Loc.F("Checkup.CoresStableConsistent", res.Count), string.Join(" · ", res.GroupBy(r => r.core.Efficiency).OrderByDescending(g => g.Key)
+                        .Select(g => Loc.F("Checkup.CoreGroup", hybrid ? (g.Key == perf ? "P" : "E") : Loc.T("Checkup.Cores"), g.Min(r => r.gflops), g.Max(r => r.gflops), g.Where(r => r.mhz > 0).Select(r => r.mhz).DefaultIfEmpty(0).Max()))));
+                End(n, bad.Count > 0 ? Loc.F("Checkup.UnstableCore", bad.Count) : slow.Count > 0 ? Loc.F("Checkup.SlowerCore", slow.Count) : Loc.F("Checkup.StableCores", res.Count),
                     bad.Count > 0 ? DeviceStatus.Problem : slow.Count > 0 ? DeviceStatus.Warning : DeviceStatus.Ok);
             }
 
             // 8. Carte graphique
             if (plan.GpuStep && adapter != null && !ct.IsCancellationRequested)
             {
-                n = "Carte graphique"; Begin(n);
+                n = Loc.T("Checkup.GraphicsCard"); Begin(n);
                 var gl = new GpuLoad(adapter);
                 var st = await Phase(plan.GpuSec, null, gl, adapter.Name);
                 double tf = PhaseStats.Steady(st.Gpu);
-                report.Measure("Carte graphique", "Calcul", $"{tf:0.00} TFLOPS", adapter.Name);
-                report.Measure("Carte graphique", "Mémoire vidéo", $"{gl.MemoryRate / 1e9:0} Go/s");
-                if (st.Use.Count > 0) report.Measure("Carte graphique", "Charge moyenne", $"{PhaseStats.Avg(st.Use):0} %");
-                if (PhaseStats.Max(st.Pow) is double pw) report.Measure("Carte graphique", "Consommation maximale", $"{pw:0} W");
-                if (PhaseStats.Max(st.GpuT) is double gt) report.Measure("Carte graphique", "Température maximale (charge courte)", $"{gt:0} °C" + (PhaseStats.Max(st.Hot) is double hh ? $", point chaud {hh:0} °C" : ""));
+                report.Measure(Loc.T("Checkup.GraphicsCard"), Loc.T("Checkup.Calculation"), $"{tf:0.00} TFLOPS", adapter.Name);
+                report.Measure(Loc.T("Checkup.GraphicsCard"), Loc.T("Checkup.VideoMemory"), $"{gl.MemoryRate / 1e9:0} {Loc.T("Unit.GBps")}");
+                if (st.Use.Count > 0) report.Measure(Loc.T("Checkup.GraphicsCard"), Loc.T("Checkup.AverageLoad"), $"{PhaseStats.Avg(st.Use):0} %");
+                if (PhaseStats.Max(st.Pow) is double pw) report.Measure(Loc.T("Checkup.GraphicsCard"), Loc.T("Checkup.MaximumPowerDraw"), $"{pw:0} W");
+                if (PhaseStats.Max(st.GpuT) is double gt) report.Measure(Loc.T("Checkup.GraphicsCard"), Loc.T("Checkup.MaximumTemperatureShortLoad"), $"{gt:0} °C" + (PhaseStats.Max(st.Hot) is double hh ? Loc.F("Checkup.HotSpotC", hh) : ""));
                 snap.Metrics["Carte graphique TFLOPS"] = Math.Round(tf, 2); snap.Metrics["Mémoire vidéo Go/s"] = Math.Round(gl.MemoryRate / 1e9);
                 if (st.Errors > 0 || st.Aborted != null)
-                    report.Add(DeviceStatus.Problem, "Carte graphique", "La carte graphique a fait des erreurs de calcul ou a cessé de répondre.", $"{st.Errors} erreur(s) ; {st.Aborted}",
-                               "Revenir aux fréquences d'usine (logiciel du fabricant), mettre à jour le pilote, vérifier l'alimentation.");
-                report.KeyFigures.Add(("Carte graphique", $"{tf:0.0} TFLOPS"));
-                End(n, $"{tf:0.00} TFLOPS, mémoire {gl.MemoryRate / 1e9:0} Go/s" + (st.Use.Count > 0 ? $", chargée à {PhaseStats.Avg(st.Use):0} %" : ""), st.Errors > 0 ? DeviceStatus.Problem : DeviceStatus.Ok);
+                    report.Add(DeviceStatus.Problem, Loc.T("Checkup.GraphicsCard"), Loc.T("Checkup.GraphicsCardMadeCalculation"), Loc.F("Checkup.ErrorsAborted", Loc.Plural("Common.Errors", st.Errors), st.Aborted),
+                               Loc.T("Checkup.GoBackFactoryFrequencies"));
+                report.KeyFigures.Add((Loc.T("Checkup.GraphicsCard"), $"{tf:0.0} TFLOPS"));
+                End(n, Loc.F("Checkup.TflopsMemoryGb", tf, gl.MemoryRate / 1e9) + (st.Use.Count > 0 ? Loc.F("Checkup.Loaded", PhaseStats.Avg(st.Use)) : ""), st.Errors > 0 ? DeviceStatus.Problem : DeviceStatus.Ok);
             }
 
             // 8 ter. Test de contrainte graphique (façon 3DMark : stabilité = pire boucle / meilleure boucle, réussi à 97 %)
             if (plan.Stress && adapter != null && !ct.IsCancellationRequested)
             {
-                n = "Contrainte graphique"; Begin(n);
+                n = Loc.T("Checkup.GraphicsStress"); Begin(n);
                 int loopSec = plan.StressLoops >= 20 ? 60 : 30;
                 var sr = await GraphicsStressAsync(adapter, plan.StressLoops, loopSec, sensors, (loop, fps, g) =>
                 {
-                    live.Text = $"Contrainte graphique · boucle {loop + 1}/{plan.StressLoops} · {fps:0.0} images/s" + (g?.Temp is double t ? $" · {t:0} °C" : "") + (g?.PowerW is double p ? $" · {p:0} W" : "");
-                    temps.Add("Carte graphique", "#22C55E", g?.Temp);
+                    live.Text = Loc.F("Checkup.GraphicsStressLoopFrames", loop + 1, plan.StressLoops, fps) + (g?.Temp is double t ? $" · {t:0} °C" : "") + (g?.PowerW is double p ? $" · {p:0} W" : "");
+                    temps.Add(Loc.T("Checkup.GraphicsCard"), "#22C55E", g?.Temp);
                     temps.Redraw();
                     Progress();
                 }, ct);
                 if (sr.LoopFps.Count > 0)
-                    report.Tables.Add(("Contrainte graphique, boucle par boucle", new[] { "Boucle", "Images par seconde", "% de la meilleure" },
+                    report.Tables.Add((Loc.T("Checkup.GraphicsStressLoopLoop"), new[] { Loc.T("Checkup.Loop"), Loc.T("Checkup.FramesPerSecond"), Loc.T("Checkup.Best") },
                         sr.LoopFps.Select((f, i) => new[] { $"{i + 1}", $"{f:0.0}", $"{f / sr.LoopFps.Max() * 100:0.0} %" }).ToList()));
-                report.Measure("Carte graphique", "Contrainte : stabilité", sr.LoopFps.Count >= 2 ? $"{sr.Stability:0.0} %" : "—", $"{sr.LoopFps.Count} boucles de {loopSec} s en 2560 × 1440 ; réussi à partir de 97 % (comme 3DMark)");
-                if (sr.LoopFps.Count > 0) report.Measure("Carte graphique", "Contrainte : images par seconde", $"{sr.LoopFps.Average():0.0}", $"de {sr.LoopFps.Min():0.0} à {sr.LoopFps.Max():0.0}");
-                if (sr.GpuTempMax is double sgt) report.Measure("Carte graphique", "Contrainte : température max", $"{sgt:0} °C" + (sr.HotspotMax is double sh ? $", point chaud {sh:0} °C" : ""));
-                if (sr.PowerMax is double spw) report.Measure("Carte graphique", "Contrainte : consommation max", $"{spw:0} W", sr.ClockAvg is double sca ? $"fréquence moyenne {sca:0} MHz" : null);
+                report.Measure(Loc.T("Checkup.GraphicsCard"), Loc.T("Checkup.StressStability"), sr.LoopFps.Count >= 2 ? $"{sr.Stability:0.0} %" : "—", Loc.F("Checkup.Loops25601440Passed", sr.LoopFps.Count, loopSec));
+                if (sr.LoopFps.Count > 0) report.Measure(Loc.T("Checkup.GraphicsCard"), Loc.T("Checkup.StressFramesPerSecond"), $"{sr.LoopFps.Average():0.0}", Loc.F("Checkup.FromTo", sr.LoopFps.Min(), sr.LoopFps.Max()));
+                if (sr.GpuTempMax is double sgt) report.Measure(Loc.T("Checkup.GraphicsCard"), Loc.T("Checkup.StressMaxTemperature"), $"{sgt:0} °C" + (sr.HotspotMax is double sh ? Loc.F("Checkup.HotSpotC", sh) : ""));
+                if (sr.PowerMax is double spw) report.Measure(Loc.T("Checkup.GraphicsCard"), Loc.T("Checkup.StressMaxPowerDraw"), $"{spw:0} W", sr.ClockAvg is double sca ? Loc.F("Checkup.AverageFrequencyMhz", sca) : null);
                 snap.Metrics["Contrainte graphique stabilité %"] = Math.Round(sr.Stability, 1);
                 if (sr.LoopFps.Count > 0) snap.Metrics["Contrainte graphique images/s"] = Math.Round(sr.LoopFps.Average(), 1);
                 DeviceStatus lvl = sr.Failure != null ? DeviceStatus.Problem : sr.LoopFps.Count < 2 ? DeviceStatus.Info : sr.Stability >= 97 ? DeviceStatus.Ok : sr.Stability >= 90 ? DeviceStatus.Warning : DeviceStatus.Problem;
                 if (sr.Failure != null)
-                    report.Add(DeviceStatus.Problem, "Carte graphique", $"Le test de contrainte graphique a échoué : {sr.Failure}.", $"{sr.LoopFps.Count} boucle(s) terminée(s).",
-                               "Pilote graphique à réinstaller, alimentation ou refroidissement de la carte à vérifier.");
+                    report.Add(DeviceStatus.Problem, Loc.T("Checkup.GraphicsCard"), Loc.F("Checkup.GraphicsStressTestFailed", sr.Failure), Loc.F("Checkup.LoopCompleted", sr.LoopFps.Count),
+                               Loc.T("Checkup.GraphicsDriverReinstallCard"));
                 else if (sr.LoopFps.Count >= 2)
-                    report.Add(lvl, "Carte graphique", sr.Stability >= 97
-                            ? $"Test de contrainte graphique réussi : stabilité {sr.Stability:0.0} % (seuil 97 %)."
-                            : $"Test de contrainte graphique échoué : stabilité {sr.Stability:0.0} % (seuil 97 %) — la carte perd de la performance sous charge prolongée.",
-                        $"{sr.LoopFps.Count} boucles × {loopSec} s : {sr.LoopFps.Min():0.0} à {sr.LoopFps.Max():0.0} images/s" + (sr.GpuTempMax is double t1 ? $", {t1:0} °C max" : "") + (sr.PowerMax is double p1 ? $", {p1:0} W max" : ""),
-                        sr.Stability >= 97 ? null : "Cause habituelle : chaleur (flux d'air du boîtier, pâte thermique de la carte) ou limite de puissance.");
-                report.KeyFigures.Add(("Contrainte graphique", sr.LoopFps.Count >= 2 ? $"{sr.Stability:0.0} %" : "—"));
-                End(n, sr.LoopFps.Count >= 2 ? $"stabilité {sr.Stability:0.0} % sur {sr.LoopFps.Count} boucles" : sr.Failure ?? "interrompu", lvl);
+                    report.Add(lvl, Loc.T("Checkup.GraphicsCard"), sr.Stability >= 97
+                            ? Loc.F("Checkup.GraphicsStressTestPassed", sr.Stability)
+                            : Loc.F("Checkup.GraphicsStressTestFailed2", sr.Stability),
+                        Loc.F("Checkup.LoopsFrames", sr.LoopFps.Count, loopSec, sr.LoopFps.Min(), sr.LoopFps.Max()) + (sr.GpuTempMax is double t1 ? $", {t1:0} °C max" : "") + (sr.PowerMax is double p1 ? $", {p1:0} W max" : ""),
+                        sr.Stability >= 97 ? null : Loc.T("Checkup.UsualCauseHeatCase"));
+                report.KeyFigures.Add((Loc.T("Checkup.GraphicsStress"), sr.LoopFps.Count >= 2 ? $"{sr.Stability:0.0} %" : "—"));
+                End(n, sr.LoopFps.Count >= 2 ? Loc.F("Checkup.StabilityOverLoops", sr.Stability, sr.LoopFps.Count) : sr.Failure ?? Loc.T("Checkup.Interrupted"), lvl);
             }
 
             // 8 bis. Stabilité mémoire + processeur (façon OCCT)
             if (plan.Mem && !ct.IsCancellationRequested)
             {
-                n = "Stabilité mémoire + processeur"; Begin(n);
+                n = Loc.T("Checkup.MemoryProcessorStability"); Begin(n);
                 int th = Environment.ProcessorCount;
                 var mt = new MemTest(Math.Max(2, th / 2));
-                var st = await Phase(plan.MemMin * 60, new CpuLoad(Math.Max(1, th - th / 2)), null, "Stabilité mémoire + processeur", minutes: true, mem: mt);
+                var st = await Phase(plan.MemMin * 60, new CpuLoad(Math.Max(1, th - th / 2)), null, Loc.T("Checkup.MemoryProcessorStability"), minutes: true, mem: mt);
                 double pct = facts.RamUsable > 0 ? mt.BytesTested * 100.0 / facts.RamUsable : 0;
-                report.Measure("Stabilité", "Mémoire testée", $"{mt.BytesTested / 1073741824.0:0.#} Go", $"{pct:0} % de la mémoire (le reste est utilisé par Windows)");
-                report.Measure("Stabilité", "Données écrites et vérifiées", $"{mt.Verified / 1e12:0.##} To", $"{mt.Passes} passage(s) complet(s), 4 motifs (adresse, aléatoire, inversé, damier)");
-                report.Measure("Stabilité", "Durée", $"{st.Seconds / 60} min {st.Seconds % 60:00} s", $"objectif {plan.MemMin} min");
-                if (st.Minutes.Count > 0) report.Tables.Add(("Stabilité mémoire + processeur, minute par minute", new[] { "Temps", "Processeur", "Fréquence", "GFLOPS", "—", "—", "—", "—" }, st.Minutes));
+                report.Measure(Loc.T("Checkup.Stability"), Loc.T("Checkup.MemoryTested"), $"{mt.BytesTested / 1073741824.0:0.#} {Loc.T("Unit.GB")}", Loc.F("Checkup.MemoryRestUsedWindows", pct));
+                report.Measure(Loc.T("Checkup.Stability"), Loc.T("Checkup.DataWrittenVerified"), $"{mt.Verified / 1e12:0.##} {Loc.T("Unit.TB")}", Loc.F("Checkup.FullPassEs4", mt.Passes));
+                report.Measure(Loc.T("Checkup.Stability"), Loc.T("Checkup.Duration"), $"{st.Seconds / 60} min {st.Seconds % 60:00} s", Loc.F("Checkup.TargetMin", plan.MemMin));
+                if (st.Minutes.Count > 0) report.Tables.Add((Loc.T("Checkup.MemoryProcessorStabilityMinute"), new[] { Loc.T("Checkup.Col.Time"), Loc.T("Common.Processor"), Loc.T("Checkup.Frequency"), "GFLOPS", "—", "—", "—", "—" }, st.Minutes));
                 snap.Metrics["Stabilité : erreurs"] = st.Errors;
                 DeviceStatus lvl;
                 if (st.Errors > 0 || st.Aborted != null)
                 {
                     lvl = DeviceStatus.Problem;
                     bool memErr = mt.Errors > 0;
-                    report.Add(DeviceStatus.Problem, "Stabilité", memErr ? $"La mémoire a fait des erreurs après {st.Seconds / 60} min de test : la machine n'est pas stable."
-                                                                         : $"Le test de stabilité a échoué : {st.Aborted ?? "erreur de calcul"}.",
-                        $"{mt.Errors} erreur(s) mémoire ({mt.FirstError}), {st.Errors - mt.Errors} erreur(s) de calcul ; {mt.BytesTested / 1073741824.0:0.#} Go testés.",
-                        memErr ? "Désactiver le XMP / EXPO (ou baisser la fréquence de la mémoire) puis refaire le test ; si l'erreur persiste, tester les barrettes une par une."
-                               : "Revenir aux réglages d'usine du BIOS, vérifier refroidissement et alimentation.");
+                    report.Add(DeviceStatus.Problem, Loc.T("Checkup.Stability"), memErr ? Loc.F("Checkup.MemoryMadeErrorsMin", st.Seconds / 60)
+                                                                         : Loc.F("Checkup.StabilityFailed", st.Aborted ?? Loc.T("Checkup.CalculationError")),
+                        Loc.F("Checkup.MemoryErrorCalculationError", mt.Errors, mt.FirstError, st.Errors - mt.Errors, mt.BytesTested / 1073741824.0),
+                        memErr ? Loc.T("Checkup.TurnOffXmpExpo")
+                               : Loc.T("Checkup.GoBackBiosFactory2"));
                 }
                 else
                 {
                     lvl = DeviceStatus.Ok;
-                    report.Add(DeviceStatus.Ok, "Stabilité", $"Aucune erreur en {st.Seconds / 60} minutes de test mémoire + processeur ({mt.BytesTested / 1073741824.0:0} Go de mémoire vérifiés en boucle).",
-                        $"{mt.Verified / 1e12:0.##} To vérifiés, {mt.Passes} passage(s), aucune erreur de calcul.");
+                    report.Add(DeviceStatus.Ok, Loc.T("Checkup.Stability"), Loc.F("Checkup.NoErrorsMinutesMemory", st.Seconds / 60, mt.BytesTested / 1073741824.0),
+                        Loc.F("Checkup.TbVerifiedPassEs", mt.Verified / 1e12, mt.Passes));
                     if (plan.MemMin < 60)
-                        report.Add(DeviceStatus.Info, "Stabilité", $"Test de {plan.MemMin} min : pour une validation complète (référence des techniciens), lancez-le pendant 1 heure.", "");
+                        report.Add(DeviceStatus.Info, Loc.T("Checkup.Stability"), Loc.F("Checkup.MinTestFullValidation", plan.MemMin), "");
                 }
-                report.KeyFigures.Add(("Stabilité mémoire + processeur", st.Errors == 0 && st.Aborted == null ? $"0 erreur en {st.Seconds / 60} min" : "ÉCHEC"));
+                report.KeyFigures.Add((Loc.T("Checkup.MemoryProcessorStability"), st.Errors == 0 && st.Aborted == null ? Loc.F("Checkup.0ErrorsMin", st.Seconds / 60) : Loc.T("Checkup.Failed")));
                 Thermals(st);
-                End(n, st.Errors == 0 && st.Aborted == null ? $"aucune erreur en {st.Seconds / 60} min, {mt.BytesTested / 1073741824.0:0} Go testés" : st.Aborted ?? $"{st.Errors} erreur(s)", lvl);
+                End(n, st.Errors == 0 && st.Aborted == null ? Loc.F("Checkup.NoErrorsMinGb", st.Seconds / 60, mt.BytesTested / 1073741824.0) : st.Aborted ?? Loc.Plural("Common.Errors", st.Errors), lvl);
             }
 
             // 9. Endurance + 10. Refroidissement
@@ -639,29 +639,29 @@ public partial class MainWindow
             {
                 n = $"Endurance ({plan.EnduranceMin} min)"; Begin(n);
                 GpuLoad gl = adapter != null ? new GpuLoad(adapter) : null;
-                var st = await Phase(plan.EnduranceMin * 60, new CpuLoad(Environment.ProcessorCount), gl, "Endurance processeur + carte graphique", minutes: true);
+                var st = await Phase(plan.EnduranceMin * 60, new CpuLoad(Environment.ProcessorCount), gl, Loc.T("Checkup.ProcessorGraphicsCardEndurance"), minutes: true);
                 Thermals(st);
-                if (st.Minutes.Count > 0) report.Tables.Add(("Endurance minute par minute", new[] { "Temps", "Processeur", "Fréquence", "GFLOPS", "Carte graphique", "Point chaud", "Consommation", "TFLOPS" }, st.Minutes));
+                if (st.Minutes.Count > 0) report.Tables.Add((Loc.T("Checkup.EnduranceMinuteMinute"), new[] { Loc.T("Checkup.Col.Time"), Loc.T("Common.Processor"), Loc.T("Checkup.Frequency"), "GFLOPS", Loc.T("Checkup.GraphicsCard"), Loc.T("Checkup.HotSpot"), Loc.T("Checkup.Col.Power"), "TFLOPS" }, st.Minutes));
                 var lvl = DeviceStatus.Ok;
                 var tech = new List<string>();
                 double cStart = st.Cpu.Take(Math.Max(1, st.Cpu.Count / 6)).DefaultIfEmpty(0).Average(), cEnd = st.Cpu.Skip(st.Cpu.Count * 5 / 6).DefaultIfEmpty(0).Average();
                 double gStart = st.Gpu.Take(Math.Max(1, st.Gpu.Count / 6)).DefaultIfEmpty(0).Average(), gEnd = st.Gpu.Skip(st.Gpu.Count * 5 / 6).DefaultIfEmpty(0).Average();
                 double cDrop = cStart > 0 ? (1 - cEnd / cStart) * 100 : 0, gDrop = gStart > 0 ? (1 - gEnd / gStart) * 100 : 0;
                 double limitedPct = st.Seconds > 0 ? st.Limited * 100.0 / st.Seconds : 0;
-                tech.Add($"durée {st.Seconds} s, processeur {cStart:0} → {cEnd:0} GFLOPS ({-cDrop:+0;-0;0} %), bridé {limitedPct:0} % du temps (limite min {st.LimitMin:0} %)");
-                if (gl != null) tech.Add($"carte graphique {gStart:0.00} → {gEnd:0.00} TFLOPS ({-gDrop:+0;-0;0} %)");
-                if (PhaseStats.Max(st.CpuT) is double ct1) { tech.Add($"processeur max {ct1:0} °C"); snap.Metrics["Processeur en charge °C"] = Math.Round(ct1); report.KeyFigures.Add(("Processeur en charge max", $"{ct1:0} °C")); }
-                if (PhaseStats.Max(st.GpuT) is double gt1) { tech.Add($"carte graphique max {gt1:0} °C"); snap.Metrics["Carte graphique en charge °C"] = Math.Round(gt1); report.KeyFigures.Add(("Carte graphique en charge max", $"{gt1:0} °C")); }
-                if (PhaseStats.Max(st.Hot) is double hs1) tech.Add($"point chaud max {hs1:0} °C");
-                if (PhaseStats.Max(st.Pow) is double pw1) tech.Add($"carte graphique jusqu'à {pw1:0} W");
-                foreach (var (fan, rpm) in st.FanMax) report.Measure("Endurance", $"Ventilateur {fan} (max)", $"{rpm:0} tr/min");
+                tech.Add(Loc.F("Checkup.DurationProcessorGflopsThrottled", st.Seconds, cStart, cEnd, -cDrop, limitedPct, st.LimitMin));
+                if (gl != null) tech.Add(Loc.F("Checkup.GraphicsCardTflops2", gStart, gEnd, -gDrop));
+                if (PhaseStats.Max(st.CpuT) is double ct1) { tech.Add(Loc.F("Checkup.ProcessorMaxC", ct1)); snap.Metrics["Processeur en charge °C"] = Math.Round(ct1); report.KeyFigures.Add((Loc.T("Checkup.ProcessorUnderLoadMax"), $"{ct1:0} °C")); }
+                if (PhaseStats.Max(st.GpuT) is double gt1) { tech.Add(Loc.F("Checkup.GraphicsCardMaxC", gt1)); snap.Metrics["Carte graphique en charge °C"] = Math.Round(gt1); report.KeyFigures.Add((Loc.T("Checkup.GraphicsCardUnderLoad"), $"{gt1:0} °C")); }
+                if (PhaseStats.Max(st.Hot) is double hs1) tech.Add(Loc.F("Checkup.HotSpotMaxC", hs1));
+                if (PhaseStats.Max(st.Pow) is double pw1) tech.Add(Loc.F("Checkup.GraphicsCardUpW", pw1));
+                foreach (var (fan, rpm) in st.FanMax) report.Measure(Loc.T("Checkup.Endurance"), Loc.F("Checkup.FanNMax", fan), $"{rpm:0} {Loc.T("Unit.Rpm")}");
                 bool amd = (facts.Cpu ?? "").Contains("Ryzen", StringComparison.OrdinalIgnoreCase);
                 double tj = amd ? 95 : 100;   // température maximale de fonctionnement (Ryzen 7000 / 9000 : 95 °C ; Intel : 100 °C)
                 if (st.Aborted != null || st.Errors > 0)
                 {
                     lvl = DeviceStatus.Problem;
-                    report.Add(DeviceStatus.Problem, "Endurance", $"La machine n'a pas tenu la charge maximale : {st.Aborted ?? "erreur de calcul"}.", string.Join(" · ", tech),
-                               "Instabilité ou surchauffe : vérifier refroidissement, alimentation et réglages du BIOS avant toute utilisation intensive.");
+                    report.Add(DeviceStatus.Problem, Loc.T("Checkup.Endurance"), Loc.F("Checkup.LoadNotHeld", st.Aborted ?? Loc.T("Checkup.CalculationError")), string.Join(" · ", tech),
+                               Loc.T("Checkup.InstabilityOverheatingCheckCooling"));
                 }
                 else
                 {
@@ -669,76 +669,76 @@ public partial class MainWindow
                     {
                         bool thermal = limitedPct > 20;
                         lvl = thermal ? DeviceStatus.Problem : DeviceStatus.Warning;
-                        report.Add(lvl, "Refroidissement",
-                            $"Le processeur monte à {cmax:0} °C en charge maximale, pour une limite de {tj:0} °C" + (thermal ? " : il se bride pour se protéger." : " : peu de marge, même s'il ne se bride pas encore."),
+                        report.Add(lvl, Loc.T("Checkup.Cooling"),
+                            Loc.F("Checkup.ProcessorReachesCMaximum", cmax, tj) + (thermal ? Loc.T("Checkup.ThrottlesProtectItself") : Loc.T("Checkup.LittleHeadroomEvenIf")),
                             string.Join(" · ", tech),
-                            thermal ? "Améliorer le refroidissement (ventirad plus performant, pâte thermique, flux d'air du boîtier)."
-                                    : "Acceptable pour une charge extrême ; en usage réel (jeu) la température est plus basse. Pour plus de marge : pâte thermique, courbe des ventilateurs, ou limite de puissance dans le BIOS.");
+                            thermal ? Loc.T("Checkup.ImproveCoolingBetterCpu")
+                                    : Loc.T("Checkup.AcceptableExtremeLoadReal"));
                     }
                     if (limitedPct > 20 || cDrop > 10)
-                    { lvl = DeviceStatus.Warning; report.Add(DeviceStatus.Warning, "Processeur", $"Le processeur se bride pendant l'effort (perte de {Math.Max(cDrop, 0):0} % de performance).", string.Join(" · ", tech),
-                        PhaseStats.Max(st.CpuT) is double c2 && c2 >= 88 ? "Cause probable : la chaleur." : "Cause probable : une limite de puissance (BIOS, mode d'alimentation, portable sur batterie)."); }
+                    { lvl = DeviceStatus.Warning; report.Add(DeviceStatus.Warning, Loc.T("Common.Processor"), Loc.F("Checkup.ProcessorThrottlesUnderLoad", Math.Max(cDrop, 0)), string.Join(" · ", tech),
+                        PhaseStats.Max(st.CpuT) is double c2 && c2 >= 88 ? Loc.T("Checkup.ProbableCauseHeat") : Loc.T("Checkup.ProbableCausePowerLimit")); }
                     if (PhaseStats.Max(st.Hot) is double hot && hot >= 105)
-                    { lvl = DeviceStatus.Warning; report.Add(DeviceStatus.Warning, "Carte graphique", $"Le point chaud de la carte graphique atteint {hot:0} °C.", string.Join(" · ", tech), "Pâte thermique de la carte ou flux d'air à vérifier."); }
+                    { lvl = DeviceStatus.Warning; report.Add(DeviceStatus.Warning, Loc.T("Checkup.GraphicsCard"), Loc.F("Checkup.GraphicsCardHotSpot", hot), string.Join(" · ", tech), Loc.T("Checkup.CardThermalPasteAirflow")); }
                     if (gl != null && gDrop > 10)
-                    { lvl = DeviceStatus.Warning; report.Add(DeviceStatus.Warning, "Carte graphique", $"La carte graphique perd {gDrop:0} % de performance au fil de l'effort.", string.Join(" · ", tech), "Chaleur ou limite de puissance de la carte."); }
+                    { lvl = DeviceStatus.Warning; report.Add(DeviceStatus.Warning, Loc.T("Checkup.GraphicsCard"), Loc.F("Checkup.GraphicsCardLosesPerformance", gDrop), string.Join(" · ", tech), Loc.T("Checkup.HeatPowerLimitCard")); }
                     if (st.FanStopped.Count > 0)
-                    { lvl = DeviceStatus.Problem; report.Add(DeviceStatus.Problem, "Ventilation", $"Ventilateur arrêté pendant l'effort : {string.Join(", ", st.FanStopped)}.", string.Join(" · ", tech), "Vérifier son branchement et sa courbe dans le BIOS."); }
+                    { lvl = DeviceStatus.Problem; report.Add(DeviceStatus.Problem, Loc.T("Checkup.Ventilation"), Loc.F("Checkup.FanStopped", string.Join(", ", st.FanStopped)), string.Join(" · ", tech), Loc.T("Checkup.CheckConnectionCurveBios")); }
                     if (lvl == DeviceStatus.Ok)
-                        report.Add(DeviceStatus.Ok, "Endurance", $"La machine tient {st.Seconds / 60} minutes de charge maximale sans erreur, sans surchauffe ni perte de performance.", string.Join(" · ", tech));
+                        report.Add(DeviceStatus.Ok, Loc.T("Checkup.Endurance"), Loc.F("Checkup.MachineHoldsMinutesMaximum", st.Seconds / 60), string.Join(" · ", tech));
                 }
-                End(n, lvl == DeviceStatus.Ok ? "tenue sans faiblesse" : st.Aborted ?? "points à surveiller", lvl);
+                End(n, lvl == DeviceStatus.Ok ? Loc.T("Checkup.HeldWithoutWeakness") : st.Aborted ?? Loc.T("Checkup.PointsWatch"), lvl);
 
                 if (plan.Cooldown && !ct.IsCancellationRequested)
                 {
-                    n = "Refroidissement"; Begin(n);
-                    var cool = await Phase(plan.CooldownSec, null, null, "Retour au calme");
+                    n = Loc.T("Checkup.Cooling"); Begin(n);
+                    var cool = await Phase(plan.CooldownSec, null, null, Loc.T("Checkup.CoolDown"));
                     if (cool.CpuT.Count > 1)
                     {
                         double from = st.CpuT.LastOrDefault(), to = cool.CpuT.Last();
-                        report.Measure("Refroidissement", $"Processeur après {cool.Seconds} s de repos", $"{from:0} → {to:0} °C", $"baisse de {from - to:0} °C");
+                        report.Measure(Loc.T("Checkup.Cooling"), Loc.F("Checkup.ProcessorRest", cool.Seconds), $"{from:0} → {to:0} °C", Loc.F("Checkup.DropC", from - to));
                         if (from - to < 10 && from > 75)
-                            report.Add(DeviceStatus.Info, "Refroidissement", "Le processeur refroidit lentement après l'effort.", $"{from:0} → {to:0} °C en {cool.Seconds} s.", "Vérifier le flux d'air et la propreté des ventilateurs.");
-                        End(n, $"processeur {from:0} → {to:0} °C en {cool.Seconds} s");
+                            report.Add(DeviceStatus.Info, Loc.T("Checkup.Cooling"), Loc.T("Checkup.ProcessorCoolsDownSlowly"), Loc.F("Checkup.CoolDownDetail", from, to, cool.Seconds), Loc.T("Checkup.CheckAirflowCleanlinessFans"));
+                        End(n, Loc.F("Checkup.CoolDownEnd", from, to, cool.Seconds));
                     }
-                    else End(n, "température du processeur non mesurée", DeviceStatus.Info);
+                    else End(n, Loc.T("Checkup.ProcessorTemperatureNotMeasured"), DeviceStatus.Info);
                 }
             }
 
             // 11. Disques
             if (plan.Disks && drives.Count > 0 && !ct.IsCancellationRequested)
             {
-                n = drives.Count > 1 ? "Disques" : "Disque"; Begin(n);
+                n = drives.Count > 1 ? Loc.T("Checkup.Drives") : Loc.T("Checkup.Drive"); Begin(n);
                 var parts = new List<string>();
                 var diskRows = new List<string[]>();
                 // Lien PCI Express des SSD NVMe : un SSD sur un lien réduit plafonne sous sa vitesse
                 foreach (var l in await Task.Run(DiskMark.PcieLinks))
                 {
-                    report.Measure("Disques", $"Lien PCIe : {l.Disk}", $"PCIe {l.Gen}.0 ×{l.Width}", l.Degraded ? $"maximum possible PCIe {l.MaxGen}.0 ×{l.MaxWidth}" : "au maximum");
+                    report.Measure(Loc.T("Checkup.Drives"), Loc.F("Checkup.PcieLink", l.Disk), Loc.F("Checkup.Pcie0", l.Gen, l.Width), l.Degraded ? Loc.F("Checkup.MaximumPossiblePcie0", l.MaxGen, l.MaxWidth) : Loc.T("Checkup.Maximum"));
                     if (l.Degraded)
-                        report.Add(DeviceStatus.Warning, "Disques", $"Le SSD {l.Disk} fonctionne en PCIe {l.Gen}.0 ×{l.Width} au lieu de PCIe {l.MaxGen}.0 ×{l.MaxWidth} : il ne peut pas atteindre sa vitesse.",
+                        report.Add(DeviceStatus.Warning, Loc.T("Checkup.Drives"), Loc.F("Checkup.SsdRunsPcie0", l.Disk, l.Gen, l.Width, l.MaxGen, l.MaxWidth),
                                    $"DEVPKEY_PciDevice_CurrentLinkSpeed / Width = Gen{l.Gen} x{l.Width}, maximum Gen{l.MaxGen} x{l.MaxWidth}.",
-                                   "Le placer sur l'emplacement M.2 relié au processeur (voir le manuel de la carte mère), vérifier qu'il est bien enfoncé et que l'emplacement n'est pas partagé.");
+                                   Loc.T("Checkup.PutM2Slot"));
                 }
                 // Santé SMART (comme CrystalDiskInfo), relevée par la session HWiNFO en administrateur
                 var health = _hwinfo?.DiskHealth() ?? new List<HwinfoSession.DiskHealthInfo>();
                 if (health.Count > 0)
                 {
-                    report.Tables.Add(("Santé des disques (S.M.A.R.T.)", new[] { "Disque", "État", "Température", "Usure", "Heures d'utilisation", "Erreurs non corrigées" },
+                    report.Tables.Add((Loc.T("Checkup.DriveHealthMR"), new[] { Loc.T("Checkup.Drive"), Loc.T("Checkup.Status2"), Loc.T("Checkup.Temperature"), Loc.T("Checkup.Wear"), Loc.T("Checkup.HoursUse"), Loc.T("Checkup.UncorrectedErrors") },
                         health.Select(dh => new[] { dh.Name, dh.Health ?? "—", dh.Temp is double t ? $"{t:0} °C" : "—", dh.Wear is double w ? $"{w:0} %" : "—",
                                                     dh.Hours is double hr ? $"{hr:0} h" : "—", $"{(dh.ReadErrors ?? 0) + (dh.WriteErrors ?? 0):0}" }).ToList()));
                     foreach (var dh in health)
                     {
                         if (dh.Wear is double w && w >= 70)
-                            report.Add(w >= 90 ? DeviceStatus.Problem : DeviceStatus.Warning, "Disques", $"Le disque {dh.Name} est usé à {w:0} % de sa durée de vie prévue.",
-                                       $"S.M.A.R.T. « Percentage Used » = {w:0} %, {dh.Hours:0} h d'utilisation.", "Prévoir son remplacement et sauvegarder régulièrement.");
+                            report.Add(w >= 90 ? DeviceStatus.Problem : DeviceStatus.Warning, Loc.T("Checkup.Drives"), Loc.F("Checkup.DriveHasUsedExpected", dh.Name, w),
+                                       Loc.F("Checkup.MRTPercentage", w, dh.Hours), Loc.T("Checkup.PlanReplacementBackUp"));
                         if ((dh.ReadErrors ?? 0) + (dh.WriteErrors ?? 0) > 0)
-                            report.Add(DeviceStatus.Problem, "Disques", $"Le disque {dh.Name} a enregistré des erreurs de lecture ou d'écriture non corrigées.",
-                                       $"Erreurs non corrigées : lecture {dh.ReadErrors:0}, écriture {dh.WriteErrors:0}.", "Sauvegarder sans attendre et remplacer le disque.");
+                            report.Add(DeviceStatus.Problem, Loc.T("Checkup.Drives"), Loc.F("Checkup.DriveRecordedUncorrectedRead", dh.Name),
+                                       Loc.F("Checkup.UncorrectedErrorsReadWrite", dh.ReadErrors, dh.WriteErrors), Loc.T("Checkup.BackUpWithoutDelay"));
                     }
                     if (health.All(dh => (dh.Wear ?? 0) < 70 && (dh.ReadErrors ?? 0) + (dh.WriteErrors ?? 0) == 0))
-                        report.Add(DeviceStatus.Ok, "Disques", $"Santé des disques bonne : usure maximale {health.Max(dh => dh.Wear ?? 0):0} %, aucune erreur non corrigée.",
-                                   string.Join(" · ", health.Select(dh => $"{dh.Name} : {dh.Wear:0} % d'usure, {dh.Hours:0} h")));
+                        report.Add(DeviceStatus.Ok, Loc.T("Checkup.Drives"), Loc.F("Checkup.DisksHealthy", health.Max(dh => dh.Wear ?? 0)),
+                                   string.Join(" · ", health.Select(dh => Loc.F("Checkup.DriveWear", dh.Name, dh.Wear, dh.Hours))));
                 }
                 foreach (var d in drives)
                 {
@@ -751,35 +751,35 @@ public partial class MainWindow
                         diskRows.Add(new[] { letter, $"{r.SeqReadMBs:0}", $"{r.SeqWriteMBs:0}", $"{r.RndQ32ReadMBs:0}", $"{r.RndQ32WriteMBs:0}", $"{r.RndQ1ReadMBs:0}", $"{r.RndQ1WriteMBs:0}" });
                         snap.Metrics[$"Disque {letter} lecture Mo/s"] = Math.Round(r.SeqReadMBs);
                         snap.Metrics[$"Disque {letter} 4K Q1 lecture Mo/s"] = Math.Round(r.RndQ1ReadMBs, 1);
-                        parts.Add($"{letter} {r.SeqReadMBs:0} / {r.SeqWriteMBs:0} Mo/s");
-                        report.KeyFigures.Add(($"Disque {letter} (lecture / écriture)", $"{r.SeqReadMBs:0} / {r.SeqWriteMBs:0} Mo/s"));
+                        parts.Add($"{letter} {r.SeqReadMBs:0} / {r.SeqWriteMBs:0} {Loc.T("Unit.MBps")}");
+                        report.KeyFigures.Add((Loc.F("Checkup.DriveReadWrite", letter), $"{r.SeqReadMBs:0} / {r.SeqWriteMBs:0} {Loc.T("Unit.MBps")}"));
                         if (r.SeqReadMBs < 300 && string.Equals(d.Name, Path.GetPathRoot(Environment.SystemDirectory), StringComparison.OrdinalIgnoreCase))
-                            report.Add(DeviceStatus.Info, "Disques", "Windows est installé sur un disque lent : c'est souvent la première cause de lenteur.",
-                                       $"{letter} : {r.SeqReadMBs:0} Mo/s en lecture séquentielle, {r.RndQ1ReadMBs:0.0} Mo/s en 4K Q1.", "Passer Windows sur un SSD change radicalement la réactivité.");
+                            report.Add(DeviceStatus.Info, Loc.T("Checkup.Drives"), Loc.T("Checkup.WindowsInstalledSlowDrive"),
+                                       Loc.F("Checkup.MbSequentialReadMb", letter, r.SeqReadMBs, r.RndQ1ReadMBs), Loc.T("Checkup.MovingWindowsSsdRadically"));
                     }
                     catch (OperationCanceledException) { break; }
                     catch (Exception ex) { parts.Add($"{letter} : {ex.Message}"); }
                 }
                 if (diskRows.Count > 0)
-                    report.Tables.Add(("Disques : mesures façon CrystalDiskMark (Mo/s)", new[] { "Lecteur", "SEQ1M Q8T1 lecture", "SEQ1M Q8T1 écriture", "RND4K Q32T1 lecture", "RND4K Q32T1 écriture", "RND4K Q1T1 lecture", "RND4K Q1T1 écriture" }, diskRows));
+                    report.Tables.Add((Loc.T("Checkup.DrivesCrystaldiskmarkStyleMeasurements"), new[] { Loc.T("Checkup.Drive2"), Loc.T("Checkup.Seq1mQ8t1Read"), Loc.T("Checkup.Seq1mQ8t1Write"), Loc.T("Checkup.Rnd4kQ32t1Read"), Loc.T("Checkup.Rnd4kQ32t1Write"), Loc.T("Checkup.Rnd4kQ1t1Read"), Loc.T("Checkup.Rnd4kQ1t1Write") }, diskRows));
                 End(n, string.Join(" · ", parts));
             }
 
             // 12. Internet
             if (plan.Net && !ct.IsCancellationRequested)
             {
-                n = "Internet"; Begin(n);
+                n = Loc.T("Checkup.Internet"); Begin(n);
                 try
                 {
-                    var r = await DeviceTests.NetBenchAsync(new Progress<string>(t => live.Text = "Internet : " + t), ct);
-                    report.Measure("Internet", "Latence / gigue", $"{r.PingMs:0} ms / {r.JitterMs:0} ms");
-                    report.Measure("Internet", "Téléchargement / envoi", $"{r.DownMbps:0} / {r.UpMbps:0} Mbit/s");
+                    var r = await DeviceTests.NetBenchAsync(new Progress<string>(t => live.Text = Loc.T("Checkup.Internet2") + t), ct);
+                    report.Measure(Loc.T("Checkup.Internet"), Loc.T("Checkup.LatencyJitter"), $"{r.PingMs:0} ms / {r.JitterMs:0} ms");
+                    report.Measure(Loc.T("Checkup.Internet"), Loc.T("Checkup.DownloadUpload"), $"{r.DownMbps:0} / {r.UpMbps:0} Mbit/s");
                     snap.Metrics["Internet téléchargement Mbit/s"] = Math.Round(r.DownMbps);
-                    report.KeyFigures.Add(("Internet", $"{r.DownMbps:0} / {r.UpMbps:0} Mbit/s"));
+                    report.KeyFigures.Add((Loc.T("Checkup.Internet"), $"{r.DownMbps:0} / {r.UpMbps:0} Mbit/s"));
                     End(n, $"{r.DownMbps:0} Mbit/s descendant, {r.UpMbps:0} montant, {r.PingMs:0} ms");
                 }
                 catch (OperationCanceledException) { }
-                catch (Exception ex) { End(n, "test impossible : " + ex.Message, DeviceStatus.Info); }
+                catch (Exception ex) { End(n, Loc.T("Checkup.TestFailed") + ex.Message, DeviceStatus.Info); }
             }
         }
         catch (Exception ex) { Log.Error("Bilan", ex); report.Op("Erreur", ex.Message); }
@@ -792,7 +792,7 @@ public partial class MainWindow
 
         // Fin : instantané comparé au précédent, rapport enregistré
         report.Interrupted = ct.IsCancellationRequested;
-        if (report.Interrupted) report.Op("Interruption", "Bilan arrêté avant la fin.");
+        if (report.Interrupted) report.Op(Loc.T("Checkup.Interruption"), Loc.T("Checkup.CheckupStoppedBeforeEnd"));
         report.End = DateTime.Now;
         string htmlPath = null;
         try
@@ -802,7 +802,7 @@ public partial class MainWindow
             if (facts != null)
             {
                 snap.CompareTo(MachineSnapshot.Latest(report.Machine), report);
-                if (!report.Interrupted) report.Op("Instantané", "État de l'installation enregistré : " + Path.GetFileName(snap.Save()));
+                if (!report.Interrupted) report.Op(Loc.T("Checkup.Snapshot"), Loc.T("Checkup.SystemStateSaved") + Path.GetFileName(snap.Save()));
             }
             snap.Verdict = report.VerdictTitle;
             var version = typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "";
@@ -812,7 +812,7 @@ public partial class MainWindow
         catch (Exception ex) { Log.Error("Rapport du bilan", ex); }
         _ = UpdateCheckupTileAsync();
         if (_testKind == "checkup") ShowCheckupResult(report, htmlPath);
-        else if (htmlPath != null) ShowToast("Bilan terminé : rapport enregistré dans Documents\\Centre PC\\Bilans.");
+        else if (htmlPath != null) ShowToast(Loc.T("Checkup.CheckupFinishedReportSaved"));
     }
 
     /// <summary>Comparer deux bilans au choix (et pas seulement le dernier avec le précédent) : rapport ouvert dans le navigateur.</summary>
@@ -820,9 +820,9 @@ public partial class MainWindow
     {
         var snaps = MachineSnapshot.All();
         if (snaps.Count < 2) return;
-        DeviceTestHost.Children.Add(Section("Comparer deux bilans"));
-        DeviceTestHost.Children.Add(TestText("Ce qui a changé entre deux dates : Windows, pilotes, applications, mesures.", 12.5));
-        string Label(MachineSnapshot s) => $"{s.Date:d MMM yyyy HH:mm} · {s.Level}" + (string.Equals(s.Machine, Environment.MachineName, StringComparison.OrdinalIgnoreCase) ? "" : $" · {s.Machine}");
+        DeviceTestHost.Children.Add(Section(Loc.T("Checkup.CompareTwoCheckups")));
+        DeviceTestHost.Children.Add(TestText(Loc.T("Checkup.WhatChangedBetweenTwo"), 12.5));
+        string Label(MachineSnapshot s) => Loc.F("Checkup.SnapshotLabel", s.Date, string.IsNullOrEmpty(s.Level) ? "" : Loc.T("Checkup.Level." + s.Level)) + (string.Equals(s.Machine, Environment.MachineName, StringComparison.OrdinalIgnoreCase) ? "" : $" · {s.Machine}");
         var row = new WrapPanel();
         ComboBox Pick(int selected)
         {
@@ -834,12 +834,12 @@ public partial class MainWindow
         }
         var first = Pick(snaps.Count - 1);   // le plus ancien
         var second = Pick(0);                // le plus récent
-        System.Windows.Automation.AutomationProperties.SetName(first, "Premier bilan à comparer");
-        System.Windows.Automation.AutomationProperties.SetName(second, "Second bilan à comparer");
-        row.Children.Add(TestButton("\uE8F4", "Comparer", () =>
+        System.Windows.Automation.AutomationProperties.SetName(first, Loc.T("Checkup.FirstCheckupCompare"));
+        System.Windows.Automation.AutomationProperties.SetName(second, Loc.T("Checkup.SecondCheckupCompare"));
+        row.Children.Add(TestButton("\uE8F4", Loc.T("Checkup.Compare"), () =>
         {
             if ((first.SelectedItem as ComboBoxItem)?.Tag is not MachineSnapshot a || (second.SelectedItem as ComboBoxItem)?.Tag is not MachineSnapshot b) return;
-            if (ReferenceEquals(a, b)) { ShowToast("Choisissez deux bilans différents."); return; }
+            if (ReferenceEquals(a, b)) { ShowToast(Loc.T("Checkup.ChooseTwoDifferentCheckups")); return; }
             try
             {
                 var report = MachineSnapshot.Compare(a, b);
@@ -857,45 +857,45 @@ public partial class MainWindow
     private void ShowCheckupResult(CheckupReport report, string htmlPath)
     {
         _testCleanup = null;
-        Accessibility.Announce(DeviceTestHost, $"Bilan terminé : {report.VerdictTitle}. {report.Findings.Count(f => f.Level >= DeviceStatus.Warning)} point(s) à traiter.", interrupt: false);
+        Accessibility.Announce(DeviceTestHost, Loc.F("Checkup.CheckupFinishedItemHandle", report.VerdictTitle, report.Findings.Count(f => f.Level >= DeviceStatus.Warning)), interrupt: false);
         DeviceTestHost.Children.Clear();
         var color = report.Worst switch { DeviceStatus.Problem => "#EF4444", DeviceStatus.Warning => "#F59E0B", _ => "#10B981" };
         DeviceTestHost.Children.Add(new TextBlock { Text = report.VerdictTitle, FontSize = 20, FontWeight = FontWeights.SemiBold, Foreground = BrushOfStatic(color), Margin = new Thickness(0, 0, 0, 4), TextWrapping = TextWrapping.Wrap });
-        DeviceTestHost.Children.Add(TestText($"Bilan {report.Level.ToLowerInvariant()} · {(report.End - report.Start).TotalMinutes:0} min · {report.Findings.Count(f => f.Level >= DeviceStatus.Warning)} point(s) à traiter", 12.5));
+        DeviceTestHost.Children.Add(TestText(Loc.F("Checkup.Summary", Loc.T("Checkup.Level." + report.Level).ToLowerInvariant(), (report.End - report.Start).TotalMinutes, report.Findings.Count(f => f.Level >= DeviceStatus.Warning)), 12.5));
         var buttons = new WrapPanel { Margin = new Thickness(0, 4, 0, 8) };
         if (htmlPath != null)
         {
-            buttons.Children.Add(TestButton("", "Ouvrir le rapport complet", () => OpenTarget(htmlPath), accent: true));
-            buttons.Children.Add(TestButton("", "Dossier des bilans", () => OpenTarget(MachineSnapshot.Folder)));
+            buttons.Children.Add(TestButton("", Loc.T("Checkup.OpenFullReport"), () => OpenTarget(htmlPath), accent: true));
+            buttons.Children.Add(TestButton("", Loc.T("Checkup.CheckupsFolder"), () => OpenTarget(MachineSnapshot.Folder)));
         }
         if (htmlPath != null)
         {
             Button pdfButton = null;
-            pdfButton = TestButton("\uEA90", "Enregistrer en PDF", async () =>
+            pdfButton = TestButton("\uEA90", Loc.T("Checkup.SavePdf"), async () =>
             {
                 pdfButton.IsEnabled = false;
                 var pdf = await ReportPdf.ExportAsync(htmlPath);
                 pdfButton.IsEnabled = true;
-                if (pdf != null) { ShowToast("PDF enregistré dans le dossier des bilans."); DocumentLibrary.ShowInExplorer(pdf); }
-                else ShowToast("PDF impossible à créer ici : ouvrez le rapport, puis « Imprimer / PDF ».");
+                if (pdf != null) { ShowToast(Loc.T("Checkup.PdfSavedCheckupsFolder")); DocumentLibrary.ShowInExplorer(pdf); }
+                else ShowToast(Loc.T("Checkup.TCreatePdfHere"));
             });
             buttons.Children.Add(pdfButton);
         }
-        buttons.Children.Add(TestButton("", "Copier le résumé client", () =>
+        buttons.Children.Add(TestButton("", Loc.T("Checkup.CopyCustomerSummary"), () =>
         {
-            try { Clipboard.SetText(report.ClientText()); ShowToast("Résumé copié : collez-le dans un e-mail ou un ticket."); } catch { ShowToast("Copie impossible."); }
+            try { Clipboard.SetText(report.ClientText()); ShowToast(Loc.T("Checkup.SummaryCopiedPasteInto")); } catch { ShowToast(Loc.T("Checkup.CouldnTCopy")); }
         }));
         // Bilan à partager : sans rien de personnel, à coller sur un forum ou à envoyer à la personne qui aide
-        buttons.Children.Add(TestButton("\uE72D", "Copier un bilan à partager", () =>
+        buttons.Children.Add(TestButton("\uE72D", Loc.T("Checkup.CopyCheckupShare"), () =>
         {
             try
             {
                 Clipboard.SetText(report.ShareText(Recommend.StoreLink("bilan")));
-                ShowToast("Bilan copié, sans nom ni donnée personnelle : collez-le sur un forum ou envoyez-le à la personne qui vous aide.");
+                ShowToast(Loc.T("Checkup.CheckupCopiedWithoutAny"));
             }
-            catch { ShowToast("Copie impossible."); }
+            catch { ShowToast(Loc.T("Checkup.CouldnTCopy")); }
         }));
-        buttons.Children.Add(TestButton("", "Nouveau bilan", () => OpenDeviceTest("checkup")));
+        buttons.Children.Add(TestButton("", Loc.T("Checkup.NewCheckup"), () => OpenDeviceTest("checkup")));
         DeviceTestHost.Children.Add(buttons);
         foreach (var f in report.Findings.OrderByDescending(f => f.Level).ThenBy(f => f.Area))
         {

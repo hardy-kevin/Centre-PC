@@ -51,7 +51,7 @@ public static class IconStyler
     /// <summary>Raccourci de Centre PC lui-même : son icône est déjà une tuile, on ne le stylise pas.</summary>
     public static bool IsOwnShortcut(string path)
     {
-        if (System.IO.Path.GetFileNameWithoutExtension(path).Equals("Centre PC", StringComparison.OrdinalIgnoreCase)) return true;
+        if (AppScanner.OwnNames.Any(n => System.IO.Path.GetFileNameWithoutExtension(path).Equals(n, StringComparison.OrdinalIgnoreCase))) return true;
         if (!path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase)) return false;
         return Shortcuts.GetTargetPath(path).EndsWith("CentrePC.exe", StringComparison.OrdinalIgnoreCase);
     }
@@ -303,8 +303,9 @@ public static class IconStyler
     /// <summary>Thème d'un dossier : son nom s'il correspond à un thème (Jeux, Bureautique…), sinon aucun.</summary>
     public static string FolderTheme(string name)
     {
-        if (name.Equals(Settings.FilesCategory, StringComparison.OrdinalIgnoreCase)) return Settings.FilesCategory;
-        return Settings.AllCategoryNames.FirstOrDefault(c => c.Equals(name, StringComparison.OrdinalIgnoreCase));
+        // Dossier nommé dans la langue de l'interface (« Games ») ou par l'identifiant (« Jeux »)
+        return Settings.AllCategoryNames.Append(Settings.FilesCategory)
+            .FirstOrDefault(c => Settings.NamesInAllLanguages(c).Any(n => n.Equals(name, StringComparison.OrdinalIgnoreCase)));
     }
 
     private static string FolderGlyph(StyleTarget t)

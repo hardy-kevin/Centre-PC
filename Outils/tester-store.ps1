@@ -70,11 +70,7 @@ if ($LASTEXITCODE -ne 0) { throw "La compilation a échoué." }
 
 Write-Host "Fabrication du paquet MSIX..." -ForegroundColor Cyan
 $dir = "$out\msix"
-New-Item -ItemType Directory -Path "$dir\Assets" -Force | Out-Null
-Copy-Item "$out\publish\CentrePC.exe" $dir
-Copy-Item Outils\store\Assets\* "$dir\Assets\"
-$m = (Get-Content Outils\store\AppxManifest.xml -Raw -Encoding UTF8).Replace('{IDENTITY}', $Name).Replace('{PUBLISHER}', $Publisher).Replace('{PUBLISHER_NAME}', $PublisherName).Replace('{VERSION}', "$v.0")
-Set-Content "$dir\AppxManifest.xml" $m -Encoding utf8
+& (Join-Path $PSScriptRoot 'store\preparer-paquet.ps1') -Dossier $dir -Exe "$out\publish\CentrePC.exe" -Identite $Name -Editeur $Publisher -NomEditeur $PublisherName -Version "$v.0"
 $msix = "$out\CentrePC-$v.msix"
 & $makeappx.FullName pack /d $dir /p $msix /o | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "makeappx a échoué." }

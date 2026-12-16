@@ -20,9 +20,9 @@ public partial class MainWindow
     private bool HasPlanWork => _plan.Any(f => f.Items.Count > 0) || _planManual.Count > 0;
     private bool _planBusy;
 
-    private const string Reassurance =
-        "Les éléments sont seulement déplacés. Chacun peut revenir à sa place en un clic pendant 30 jours (Bureau, Historique). " +
-        "Ce que vous refusez ne vous sera plus proposé. Vos propres dossiers sont utilisés en priorité.";
+    private static string Reassurance =>
+        Loc.T("DocPlan.ItemsOnlyMovedEach") +
+        Loc.T("DocPlan.WhatDeclineWonT");
 
     private List<string> InstalledNames() =>
         _apps.Select(a => a.Name).Concat(_apps.Select(a => a.Publisher).Where(p => !string.IsNullOrEmpty(p)))
@@ -38,7 +38,7 @@ public partial class MainWindow
         if (cfg.DocReview.RemoveAll(e => e.Date < DateTime.Now.AddDays(-7)) > 0) Settings.Save();
         int toReview = cfg.DocReview.Count;
         DocReviewLine.Visibility = toReview > 0 ? Visibility.Visible : Visibility.Collapsed;
-        DocReviewTitle.Text = toReview == 1 ? "1 élément rangé récemment" : $"{toReview} éléments rangés récemment";
+        DocReviewTitle.Text = toReview == 1 ? Loc.T("DocPlan.1ItemTidiedUp") : Loc.F("DocPlan.ItemsTidiedUpRecently", toReview);
 
         if (_planBusy) return;
         _planBusy = true;
@@ -66,9 +66,9 @@ public partial class MainWindow
         bool hasOwn = DocumentLibrary.Folders().Any(f => f.Depth > 0);
         if (items == 0 && _planManual.Count == 0 && !hasOwn && !snoozed && _planSuggested.Count > 0)
         {
-            DocPlanTitle.Text = "Préparez votre arborescence";
-            DocPlanText.Text = "Rien à ranger pour l'instant. Centre PC peut créer à l'avance des dossiers utiles : papiers, études, photos, captures d'écran… Vous choisissez lesquels.";
-            DocPlanButton.Content = "Choisir mes dossiers";
+            DocPlanTitle.Text = Loc.T("DocPlan.PrepareFolderPlan");
+            DocPlanText.Text = Loc.T("DocPlan.NothingTidyUpNow");
+            DocPlanButton.Content = Loc.T("DocPlan.ChooseMyFolders");
             DocPlanCard.Visibility = Visibility.Visible;
         }
         else DocPlanCard.Visibility = Visibility.Collapsed;
@@ -85,17 +85,17 @@ public partial class MainWindow
         int manual = _planManual.Count + _docLeftover.Count;
         int total = planned + manual;
         DocPendingCount.Text = total.ToString();
-        DocPendingLabel.Text = total == 0 ? "rien à ranger" : "à ranger";
-        DocSortText.Text = planned > 0 ? "Voir la proposition" : "Choisir où les ranger";
+        DocPendingLabel.Text = total == 0 ? Loc.T("DocPlan.NothingTidyUp") : Loc.T("DocPlan.TidyUp");
+        DocSortText.Text = planned > 0 ? Loc.T("DocPlan.SeeProposal") : Loc.T("DocPlan.ChooseWherePutThem");
         var parts = _plan.SelectMany(f => f.Items).Concat(_planManual).GroupBy(p => p.Origin)
             .OrderByDescending(g => g.Count())
-            .Select(g => g.Key == "Bureau" ? $"{g.Count()} sur le bureau" : $"{g.Count()} dans {g.Key}").ToList();
+            .Select(g => g.Key == "Bureau" ? Loc.F("DocPlan.Desktop", g.Count()) : Loc.F("DocPlan.CountIn", g.Count(), g.Key)).ToList();
         int folders = _plan.Count, existing = _plan.Count(f => f.Exists);
         var how = new List<string>();
-        if (planned > 0) how.Add($"Proposition pour {planned} ({Plural(folders, "dossier", "dossiers")}" + (existing > 0 ? $", dont {existing} déjà à vous)" : ")"));
-        if (manual > 0) how.Add($"{manual} sans proposition : vous choisissez le dossier");
+        if (planned > 0) how.Add(existing > 0 ? Loc.F("DocPlan.ProposalExisting", planned, Loc.Plural("Common.Folders", folders), existing) : Loc.F("DocPlan.Proposal", planned, Loc.Plural("Common.Folders", folders)));
+        if (manual > 0) how.Add(Loc.F("DocPlan.WithoutProposalChooseFolder", manual));
         DocPendingDetail.Text = total == 0
-            ? "Le bureau et la racine de vos dossiers personnels sont en ordre."
+            ? Loc.T("DocPlan.DesktopRootPersonalFolders")
             : string.Join(" · ", parts)
               + "\n" + string.Join(" · ", how) + ".";
         DocSortButton.IsEnabled = total > 0;
@@ -107,7 +107,7 @@ public partial class MainWindow
         Settings.Current.DocPlanSnoozedUntil = DateTime.Now.AddDays(7);
         Settings.Save();
         DocPlanCard.Visibility = Visibility.Collapsed;
-        ShowToast("Proposition remise à plus tard : elle reviendra dans 7 jours.");
+        ShowToast(Loc.T("DocPlan.ProposalPostponedWillCome"));
     }
 
     private void DocPlanOpen_Click(object sender, RoutedEventArgs e) => ShowPlanOverlay();
@@ -133,14 +133,14 @@ public partial class MainWindow
         foreach (var f in _plan) { f.Selected = true; foreach (var i in f.Items) i.Selected = true; }
         foreach (var m in _planManual) { m.Selected = false; m.Keep = false; }
         int total = _plan.Sum(f => f.Items.Count) + _planManual.Count;
-        DocPlanOverlayTitle.Text = hasItems ? $"Ranger {Plural(total, "élément", "éléments")}" : "Préparer mon arborescence";
+        DocPlanOverlayTitle.Text = hasItems ? Loc.F("DocPlan.TidyN", Loc.Plural("Common.Items", total)) : Loc.T("DocPlan.PrepareTree");
         DocPlanOverlayText.Text = hasItems
-            ? "Choisissez un élément à gauche pour voir d'où il vient et où il ira."
-              + (_planManual.Count > 0 ? " Les éléments sans dossier évident sont en fin de liste : à vous de choisir." : "")
-            : "Cochez les dossiers à créer. Vous pourrez les renommer, en ajouter ou en retirer ensuite.";
+            ? Loc.T("DocPlan.ChooseItemLeftSee")
+              + (_planManual.Count > 0 ? Loc.T("DocPlan.ItemsWithoutObviousFolder") : "")
+            : Loc.T("DocPlan.CheckFoldersCreateRename");
         DocPlanReassurance.Text = hasItems
-            ? "Réversible : rien n'est supprimé, rien n'est renommé sans votre accord, chaque élément peut retrouver sa place en un clic."
-            : "Seuls des dossiers vides sont créés : rien n'est déplacé.";
+            ? Loc.T("DocPlan.ReversibleNothingDeletedNothing")
+            : Loc.T("DocPlan.OnlyEmptyFoldersCreated");
         DocPlanReassurance.ToolTip = Reassurance;
         DocPlanSplit.Visibility = hasItems ? Visibility.Visible : Visibility.Collapsed;
         DocPlanScroll.Visibility = hasItems ? Visibility.Collapsed : Visibility.Visible;
@@ -170,7 +170,7 @@ public partial class MainWindow
     /// <summary>Liste de gauche : éléments groupés par dossier de destination (vos dossiers d'abord).</summary>
     private void BuildPlanItems()
     {
-        DocPlanOverlayTitle.Text = $"Ranger {Plural(_plan.Sum(f => f.Items.Count) + _planManual.Count, "élément", "éléments")}";
+        DocPlanOverlayTitle.Text = Loc.F("DocPlan.TidyN", Loc.Plural("Common.Items", _plan.Sum(f => f.Items.Count) + _planManual.Count));
         DocPlanItems.Children.Clear();
         _planRows.Clear();
         _planGroupChecks.Clear();
@@ -179,8 +179,8 @@ public partial class MainWindow
         {
             var folder = f;
             var (name, _) = SplitLabel(f.Label);
-            var gcheck = new CheckBox { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0), ToolTip = "Sélectionner tout ce dossier" };
-            System.Windows.Automation.AutomationProperties.SetName(gcheck, "Sélectionner tout " + name);
+            var gcheck = new CheckBox { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0), ToolTip = Loc.T("DocPlan.SelectWholeFolder") };
+            System.Windows.Automation.AutomationProperties.SetName(gcheck, Loc.T("DocPlan.SelectAll") + name);
             gcheck.Click += (_, _) =>
             {
                 bool on = folder.Items.Any(it => !_planMulti.Contains(it));
@@ -197,7 +197,7 @@ public partial class MainWindow
                                     Margin = new Thickness(0, 0, 8, 0), Foreground = f.Exists ? Brushes.MediumSeaGreen : (Brush)FindResource("Accent") };
             Grid.SetColumn(g, 1); head.Children.Add(g);
             var t = new TextBlock { Text = $"{name}  ·  {f.Items.Count}", FontWeight = FontWeights.SemiBold, FontSize = 13, VerticalAlignment = VerticalAlignment.Center,
-                                    TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = f.Label + (f.Exists ? "" : " (nouveau dossier)") };
+                                    TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = f.Label + (f.Exists ? "" : Loc.T("DocPlan.NewFolder")) };
             Grid.SetColumn(t, 2); head.Children.Add(t);
             DocPlanItems.Children.Add(head);
             foreach (var it in f.Items.OrderBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase))
@@ -211,13 +211,13 @@ public partial class MainWindow
         {
             // File « à ranger vous-même » : aucun cas prévu, Centre PC ne devine pas
             var head = new Grid { Margin = new Thickness(8, _planOrder.Count == 0 ? 6 : 18, 8, 4),
-                                  ToolTip = "Pas de proposition : choisissez un dossier pour chaque élément, ou laissez-le en place. Ce que vous ne traitez pas maintenant attend ici." };
+                                  ToolTip = Loc.T("DocPlan.NoProposalChooseFolder") };
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition());
             var g = new TextBlock { Text = "\uE70F", Style = (Style)FindResource("Glyph"), FontSize = 14, VerticalAlignment = VerticalAlignment.Center,
                                     Margin = new Thickness(30, 0, 8, 0), Foreground = Brushes.Orange };
             head.Children.Add(g);
-            var t = new TextBlock { Text = $"Sans proposition  ·  {_planManual.Count}", FontWeight = FontWeights.SemiBold, FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
+            var t = new TextBlock { Text = Loc.F("DocPlan.NoProposal", _planManual.Count), FontWeight = FontWeights.SemiBold, FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(t, 1); head.Children.Add(t);
             DocPlanItems.Children.Add(head);
             foreach (var it in _planManual)
@@ -241,8 +241,8 @@ public partial class MainWindow
     private FrameworkElement PlanItemRow(DocProposal p)
     {
         var check = new CheckBox { IsChecked = _planMulti.Contains(p), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0),
-                                   ToolTip = "Sélectionner pour agir sur plusieurs éléments à la fois" };
-        System.Windows.Automation.AutomationProperties.SetName(check, "Sélectionner " + p.Name);
+                                   ToolTip = Loc.T("DocPlan.SelectActSeveralItems") };
+        System.Windows.Automation.AutomationProperties.SetName(check, Loc.T("DocPlan.Select") + p.Name);
         var thumb = Thumb(p, 32, 48);
         thumb.Margin = new Thickness(0, 0, 10, 0);
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
@@ -277,20 +277,20 @@ public partial class MainWindow
         r.check.IsChecked = _planMulti.Contains(p);
         if (p.Trash)
         {
-            r.dest.Text = "→ Corbeille";
+            r.dest.Text = "→ " + Loc.T("DocSorter.RecycleBin");
             r.row.Opacity = 0.55;
         }
         else if (p.IsManual)
         {
-            r.dest.Text = p.Keep ? "Ne sera pas rangé" : "Dossier à choisir";
+            r.dest.Text = p.Keep ? Loc.T("DocPlan.WonTPutAway") : Loc.T("DocPlan.FolderChoose");
             r.row.Opacity = p.Keep ? 0.55 : 1;
         }
         else
         {
-            r.dest.Text = p.Selected ? "→ " + SplitLabel(p.DestinationLabel ?? DocPlanner.FriendlyDir(p.Destination)).name : "Ne sera pas rangé";
+            r.dest.Text = p.Selected ? "→ " + SplitLabel(p.DestinationLabel ?? DocPlanner.FriendlyDir(p.Destination)).name : Loc.T("DocPlan.WonTPutAway");
             r.row.Opacity = p.Selected ? 1 : 0.55;
         }
-        if (!p.Trash && _nameSuggestions.ContainsKey(p)) r.dest.Text += "  ·  nom proposé";
+        if (!p.Trash && _nameSuggestions.ContainsKey(p)) r.dest.Text += Loc.T("DocPlan.SuggestedName");
         var f = FolderOf(p);
         if (f != null) SyncGroup(f);
         if (rebuildDetail && p == _planCurrent) BuildPlanDetail();
@@ -345,8 +345,8 @@ public partial class MainWindow
         foreach (var f in _planGroupChecks.Keys.ToList()) SyncGroup(f);
         _showMulti = _planMulti.Count > 0;
         BuildPlanDetail();
-        Accessibility.Announce(DocPlanDetail, _planMulti.Count == 0 ? "Aucun élément sélectionné"
-            : _planMulti.Count == 1 ? "1 élément sélectionné" : $"{_planMulti.Count} éléments sélectionnés");
+        Accessibility.Announce(DocPlanDetail, _planMulti.Count == 0 ? Loc.T("DocPlan.NoItemSelected")
+            : _planMulti.Count == 1 ? Loc.T("DocPlan.1ItemSelected") : Loc.F("DocPlan.ItemsSelected", _planMulti.Count));
     }
 
     private void SelectPlanItem(DocProposal p)
@@ -369,35 +369,35 @@ public partial class MainWindow
     private void BuildMultiDetail(List<DocProposal> sel)
     {
         var box = new StackPanel();
-        box.Children.Add(new TextBlock { Text = sel.Count == 1 ? "1 élément sélectionné" : $"{sel.Count} éléments sélectionnés", Style = (Style)FindResource("SectionTitle"), FontSize = 18 });
-        var names = string.Join(", ", sel.Take(6).Select(x => x.Name)) + (sel.Count > 6 ? $" et {sel.Count - 6} autre{(sel.Count - 6 > 1 ? "s" : "")}" : "");
+        box.Children.Add(new TextBlock { Text = sel.Count == 1 ? Loc.T("DocPlan.1ItemSelected") : Loc.F("DocPlan.ItemsSelected", sel.Count), Style = (Style)FindResource("SectionTitle"), FontSize = 18 });
+        var names = string.Join(", ", sel.Take(6).Select(x => x.Name)) + (sel.Count > 6 ? " " + Loc.Plural("DocPlan.AndOthers", sel.Count - 6) : "");
         box.Children.Add(new TextBlock { Text = names, Style = (Style)FindResource("Subtle"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 16) });
 
         int moving = sel.Count(x => !x.Trash && (x.IsManual ? !x.Keep : x.Selected)), trash = sel.Count(x => x.Trash);
         var state = new List<string>();
-        if (moving > 0) state.Add($"{moving} à ranger");
-        if (sel.Count - moving - trash > 0) state.Add($"{sel.Count - moving - trash} laissé{(sel.Count - moving - trash > 1 ? "s" : "")} en place");
-        if (trash > 0) state.Add($"{trash} à la Corbeille");
+        if (moving > 0) state.Add(Loc.F("DocPlan.TidyUp2", moving));
+        if (sel.Count - moving - trash > 0) state.Add(Loc.Plural("DocPlan.LeftInPlace", sel.Count - moving - trash));
+        if (trash > 0) state.Add(Loc.F("DocPlan.RecycleBin", trash));
         box.Children.Add(new TextBlock { Text = string.Join(" · ", state), FontSize = 13, Margin = new Thickness(0, 0, 0, 12) });
 
-        var folder = new Button { Style = (Style)FindResource("AccentButton"), Content = "Ranger dans…", Padding = new Thickness(14, 6, 14, 6),
-                                  ToolTip = "Choisir un même dossier pour tous les éléments sélectionnés" };
+        var folder = new Button { Style = (Style)FindResource("AccentButton"), Content = Loc.T("DocPlan.Put"), Padding = new Thickness(14, 6, 14, 6),
+                                  ToolTip = Loc.T("DocPlan.ChooseSameFolderAll") };
         folder.Click += (s, _) => ShowDestinationMenu((Button)s, null, sel[0], path => ChangeDestinationMany(sel, path));
         var acts = new List<Button> { folder };
         if (sel.Any(x => x.Trash || (x.IsManual ? x.Keep : !x.Selected)) && sel.Any(x => !x.IsManual || x.Keep))
-            acts.Add(SmallButton("\uE73E", "Ranger", (_, _) => ApplyToSelection(sel, x => { x.Trash = false; if (x.IsManual) x.Keep = false; else x.Selected = true; }),
-                                 tip: "Ranger les éléments sélectionnés dans le dossier proposé"));
-        acts.Add(SmallButton("\uE711", "Ne pas ranger", (_, _) => ApplyToSelection(sel, x => { x.Trash = false; if (x.IsManual) x.Keep = true; else x.Selected = false; }),
-                             tip: "Ne seront pas déplacés et ne vous seront plus proposés"));
+            acts.Add(SmallButton("\uE73E", Loc.T("DocPlan.Tidy"), (_, _) => ApplyToSelection(sel, x => { x.Trash = false; if (x.IsManual) x.Keep = false; else x.Selected = true; }),
+                                 tip: Loc.T("DocPlan.PutSelectedItemsSuggested")));
+        acts.Add(SmallButton("\uE711", Loc.T("DocPlan.DonTPutAway"), (_, _) => ApplyToSelection(sel, x => { x.Trash = false; if (x.IsManual) x.Keep = true; else x.Selected = false; }),
+                             tip: Loc.T("DocPlan.WonTMovedWon")));
         acts.Add(trash == sel.Count
-            ? SmallButton("\uE7A7", "Ne pas supprimer", (_, _) => ApplyToSelection(sel, x => x.Trash = false))
-            : SmallButton("\uE74D", "Supprimer", (_, _) => ApplyToSelection(sel, x => x.Trash = true),
-                          tip: "Envoyés à la Corbeille de Windows quand vous validez (récupérables) · touche Suppr"));
+            ? SmallButton("\uE7A7", Loc.T("DocPlan.DonTDelete"), (_, _) => ApplyToSelection(sel, x => x.Trash = false))
+            : SmallButton("\uE74D", Loc.T("DocPlan.Delete"), (_, _) => ApplyToSelection(sel, x => x.Trash = true),
+                          tip: Loc.T("DocPlan.SentWindowsRecycleBin")));
         int named = sel.Count(x => !x.Trash && _nameSuggestions.ContainsKey(x));
         if (named > 0)
-            acts.Insert(1, SmallButton("\uE8AC", $"Utiliser les noms proposés ({named})", async (_, _) => await ApplySuggestedNamesAsync(sel),
-                                       tip: "Renomme les éléments sélectionnés d'après leur contenu, puis cherche où les ranger (annulable)"));
-        acts.Add(SmallButton("\uE8E6", "Désélectionner", (_, _) => { _planMulti.Clear(); ChecksChanged(); }));
+            acts.Insert(1, SmallButton("\uE8AC", Loc.F("DocPlan.UseSuggestedNames", named), async (_, _) => await ApplySuggestedNamesAsync(sel),
+                                       tip: Loc.T("DocPlan.RenamesSelectedItemsBased")));
+        acts.Add(SmallButton("\uE8E6", Loc.T("DocPlan.Deselect"), (_, _) => { _planMulti.Clear(); ChecksChanged(); }));
         box.Children.Add(Actions(acts.ToArray()));
         DocPlanDetail.Children.Add(box);
     }
@@ -414,7 +414,7 @@ public partial class MainWindow
         foreach (var x in sel) ChangeDestination(x, path, rebuild: false);
         BuildPlanItems();
         ChecksChanged();
-        ShowToast($"{sel.Count} éléments seront rangés dans {DocPlanner.FriendlyDir(path)}.");
+        ShowToast(Loc.F("DocPlan.ItemsWillPut", sel.Count, DocPlanner.FriendlyDir(path)));
     }
 
     /// <summary>Aperçu (miniature de l'Explorateur, sinon icône) avec un symbole en attendant.</summary>
@@ -440,10 +440,10 @@ public partial class MainWindow
     }
 
     private static string SizeText(long bytes) =>
-        bytes < 1024 ? $"{bytes} octets"
-        : bytes < 1024 * 1024 ? $"{bytes / 1024.0:0} Ko"
-        : bytes < 1024L * 1024 * 1024 ? $"{bytes / 1024.0 / 1024:0.#} Mo"
-        : $"{bytes / 1024.0 / 1024 / 1024:0.##} Go";
+        bytes < 1024 ? $"{bytes} {Loc.T("Unit.Bytes")}"
+        : bytes < 1024 * 1024 ? $"{bytes / 1024.0:0} {Loc.T("Unit.KB")}"
+        : bytes < 1024L * 1024 * 1024 ? $"{bytes / 1024.0 / 1024:0.#} {Loc.T("Unit.MB")}"
+        : $"{bytes / 1024.0 / 1024 / 1024:0.##} {Loc.T("Unit.GB")}";
 
     private static string DetailsOf(DocProposal p)
     {
@@ -452,18 +452,18 @@ public partial class MainWindow
             if (p.IsFolder)
             {
                 int n = Directory.EnumerateFileSystemEntries(p.Source).Take(1000).Count();
-                return (n == 0 ? "Dossier vide" : n >= 1000 ? "Dossier · plus de 1000 éléments" : $"Dossier · {Plural(n, "élément", "éléments")}")
-                       + $" · modifié le {Directory.GetLastWriteTime(p.Source):d MMMM yyyy}";
+                return (n == 0 ? Loc.T("DocPlan.EmptyFolder") : n >= 1000 ? Loc.T("DocPlan.FolderOver1000") : Loc.F("DocPlan.FolderN", Loc.Plural("Common.Items", n)))
+                       + Loc.F("DocPlan.Modified", Directory.GetLastWriteTime(p.Source));
             }
             var fi = new FileInfo(p.Source);
-            var text = $"{SizeText(fi.Length)} · modifié le {fi.LastWriteTime:d MMMM yyyy}";
+            var text = Loc.F("DocPlan.Modified2", SizeText(fi.Length), fi.LastWriteTime);
             // « fichier (1).exe » à côté de « fichier.exe », même taille : téléchargé deux fois
             var m = System.Text.RegularExpressions.Regex.Match(Path.GetFileNameWithoutExtension(p.Source), @"^(.+?)\s*\(\d+\)$");
             if (m.Success)
             {
                 var original = Path.Combine(fi.DirectoryName ?? "", m.Groups[1].Value + fi.Extension);
                 if (File.Exists(original) && new FileInfo(original).Length == fi.Length)
-                    text += $"\nSemble être une copie de « {Path.GetFileName(original)} » (même taille)";
+                    text += Loc.F("DocPlan.SeemsCopySameSize", Path.GetFileName(original));
             }
             return text;
         }
@@ -498,7 +498,7 @@ public partial class MainWindow
 
         // Origine
         // Aperçu cliquable : loupe en bas à droite, clic ou Espace pour l'agrandir
-        var preview = new Grid { Cursor = Cursors.Hand, Background = Brushes.Transparent, ToolTip = "Agrandir l'aperçu (Espace)" };
+        var preview = new Grid { Cursor = Cursors.Hand, Background = Brushes.Transparent, ToolTip = Loc.T("DocPlan.EnlargePreviewSpace") };
         preview.Children.Add(Thumb(p, 170, 256));
         preview.Children.Add(new Border
         {
@@ -507,21 +507,21 @@ public partial class MainWindow
             Child = new TextBlock { Text = "", Style = (Style)FindResource("Glyph"), FontSize = 14 }
         });
         preview.MouseLeftButtonUp += (_, _) => ShowZoom(p);
-        var what = p.IsFolder ? "le dossier" : "le fichier";
-        var origin = Square("ORIGINE", preview, new UIElement[]
+        var what = p.IsFolder ? Loc.T("DocPlan.Folder") : Loc.T("DocPlan.File");
+        var origin = Square(Loc.T("DocPlan.OriginCaps"), preview, new UIElement[]
         {
             _renaming == p ? NameEditor(p) : Line(p.Name, strong: true, tip: p.Name),
-            Line(p.Origin == "Bureau" ? "Sur le bureau" : $"Dans {p.Origin}", tip: p.Source),
+            Line(p.Origin == "Bureau" ? Loc.T("DocPlan.Desktop2") : Loc.F("DocPlan.InOrigin", p.Origin), tip: p.Source),
             Line(DetailsOf(p), size: 12),
             NameHint(p),
             _renaming == p ? null :
-            Actions(SmallButton("", "Ouvrir", (_, _) => OpenPath(p.Source), tip: $"Ouvrir {what} avec l'application habituelle"),
-                    SmallButton("", "Renommer", (_, _) => StartRename(p), tip: "Changer le nom de l'élément (F2). Centre PC regarde ensuite où le ranger"),
-                    SmallButton("", "Afficher l'emplacement", (_, _) => DocumentLibrary.ShowInExplorer(p.Source), tip: "Ouvrir son dossier dans l'Explorateur, l'élément sélectionné"),
-                    SmallButton(p.Trash ? "" : "", p.Trash ? "Ne pas supprimer" : (p.IsFolder ? "Supprimer le dossier" : "Supprimer le fichier"),
+            Actions(SmallButton("", Loc.T("DocPlan.Open"), (_, _) => OpenPath(p.Source), tip: Loc.F("DocPlan.OpenUsualApp", what)),
+                    SmallButton("", Loc.T("DocPlan.Rename"), (_, _) => StartRename(p), tip: Loc.T("DocPlan.ChangeItemNameF2")),
+                    SmallButton("", Loc.T("DocPlan.ShowLocation"), (_, _) => DocumentLibrary.ShowInExplorer(p.Source), tip: Loc.T("DocPlan.OpenFolderFileExplorer")),
+                    SmallButton(p.Trash ? "" : "", p.Trash ? Loc.T("DocPlan.DonTDelete") : (p.IsFolder ? Loc.T("DocPlan.DeleteFolder") : Loc.T("DocPlan.DeleteFile")),
                                 (_, _) => ToggleTrash(p),
-                                tip: p.Trash ? "Annule la suppression : l'élément reste dans le rangement"
-                                             : "Envoyé à la Corbeille de Windows quand vous validez (récupérable) · touche Suppr"))
+                                tip: p.Trash ? Loc.T("DocPlan.CancelsDeletionItemStays")
+                                             : Loc.T("DocPlan.SentWindowsRecycleBin2")))
         });
 
         // Destination : l'état de l'élément et toutes les actions qui le concernent, au même endroit
@@ -543,45 +543,45 @@ public partial class MainWindow
         Button ChangeFolder(string text, bool accent)
         {
             var b = accent
-                ? new Button { Style = (Style)FindResource("AccentButton"), Content = text, Padding = new Thickness(14, 6, 14, 6), ToolTip = "Vos dossiers, ceux de la proposition, ou un nouveau dossier" }
-                : SmallButton("", text, null, tip: "Choisir un autre dossier pour cet élément");
+                ? new Button { Style = (Style)FindResource("AccentButton"), Content = text, Padding = new Thickness(14, 6, 14, 6), ToolTip = Loc.T("DocPlan.FoldersThoseProposalNew") }
+                : SmallButton("", text, null, tip: Loc.T("DocPlan.ChooseAnotherFolderItem"));
             b.Click += (s, _) => ShowPlanDestinationMenu((Button)s, p);
             return b;
         }
         void Toggle(bool manual) { if (manual) p.Keep = !p.Keep; else p.Selected = !p.Selected; RefreshPlanItem(p); }
-        var leave = "Ne sera pas déplacé et ne vous sera plus proposé";
+        var leave = Loc.T("DocPlan.WonTMovedWon2");
 
         Border destination;
         if (p.Trash)
             destination = Square("DESTINATION", Big("", new SolidColorBrush(Color.FromRgb(0xEF, 0x44, 0x44))), new UIElement[]
             {
-                Line("Corbeille de Windows", strong: true),
-                Line($"Envoyé à la Corbeille quand vous validez. Récupérable depuis la Corbeille tant qu'elle n'est pas vidée.", size: 12),
-                Actions(Act("", "Ne pas supprimer", () => ToggleTrash(p)))
+                Line(Loc.T("DocPlan.WindowsRecycleBin"), strong: true),
+                Line(Loc.T("DocPlan.SentRecycleBinWhen"), size: 12),
+                Actions(Act("", Loc.T("DocPlan.DonTDelete"), () => ToggleTrash(p)))
             });
         else if (p.IsManual && !p.Keep)
             destination = Square("DESTINATION", Big("", Brushes.Orange, 72, 0.85), new UIElement[]
             {
-                Line("Aucun dossier évident", strong: true),
-                Line("Pas de proposition pour cet élément : choisissez un dossier, ou ne le rangez pas.", size: 12),
-                Actions(ChangeFolder("Autre dossier…", true), Act("", "Ne pas ranger", () => Toggle(true), leave))
+                Line(Loc.T("DocPlan.NoObviousFolder"), strong: true),
+                Line(Loc.T("DocPlan.NoProposalItemChoose"), size: 12),
+                Actions(ChangeFolder(Loc.T("DocPlan.OtherFolder"), true), Act("", Loc.T("DocPlan.DonTPutAway"), () => Toggle(true), leave))
             });
         else if (!p.IsManual && p.Selected)
             destination = Square("DESTINATION", Big("", exists ? Brushes.MediumSeaGreen : (Brush)FindResource("Accent")), new UIElement[]
             {
                 Line(name, strong: true, tip: p.Destination),
                 Line(parent),
-                Line(exists ? "Votre dossier existant" : "Nouveau dossier, créé au moment du rangement", size: 12),
-                Line(string.IsNullOrEmpty(p.Reason) ? null : "Pourquoi : " + p.Reason, size: 12),
-                Actions(ChangeFolder("Autre dossier…", false), Act("", "Ne pas ranger", () => Toggle(false), leave))
+                Line(exists ? Loc.T("DocPlan.ExistingFolder") : Loc.T("DocPlan.NewFolderCreatedWhen"), size: 12),
+                Line(string.IsNullOrEmpty(p.Reason) ? null : Loc.T("DocPlan.Why") + p.Reason, size: 12),
+                Actions(ChangeFolder(Loc.T("DocPlan.OtherFolder"), false), Act("", Loc.T("DocPlan.DonTPutAway"), () => Toggle(false), leave))
             });
         else
             destination = Square("DESTINATION", Big("", (Brush)FindResource("Text2"), 72, 0.6), new UIElement[]
             {
-                Line("Ne sera pas rangé", strong: true),
-                Line(p.IsManual ? "Ne vous sera plus proposé." : "Ne sera pas déplacé et ne vous sera plus proposé.", size: 12),
-                Actions(p.IsManual ? Act("", "Ranger quand même", () => Toggle(true), "L'élément revient dans la liste « À ranger »")
-                                   : Act("", "Ranger cet élément", () => Toggle(false)))
+                Line(Loc.T("DocPlan.WonTPutAway"), strong: true),
+                Line(p.IsManual ? Loc.T("DocPlan.WonTOfferedAgain") : Loc.T("DocPlan.WonTMovedWon3"), size: 12),
+                Actions(p.IsManual ? Act("", Loc.T("DocPlan.PutAwayAnyway"), () => Toggle(true), Loc.T("DocPlan.ItemGoesBackTidy"))
+                                   : Act("", Loc.T("DocPlan.PutItemAway"), () => Toggle(false)))
             });
 
         var grid = new Grid();
@@ -600,10 +600,10 @@ public partial class MainWindow
         int index = _planOrder.IndexOf(p);
         var nav = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
         nav.Children.Add(new TextBlock { Text = $"{index + 1} / {_planOrder.Count}", Style = (Style)FindResource("Subtle"), VerticalAlignment = VerticalAlignment.Center,
-                                         Margin = new Thickness(0, 0, 12, 0), ToolTip = "Flèches ↑ ↓ du clavier pour passer d'un élément à l'autre" });
-        var prev = new Button { Style = (Style)FindResource("BaseButton"), Content = "Précédent", IsEnabled = index > 0, Margin = new Thickness(0, 0, 8, 0) };
+                                         Margin = new Thickness(0, 0, 12, 0), ToolTip = Loc.T("DocPlan.UpDownArrowKeys") });
+        var prev = new Button { Style = (Style)FindResource("BaseButton"), Content = Loc.T("DocPlan.Previous"), IsEnabled = index > 0, Margin = new Thickness(0, 0, 8, 0) };
         prev.Click += (_, _) => MovePlanSelection(-1);
-        var next = new Button { Style = (Style)FindResource("BaseButton"), Content = "Suivant", IsEnabled = index < _planOrder.Count - 1 };
+        var next = new Button { Style = (Style)FindResource("BaseButton"), Content = Loc.T("DocPlan.Next"), IsEnabled = index < _planOrder.Count - 1 };
         next.Click += (_, _) => MovePlanSelection(1);
         nav.Children.Add(prev);
         nav.Children.Add(next);
@@ -624,7 +624,7 @@ public partial class MainWindow
         int token = ++_zoomToken;
         bool Stale() => token != _zoomToken || DocZoom.Visibility != Visibility.Visible;
         DocZoomName.Text = p.Name;
-        DocZoomStatus.Text = "Préparation de l'aperçu…";
+        DocZoomStatus.Text = Loc.T("DocPlan.PreparingPreview");
         _previewHost?.Unload();
         DocZoomHostBox.Visibility = DocZoomTextBox.Visibility = Visibility.Collapsed;
         DocZoomImage.Source = null;
@@ -644,7 +644,7 @@ public partial class MainWindow
             {
                 DocZoomImage.Source = quick;
                 DocZoomGlyph.Visibility = Visibility.Collapsed;
-                DocZoomStatus.Text = "Aperçu rapide · version nette en préparation…";
+                DocZoomStatus.Text = Loc.T("DocPlan.QuickPreviewSharpVersion");
             }
         }
         if (!p.IsFolder && DocPreview.IsImage(file))
@@ -661,7 +661,7 @@ public partial class MainWindow
             DocZoomText.ScrollToHome();
             DocZoomTextBox.Visibility = Visibility.Visible;
             DocZoomImage.Visibility = DocZoomGlyph.Visibility = Visibility.Collapsed;
-            DocZoomStatus.Text = "Contenu du fichier (lecture seule)";
+            DocZoomStatus.Text = Loc.T("DocPlan.FileContentReadOnly");
             return;
         }
         if (!p.IsFolder)
@@ -671,15 +671,15 @@ public partial class MainWindow
             {
                 // Fichier OpenDocument (LibreOffice) : la miniature intégrée est petite ; LibreOffice en fait un PDF temporaire
                 // (souvent déjà prêt : préparé en arrière-plan à l'ouverture de la fenêtre, et gardé d'une fois sur l'autre)
-                if (DocPreview.CachedPdf(file) == null) DocZoomStatus.Text = "Aperçu rapide · version nette en préparation par LibreOffice…";
+                if (DocPreview.CachedPdf(file) == null) DocZoomStatus.Text = Loc.T("DocPlan.QuickPreviewSharpVersion2");
                 var pdf = await DocPreview.ToPdfAsync(file);
                 if (Stale()) return;
                 if (pdf != null) { file = pdf; handler = DocPreview.HandlerFor(pdf); }
             }
             if (handler != null && await ShowInHost(file, handler.Value, token))
             {
-                DocZoomStatus.Text = file == p.Source ? "Aperçu de Windows · faites défiler pour voir la suite"
-                                                      : "Aperçu réalisé par LibreOffice sur une copie temporaire · le fichier n'est pas modifié";
+                DocZoomStatus.Text = file == p.Source ? Loc.T("DocPlan.WindowsPreviewScrollSee")
+                                                      : Loc.T("DocPlan.PreviewMadeLibreofficeTemporary");
                 return;
             }
             if (Stale()) return;
@@ -689,9 +689,9 @@ public partial class MainWindow
         if (thumb is BitmapSource b)
         {
             ZoomImage(b, limit: true);
-            DocZoomStatus.Text = b.PixelWidth < 600 ? "Aperçu réduit fourni par le fichier · « Ouvrir » pour le voir en entier" : "";
+            DocZoomStatus.Text = b.PixelWidth < 600 ? Loc.T("DocPlan.ReducedPreviewProvidedFile") : "";
         }
-        else DocZoomStatus.Text = "Pas d'aperçu disponible pour ce type de fichier · « Ouvrir » pour le consulter";
+        else DocZoomStatus.Text = Loc.T("DocPlan.NoPreviewAvailableFile");
     }
 
     /// <summary>Image affichée ; une petite miniature n'est pas agrandie au-delà de 1,5 fois (sinon elle devient floue).</summary>
@@ -768,8 +768,8 @@ public partial class MainWindow
         RefreshPlanItem(p);
         if (!p.Trash) return;
         ShowToast(_trashExplained
-            ? $"« {p.Name} » ira à la Corbeille"
-            : $"« {p.Name} » ira à la Corbeille de Windows quand vous validerez (récupérable). Rien n'est supprimé d'ici là.");
+            ? Loc.F("DocPlan.WillGoRecycleBin", p.Name)
+            : Loc.F("DocPlan.WillGoWindowsRecycle", p.Name));
         _trashExplained = true;
         if (_planOrder.IndexOf(p) < _planOrder.Count - 1) MovePlanSelection(1);
     }
@@ -811,10 +811,10 @@ public partial class MainWindow
             }
         }
         menu.Items.Add(new Separator());
-        menu.Items.Add(MakeItem("Nouveau dossier…", "\uE8F4", async () =>
+        menu.Items.Add(MakeItem(Loc.T("DocPlan.NewFolder2"), "\uE8F4", async () =>
         {
             var root = DocumentLibrary.Roots.First(r => r.Key == DocumentLibrary.SuggestRoot(p.Source, p.IsFolder));
-            var path = await NewFolderAsync(root.Path, root.Name + " (saisissez « Jeux\\Dofus » pour créer un sous-dossier)");
+            var path = await NewFolderAsync(root.Path, root.Name + Loc.T("DocPlan.TypeGamesDofusCreate"));
             if (path != null) apply(path);
         }));
         menu.PlacementTarget = anchor;
@@ -837,7 +837,7 @@ public partial class MainWindow
         p.Destination = path;
         p.DestinationLabel = to.Label;
         p.DestinationExists = to.Exists;
-        p.Reason = "choisi par vous";
+        p.Reason = Loc.T("DocPlan.Chosen");
         p.UserChosen = true;
         p.Selected = true;
         to.Items.Add(p);
@@ -867,12 +867,12 @@ public partial class MainWindow
             var fresh = _plan.Where(f => !f.Exists).ToList();
             if (mine.Count > 0)
             {
-                DocPlanList.Children.Add(Header("Dans vos dossiers"));
+                DocPlanList.Children.Add(Header(Loc.T("DocPlan.Folders")));
                 foreach (var f in mine) DocPlanList.Children.Add(PlanRow(f));
             }
             if (fresh.Count > 0)
             {
-                DocPlanList.Children.Add(Header("Dans de nouveaux dossiers"));
+                DocPlanList.Children.Add(Header(Loc.T("DocPlan.NewFolders")));
                 foreach (var f in fresh) DocPlanList.Children.Add(PlanRow(f));
             }
         }
@@ -921,14 +921,14 @@ public partial class MainWindow
         }
 
         // Compteur + chevron : la liste des éléments s'ouvre au clic sur la ligne
-        var count = new TextBlock { Text = Plural(f.Items.Count, "élément", "éléments"), Opacity = 0.7, VerticalAlignment = VerticalAlignment.Center };
+        var count = new TextBlock { Text = Loc.Plural("Common.Items", f.Items.Count), Opacity = 0.7, VerticalAlignment = VerticalAlignment.Center };
         var chevron = new TextBlock { Text = "\uE70D", Style = (Style)FindResource("Glyph"), FontSize = 11, Margin = new Thickness(12, 0, 0, 0),
                                       VerticalAlignment = VerticalAlignment.Center, Opacity = 0.7 };
         var right = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(12, 0, 0, 0) };
         right.Children.Add(count); right.Children.Add(chevron);
         Grid.SetColumn(right, 3); head.Children.Add(right);
         head.Cursor = Cursors.Hand;
-        head.ToolTip = "Afficher les éléments";
+        head.ToolTip = Loc.T("DocPlan.ShowItems");
 
         var list = new StackPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(30, 8, 0, 0) };
         var itemChecks = new List<CheckBox>();
@@ -937,7 +937,7 @@ public partial class MainWindow
             int on = f.Items.Count(i => i.Selected);
             f.Selected = on > 0;
             check.IsChecked = on == f.Items.Count ? true : on == 0 ? false : null;
-            count.Text = on == f.Items.Count ? Plural(f.Items.Count, "élément", "éléments") : $"{on} sur {f.Items.Count}";
+            count.Text = on == f.Items.Count ? Loc.Plural("Common.Items", f.Items.Count) : Loc.F("DocPlan.OnOf", on, f.Items.Count);
             UpdatePlanFooter();
         }
         foreach (var it in f.Items)
@@ -956,9 +956,9 @@ public partial class MainWindow
             Grid.SetColumn(g, 1); line.Children.Add(g);
             var n = new TextBlock { Text = it.Name, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, ToolTip = it.Source };
             Grid.SetColumn(n, 2); line.Children.Add(n);
-            var from = new TextBlock { Text = it.Origin == "Bureau" ? "depuis le bureau" : $"depuis {it.Origin}", Style = (Style)FindResource("Subtle"),
+            var from = new TextBlock { Text = it.Origin == "Bureau" ? Loc.T("DocPlan.Desktop3") : Loc.F("DocPlan.FromOrigin", it.Origin), Style = (Style)FindResource("Subtle"),
                                        FontSize = 12, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
-                                       ToolTip = string.IsNullOrEmpty(it.Reason) ? null : "Pourquoi ce dossier : " + it.Reason };
+                                       ToolTip = string.IsNullOrEmpty(it.Reason) ? null : Loc.T("DocPlan.WhyFolder") + it.Reason };
             Grid.SetColumn(from, 3); line.Children.Add(from);
             list.Children.Add(line);
         }
@@ -972,7 +972,7 @@ public partial class MainWindow
         // Ligne dépliable au clavier (Entrée) comme à la souris ; son état est annoncé
         box.Children.Remove(head);
         var headBox = new ClickBorder { Child = head, Background = Brushes.Transparent, CornerRadius = new CornerRadius(8), Cursor = Cursors.Hand };
-        System.Windows.Automation.AutomationProperties.SetHelpText(headBox, "replié");
+        System.Windows.Automation.AutomationProperties.SetHelpText(headBox, Loc.T("DocPlan.Collapsed"));
         box.Children.Insert(0, headBox);
         headBox.MouseLeftButtonUp += (_, e) =>
         {
@@ -980,8 +980,8 @@ public partial class MainWindow
             bool open = list.Visibility != Visibility.Visible;
             list.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
             chevron.Text = open ? "\uE70E" : "\uE70D";
-            head.ToolTip = open ? "Masquer les éléments" : "Afficher les éléments";
-            System.Windows.Automation.AutomationProperties.SetHelpText(headBox, open ? "déplié" : "replié");
+            head.ToolTip = open ? Loc.T("DocPlan.HideItems") : Loc.T("DocPlan.ShowItems");
+            System.Windows.Automation.AutomationProperties.SetHelpText(headBox, open ? Loc.T("DocPlan.Expanded") : Loc.T("DocPlan.Collapsed"));
         };
         box.Children.Add(list);
         return Row(box);
@@ -1003,18 +1003,18 @@ public partial class MainWindow
         int trash = _plan.Sum(f => f.Items.Count(i => i.Trash)) + _planManual.Count(m => m.Trash);
         int folders = hasItems ? _plan.Count(f => f.Items.Any(i => i.Selected)) : _planSuggested.Count(f => f.Selected);
         var notes = new List<string>();
-        if (left > 0) notes.Add(left == 1 ? "1 élément ne sera pas rangé et ne vous sera plus proposé."
-                                          : $"{left} éléments ne seront pas rangés et ne vous seront plus proposés.");
-        if (waiting > 0) notes.Add(waiting == 1 ? "1 élément sans proposition reste « À ranger »."
-                                                : $"{waiting} éléments sans proposition restent « À ranger ».");
-        if (trash > 0) notes.Insert(0, trash == 1 ? "1 élément ira à la Corbeille de Windows (récupérable)."
-                                                  : $"{trash} éléments iront à la Corbeille de Windows (récupérables).");
-        if (notes.Count == 0) notes.Add("Vous pourrez vérifier chaque élément juste après.");
+        if (left > 0) notes.Add(left == 1 ? Loc.T("DocPlan.1ItemWonT")
+                                          : Loc.F("DocPlan.ItemsWonTPut", left));
+        if (waiting > 0) notes.Add(waiting == 1 ? Loc.T("DocPlan.1ItemWithoutProposal")
+                                                : Loc.F("DocPlan.ItemsWithoutProposalStay", waiting));
+        if (trash > 0) notes.Insert(0, trash == 1 ? Loc.T("DocPlan.1ItemWillGo")
+                                                  : Loc.F("DocPlan.ItemsWillGoWindows", trash));
+        if (notes.Count == 0) notes.Add(Loc.T("DocPlan.CheckEachItemRight"));
         DocPlanSummary.Text = hasItems
             ? string.Join(" ", notes)
-            : folders > 0 ? $"{Plural(folders, "dossier sera créé", "dossiers seront créés")}." : "Aucun dossier choisi.";
+            : folders > 0 ? Loc.Plural("DocPlan.FoldersWillBeCreated", folders) : Loc.T("DocPlan.NoFolderChosen");
         DocPlanButtons.Children.Clear();
-        var cancel = new Button { Style = (Style)FindResource("BaseButton"), Content = "Annuler", Margin = new Thickness(0, 0, 10, 0) };
+        var cancel = new Button { Style = (Style)FindResource("BaseButton"), Content = Loc.T("Common.Cancel"), Margin = new Thickness(0, 0, 10, 0) };
         cancel.Click += (_, _) => CloseDocPlan();
         DocPlanButtons.Children.Add(cancel);
         var go = new Button
@@ -1022,9 +1022,9 @@ public partial class MainWindow
             Style = (Style)FindResource("AccentButton"),
             IsEnabled = hasItems ? items > 0 || left > 0 || trash > 0 : folders > 0,
             Content = hasItems
-                ? (items > 0 ? $"Ranger {Plural(items, "élément", "éléments")}" + (trash > 0 ? $" · {trash} à la corbeille" : "")
-                   : trash > 0 ? $"Mettre {Plural(trash, "élément", "éléments")} à la corbeille" : "Ranger")
-                : "Créer les dossiers"
+                ? (items > 0 ? Loc.F("DocPlan.TidyN", Loc.Plural("Common.Items", items)) + (trash > 0 ? " · " + Loc.F("DocPlan.ToRecycle", trash) : "")
+                   : trash > 0 ? Loc.F("DocPlan.RecycleN", Loc.Plural("Common.Items", trash)) : Loc.T("DocPlan.Tidy"))
+                : Loc.T("DocPlan.CreateFolders")
         };
         go.Click += async (_, _) => await ApplyPlanAsync();
         DocPlanButtons.Children.Add(go);
@@ -1036,9 +1036,9 @@ public partial class MainWindow
         if (!hasItems)
         {
             try { DocPlanner.CreateFolders(_planSuggested.Where(f => f.Selected).ToList()); }
-            catch (Exception ex) { ShowToast("Création des dossiers impossible : " + ex.Message); }
+            catch (Exception ex) { ShowToast(Loc.T("DocPlan.CouldnTCreateFolders") + ex.Message); }
             CloseDocPlan();
-            ShowToast("Dossiers créés : vous pouvez les renommer ou en ajouter.");
+            ShowToast(Loc.T("DocPlan.FoldersCreatedRenameThem"));
             return;
         }
         // Décoché = l'utilisateur le considère rangé : il reste en place et ne sera plus proposé
@@ -1055,27 +1055,27 @@ public partial class MainWindow
         var declined = _plan.SelectMany(f => f.Items).Where(i => !i.Selected && !i.Trash).Concat(_planManual.Where(m => m.Keep && !m.Trash)).ToList();
         if (declined.Count > 0) DocPlanner.Decline(declined);
         var selected = _plan.Where(f => f.Items.Any(i => i.Selected && !i.Trash)).ToList();
-        string trashNote = (recycled > 0 ? $"{Plural(recycled, "élément mis", "éléments mis")} à la Corbeille. " : "")
-                         + (trashErrors > 0 ? $"{Plural(trashErrors, "élément n'a", "éléments n'ont")} pas pu aller à la Corbeille (fichier ouvert ?). " : "");
+        string trashNote = (recycled > 0 ? Loc.Plural("DocPlan.Recycled", recycled) + " " : "")
+                         + (trashErrors > 0 ? Loc.Plural("DocPlan.RecycleFailed", trashErrors) + " " : "");
         if (selected.Count == 0)
         {
             CloseDocPlan();
             _ = ReloadAsync();
-            ShowToast(trashNote + (declined.Count == 0 ? "" : declined.Count == 1 ? "1 élément non rangé." : $"{declined.Count} éléments non rangés."));
+            ShowToast(trashNote + (declined.Count == 0 ? "" : declined.Count == 1 ? Loc.T("DocPlan.1ItemNotPut") : Loc.F("DocPlan.ItemsNotPutAway", declined.Count)));
             return;
         }
         DocPlanButtons.IsEnabled = false;
-        DocPlanSummary.Text = "Rangement en cours…";
+        DocPlanSummary.Text = Loc.T("DocPlan.TidyingUp");
         var (moved, errors) = await Task.Run(() => DocPlanner.Apply(selected));
         DocPlanButtons.IsEnabled = true;
         if (errors.Count > 0)
-            ShowToast(errors.Count == 1 ? "1 élément n'a pas pu être déplacé (fichier ouvert ?) : il reste à sa place."
-                                        : $"{errors.Count} éléments n'ont pas pu être déplacés (fichiers ouverts ?) : ils restent à leur place.");
+            ShowToast(errors.Count == 1 ? Loc.T("DocPlan.1ItemCouldnT")
+                                        : Loc.F("DocPlan.ItemsCouldnTMoved", errors.Count));
         _ = ReloadAsync();
         // Pas d'écran de validation imposé : le rangement est fait, la page Documents propose « Revoir ou annuler »
         CloseDocPlan();
-        if (moved > 0) ShowToast(trashNote + (moved == 1 ? "1 élément rangé. « Annuler » le remet où il était."
-                                                         : $"{moved} éléments rangés. « Annuler » les remet où ils étaient."));
+        if (moved > 0) ShowToast(trashNote + (moved == 1 ? Loc.T("DocPlan.1ItemPutAway")
+                                                         : Loc.F("DocPlan.ItemsPutAwayUndo", moved)));
     }
 
     // ------------------------------------------------------------------ renommage et nom proposé
@@ -1143,18 +1143,18 @@ public partial class MainWindow
         if (_nameSuggestions.TryGetValue(p, out var s))
         {
             var sp = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
-            sp.Children.Add(new TextBlock { Text = "NOM PROPOSÉ", Style = (Style)FindResource("Subtle"), FontSize = 11, FontWeight = FontWeights.SemiBold });
+            sp.Children.Add(new TextBlock { Text = Loc.T("DocPlan.SuggestedName2"), Style = (Style)FindResource("Subtle"), FontSize = 11, FontWeight = FontWeights.SemiBold });
             sp.Children.Add(new TextBlock { Text = s.Name + ext, FontSize = 13.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0),
-                                            ToolTip = Capitalize(s.Why) + ". Lu sur ce PC : rien n'est envoyé." });
+                                            ToolTip = Capitalize(s.Why) + Loc.T("DocPlan.ReadPcNothingSent") });
             sp.Children.Add(Line(Capitalize(s.Why), size: 11.5));
             sp.Children.Add(Actions(
-                SmallButton("", "Utiliser ce nom", (_, _) => CommitRename(p, FreeName(p, s.Name)), tip: "Renomme l'élément, puis cherche où le ranger (annulable)"),
-                SmallButton("", "Modifier", (_, _) => StartRename(p, s.Name), tip: "Partir de ce nom et le corriger")));
+                SmallButton("", Loc.T("DocPlan.UseName"), (_, _) => CommitRename(p, FreeName(p, s.Name)), tip: Loc.T("DocPlan.RenamesItemLooksWhere")),
+                SmallButton("", Loc.T("DocPlan.Edit"), (_, _) => StartRename(p, s.Name), tip: Loc.T("DocPlan.StartNameCorrect"))));
             return sp;
         }
-        if (_nameReading.Contains(p)) return Line("Lecture du document pour proposer un nom…", size: 12);
+        if (_nameReading.Contains(p)) return Line(Loc.T("DocPlan.ReadingDocumentSuggestName"), size: 12);
         if (p.IsManual && !p.IsFolder)
-            return Line("Pas de nom à proposer : renommez-le d'après son contenu (F2), Centre PC regardera ensuite s'il peut le ranger.", size: 12);
+            return Line(Loc.T("DocPlan.NoNameSuggestRename"), size: 12);
         return null;
     }
 
@@ -1196,7 +1196,7 @@ public partial class MainWindow
         catch (Exception ex) { Log.Error("Dossier d'après le contenu " + p.Source, ex); return false; }
         if (fresh == null || fresh.IsManual || !DocumentLibrary.IsUnder(fresh.Destination, docs)) return false;
         if (!p.IsManual && string.Equals(fresh.Destination, p.Destination, StringComparison.OrdinalIgnoreCase)) return false;
-        MovePlanItem(p, fresh.Destination, $"son contenu : « {s.Type.ToLowerInvariant()} »", selected: p.IsManual || p.Selected);
+        MovePlanItem(p, fresh.Destination, Loc.F("DocPlan.Content", s.Type.ToLowerInvariant()), selected: p.IsManual || p.Selected);
         return true;
     }
 
@@ -1233,7 +1233,7 @@ public partial class MainWindow
             Text = _renameInitial ?? (p.IsFolder ? p.Name : Path.GetFileNameWithoutExtension(p.Source)),
             FontSize = 14, Padding = new Thickness(6, 4, 6, 4), VerticalContentAlignment = VerticalAlignment.Center
         };
-        System.Windows.Automation.AutomationProperties.SetName(box, "Nouveau nom de " + p.Name);
+        System.Windows.Automation.AutomationProperties.SetName(box, Loc.T("DocPlan.NewName") + p.Name);
         var row = new Grid();
         row.ColumnDefinitions.Add(new ColumnDefinition());
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -1241,12 +1241,12 @@ public partial class MainWindow
         if (ext.Length > 0)
         {
             var e = new TextBlock { Text = ext, Style = (Style)FindResource("Subtle"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0),
-                                    ToolTip = "L'extension est gardée : le fichier s'ouvre toujours avec la même application" };
+                                    ToolTip = Loc.T("DocPlan.ExtensionKeptFileStill") };
             Grid.SetColumn(e, 1); row.Children.Add(e);
         }
         var error = new TextBlock { Foreground = Brushes.IndianRed, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0), Visibility = Visibility.Collapsed };
-        var ok = SmallButton("", "Renommer", (_, _) => CommitRename(p, box.Text), tip: "Entrée");
-        var cancel = SmallButton("", "Annuler", (_, _) => CancelRename(), tip: "Échap");
+        var ok = SmallButton("", Loc.T("DocPlan.Rename"), (_, _) => CommitRename(p, box.Text), tip: Loc.T("DocPlan.Enter"));
+        var cancel = SmallButton("", Loc.T("DocPlan.Cancel"), (_, _) => CancelRename(), tip: Loc.T("DocPlan.Esc"));
         box.TextChanged += (_, _) =>
         {
             var err = DocNaming.Validate(box.Text, p.Source, p.IsFolder);
@@ -1320,9 +1320,9 @@ public partial class MainWindow
         _contentPending.Remove(p);
         BuildPlanItems();
         FlushContentPending();
-        var what = $"Renommé en « {p.Name} »";
-        ShowToast(p.IsManual ? $"{what}. Toujours pas de dossier évident : choisissez-en un, ou laissez-le à sa place."
-                             : $"{what} : il sera rangé dans {SplitLabel(p.DestinationLabel ?? DocPlanner.FriendlyDir(p.Destination)).name}.",
+        var what = Loc.F("DocPlan.Renamed", p.Name);
+        ShowToast(p.IsManual ? Loc.F("DocPlan.StillNoObviousFolder", what)
+                             : Loc.F("DocPlan.RenamedWillGo", what, SplitLabel(p.DestinationLabel ?? DocPlanner.FriendlyDir(p.Destination)).name),
                   () => UndoRenames(new List<(DocProposal, string)> { (p, old) }));
     }
 
@@ -1338,7 +1338,7 @@ public partial class MainWindow
             var old = x.Source;
             if (RenameOnDisk(x, FreeName(x, s.Name), quiet: true)) { done.Add((x, old)); used[x] = s; } else failed++;
         }
-        if (done.Count == 0) { if (failed > 0) ShowToast("Renommage impossible (fichiers ouverts ?)."); return; }
+        if (done.Count == 0) { if (failed > 0) ShowToast(Loc.T("DocPlan.CouldnTRenameFiles")); return; }
         var names = InstalledNames();
         var userFolders = await Task.Run(() => DocPlanner.UserFolders(names));
         foreach (var (x, _) in done)
@@ -1349,9 +1349,9 @@ public partial class MainWindow
         BuildPlanItems();
         ChecksChanged();   // la sélection reste cochée et affichée
         int sorted = done.Count(d => !d.p.IsManual);
-        ShowToast(Plural(done.Count, "élément renommé", "éléments renommés")
-                  + (sorted > 0 ? $", dont {sorted} avec un dossier où le ranger" : "")
-                  + (failed > 0 ? $". {failed} n'ont pas pu l'être (fichier ouvert ?)" : "") + ".",
+        ShowToast(Loc.Plural("DocPlan.Renamed", done.Count)
+                  + (sorted > 0 ? Loc.F("DocPlan.RenamedSorted", sorted) : "")
+                  + (failed > 0 ? Loc.F("DocPlan.RenamedFailed", failed) : "") + ".",
                   () => UndoRenames(done));
     }
 
@@ -1373,7 +1373,7 @@ public partial class MainWindow
         catch (Exception ex)
         {
             Log.Error("Renommage de " + old, ex);
-            if (!quiet) ShowToast("Renommage impossible : " + (ex is IOException && ex.Message.Length < 120 ? ex.Message : "le fichier est peut-être ouvert dans une autre application."));
+            if (!quiet) ShowToast(Loc.T("DocPlan.CouldnTRename") + (ex is IOException && ex.Message.Length < 120 ? ex.Message : Loc.T("DocPlan.FileMayOpenAnother")));
             return false;
         }
     }
@@ -1427,8 +1427,8 @@ public partial class MainWindow
             if (multi) ChecksChanged();
         }
         else RefreshDocuments();
-        ShowToast(failed == 0 ? (items.Count == 1 ? "Ancien nom remis." : "Anciens noms remis.")
-                              : $"{Plural(failed, "élément n'a", "éléments n'ont")} pas pu retrouver son nom (déjà rangé : voir l'Historique).");
+        ShowToast(failed == 0 ? Loc.T(items.Count == 1 ? "DocPlan.OldNameBack" : "DocPlan.OldNamesBack")
+                              : Loc.Plural("DocPlan.NameBackFailed", failed));
     }
 
 
@@ -1437,11 +1437,11 @@ public partial class MainWindow
     {
         DocPlanSplit.Visibility = Visibility.Collapsed;
         DocPlanScroll.Visibility = Visibility.Visible;
-        DocPlanOverlayTitle.Text = "Rangé récemment";
-        DocPlanOverlayText.Text = "Chaque élément est dans le dossier indiqué. « Annuler » le replace où il était.";
+        DocPlanOverlayTitle.Text = Loc.T("DocPlan.RecentlyTidied");
+        DocPlanOverlayText.Text = Loc.T("DocPlan.EachItemFolderShown");
         DocPlanReassurance.ToolTip = null;
-        DocPlanReassurance.Text = "Rien à valider : le rangement est conservé. Un élément annulé ne vous sera plus proposé. "
-            + "Vous pouvez terminer plus tard depuis la page Documents.";
+        DocPlanReassurance.Text = Loc.T("DocPlan.NothingConfirmTidyUp")
+            + Loc.T("DocPlan.FinishLaterDocumentsPage");
         BuildReviewList();
         DocPlanOverlay.Visibility = Visibility.Visible;
     }
@@ -1452,7 +1452,7 @@ public partial class MainWindow
         if (review.Count == 0)
         {
             CloseDocPlan();
-            ShowToast("Vérification terminée.");
+            ShowToast(Loc.T("DocPlan.CheckFinished"));
             return;
         }
         _reviewSel.RemoveWhere(x => !review.Contains(x));
@@ -1462,8 +1462,8 @@ public partial class MainWindow
             var head = new Grid { Margin = new Thickness(2, 12, 0, 8) };
             head.Children.Add(new TextBlock { Text = $"{g.Key}  ·  {g.Count()}", Style = (Style)FindResource("SectionTitle"), FontSize = 15, VerticalAlignment = VerticalAlignment.Center });
             var acts = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-            var keepAll = SmallButton("", "Tout garder", (_, _) => { foreach (var x in g) DocPlanner.Accept(x); BuildReviewList(); });
-            var backAll = SmallButton("", "Tout remettre", (_, _) => RejectMany(g.ToList()));
+            var keepAll = SmallButton("", Loc.T("DocPlan.KeepAll"), (_, _) => { foreach (var x in g) DocPlanner.Accept(x); BuildReviewList(); });
+            var backAll = SmallButton("", Loc.T("DocPlan.PutEverythingBack"), (_, _) => RejectMany(g.ToList()));
             backAll.Margin = new Thickness(8, 0, 0, 0);
             acts.Children.Add(keepAll);
             acts.Children.Add(backAll);
@@ -1471,7 +1471,7 @@ public partial class MainWindow
             DocPlanList.Children.Add(head);
             foreach (var e in g) DocPlanList.Children.Add(ReviewRow(e));
         }
-        DocPlanSummary.Text = review.Count == 1 ? "1 élément rangé récemment." : $"{review.Count} éléments rangés récemment.";
+        DocPlanSummary.Text = review.Count == 1 ? Loc.T("DocPlan.1ItemTidiedUp2") : Loc.F("DocPlan.ItemsTidiedUpRecently2", review.Count);
         BuildReviewButtons();
     }
 
@@ -1486,23 +1486,23 @@ public partial class MainWindow
         {
             var sel = Settings.Current.DocReview.Where(_reviewSel.Contains).ToList();
             string n = sel.Count.ToString();
-            DocPlanSummary.Text = sel.Count == 1 ? "1 élément sélectionné." : $"{n} éléments sélectionnés.";
-            var clear = new Button { Style = (Style)FindResource("BaseButton"), Content = "Désélectionner", Margin = new Thickness(0, 0, 10, 0) };
+            DocPlanSummary.Text = sel.Count == 1 ? Loc.T("DocPlan.1ItemSelected2") : Loc.F("DocPlan.ItemsSelected2", n);
+            var clear = new Button { Style = (Style)FindResource("BaseButton"), Content = Loc.T("DocPlan.Deselect"), Margin = new Thickness(0, 0, 10, 0) };
             clear.Click += (_, _) => { _reviewSel.Clear(); BuildReviewList(); };
-            var undo = new Button { Style = (Style)FindResource("BaseButton"), Content = $"Annuler ({n})", Margin = new Thickness(0, 0, 10, 0),
-                                    ToolTip = "Les éléments sélectionnés retournent où ils étaient ; ils ne vous seront plus proposés" };
+            var undo = new Button { Style = (Style)FindResource("BaseButton"), Content = Loc.F("DocPlan.CancelN", n), Margin = new Thickness(0, 0, 10, 0),
+                                    ToolTip = Loc.T("DocPlan.SelectedItemsGoBack") };
             undo.Click += (_, _) => { _reviewSel.Clear(); RejectMany(sel); };
-            var other = new Button { Style = (Style)FindResource("BaseButton"), Content = $"Autre dossier… ({n})", Margin = new Thickness(0, 0, 10, 0),
-                                     ToolTip = "Ranger les éléments sélectionnés dans un autre dossier" };
+            var other = new Button { Style = (Style)FindResource("BaseButton"), Content = Loc.F("DocPlan.OtherFolder2", n), Margin = new Thickness(0, 0, 10, 0),
+                                     ToolTip = Loc.T("DocPlan.PutSelectedItemsAnother") };
             other.Click += (s, _) => ShowMoveElsewhereMenu((Button)s, sel);
-            var keep = new Button { Style = (Style)FindResource("AccentButton"), Content = $"Garder ({n})" };
+            var keep = new Button { Style = (Style)FindResource("AccentButton"), Content = Loc.F("DocPlan.KeepN", n) };
             keep.Click += (_, _) => { foreach (var x in sel) DocPlanner.Accept(x); _reviewSel.Clear(); BuildReviewList(); };
             foreach (var b in new[] { clear, undo, other, keep }) DocPlanButtons.Children.Add(b);
             return;
         }
-        var back = new Button { Style = (Style)FindResource("BaseButton"), Content = "Tout annuler", Margin = new Thickness(0, 0, 10, 0), ToolTip = "Chaque élément retourne exactement où il était" };
+        var back = new Button { Style = (Style)FindResource("BaseButton"), Content = Loc.T("DocPlan.UndoAll"), Margin = new Thickness(0, 0, 10, 0), ToolTip = Loc.T("DocPlan.EachItemGoesBack") };
         back.Click += (_, _) => RejectMany(Settings.Current.DocReview.ToList());
-        var ok = new Button { Style = (Style)FindResource("AccentButton"), Content = "Tout est bon" };
+        var ok = new Button { Style = (Style)FindResource("AccentButton"), Content = Loc.T("DocPlan.AllGood") };
         ok.Click += (_, _) => { foreach (var x in Settings.Current.DocReview.ToList()) DocPlanner.Accept(x); BuildReviewList(); };
         DocPlanButtons.Children.Add(back);
         DocPlanButtons.Children.Add(ok);
@@ -1515,13 +1515,13 @@ public partial class MainWindow
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var pick = new CheckBox { IsChecked = _reviewSel.Contains(e), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0),
-                                  ToolTip = "Sélectionner pour traiter plusieurs éléments ensemble" };
-        System.Windows.Automation.AutomationProperties.SetName(pick, "Sélectionner " + e.Name);
+                                  ToolTip = Loc.T("DocPlan.SelectHandleSeveralItems") };
+        System.Windows.Automation.AutomationProperties.SetName(pick, Loc.T("DocPlan.Select") + e.Name);
         pick.Click += (_, _) =>
         {
             if (pick.IsChecked == true) _reviewSel.Add(e); else _reviewSel.Remove(e);
             BuildReviewButtons();
-            if (_reviewSel.Count == 0) DocPlanSummary.Text = Settings.Current.DocReview.Count == 1 ? "1 élément rangé récemment." : $"{Settings.Current.DocReview.Count} éléments rangés récemment.";
+            if (_reviewSel.Count == 0) DocPlanSummary.Text = Settings.Current.DocReview.Count == 1 ? Loc.T("DocPlan.1ItemTidiedUp2") : Loc.F("DocPlan.ItemsTidiedUpRecently2", Settings.Current.DocReview.Count);
         };
         grid.Children.Add(pick);
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
@@ -1529,18 +1529,18 @@ public partial class MainWindow
         text.Children.Add(new TextBlock { Text = e.Name, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = e.To });
         text.Children.Add(new TextBlock
         {
-            Text = $"depuis {e.OriginLabel}" + (string.IsNullOrEmpty(e.Reason) ? "" : $" · {e.Reason}"),
+            Text = Loc.F("DocPlan.FromOrigin", e.OriginLabel) + (string.IsNullOrEmpty(e.Reason) ? "" : $" · {e.Reason}"),
             Style = (Style)FindResource("Subtle"), FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis
         });
         grid.Children.Add(text);
 
         var acts = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        var keep = SmallButton("", "Garder", (_, _) => { DocPlanner.Accept(e); BuildReviewList(); }, tip: "Le rangement vous convient");
-        var back = SmallButton("", "Annuler", (_, _) => RejectMany(new List<DocReviewEntry> { e }),
-                               tip: "Replace l'élément à son emplacement d'origine ; il ne vous sera plus proposé");
-        var other = SmallButton("", "Autre dossier…", null, tip: "Choisir un autre dossier");
+        var keep = SmallButton("", Loc.T("DocPlan.Keep"), (_, _) => { DocPlanner.Accept(e); BuildReviewList(); }, tip: Loc.T("DocPlan.TidyUpSuits"));
+        var back = SmallButton("", Loc.T("DocPlan.Cancel"), (_, _) => RejectMany(new List<DocReviewEntry> { e }),
+                               tip: Loc.T("DocPlan.PutsItemBackOriginal"));
+        var other = SmallButton("", Loc.T("DocPlan.OtherFolder"), null, tip: Loc.T("DocPlan.ChooseAnotherFolder"));
         other.Click += (s, _) => ShowMoveElsewhereMenu((Button)s, e);
-        var open = SmallButton("\uE838", null, (_, _) => DocumentLibrary.ShowInExplorer(e.To), tip: "Voir dans l'Explorateur");
+        var open = SmallButton("\uE838", null, (_, _) => DocumentLibrary.ShowInExplorer(e.To), tip: Loc.T("DocPlan.SeeFileExplorer"));
         foreach (var b in new[] { keep, back, other, open }) { b.Margin = new Thickness(6, 0, 0, 0); acts.Children.Add(b); }
         Grid.SetColumn(acts, 2);
         grid.Children.Add(acts);
@@ -1552,8 +1552,8 @@ public partial class MainWindow
         int errors = 0;
         foreach (var e in entries)
             if (DocPlanner.Reject(e) != null) errors++;
-        if (errors > 0) ShowToast($"{errors} élément(s) n'ont pas pu être remis à leur place (fichier ouvert ?). Réessayez plus tard.");
-        else ShowToast(entries.Count == 1 ? $"« {entries[0].Name} » est revenu à sa place." : $"{entries.Count} éléments sont revenus à leur place.");
+        if (errors > 0) ShowToast(Loc.F("DocPlan.ItemCouldnTPut", errors));
+        else ShowToast(entries.Count == 1 ? Loc.F("DocPlan.BackPlace", entries[0].Name) : Loc.F("DocPlan.ItemsBackTheirPlace", entries.Count));
         _ = ReloadAsync();
         BuildReviewList();
     }
@@ -1573,10 +1573,10 @@ public partial class MainWindow
             menu.Items.Add(MakeItem(folder.Label, folder.Depth == 0 ? folder.Root.Glyph : "", () => MoveReviewed(entries, folder.Path)));
         }
         menu.Items.Add(new Separator());
-        menu.Items.Add(MakeItem("Nouveau dossier…", "", async () =>
+        menu.Items.Add(MakeItem(Loc.T("DocPlan.NewFolder2"), "", async () =>
         {
             var root = DocumentLibrary.Roots.First(r => r.Key == DocumentLibrary.SuggestRoot(e.To, e.IsFolder));
-            var path = await NewFolderAsync(root.Path, root.Name + " (saisissez « Jeux\\Dofus » pour créer un sous-dossier)");
+            var path = await NewFolderAsync(root.Path, root.Name + Loc.T("DocPlan.TypeGamesDofusCreate"));
             if (path != null) MoveReviewed(entries, path);
         }));
         menu.PlacementTarget = anchor;
@@ -1593,8 +1593,8 @@ public partial class MainWindow
             if (r != null) err ??= r; else ok++;
         }
         _reviewSel.Clear();
-        if (err != null) ShowToast($"Déplacement impossible{(entries.Count > 1 ? $" pour {entries.Count - ok} élément(s)" : "")} : " + err);
-        else ShowToast(entries.Count == 1 ? $"« {entries[0].Name} » rangé dans {DocPlanner.FriendlyDir(folder)}." : $"{ok} éléments rangés dans {DocPlanner.FriendlyDir(folder)}.");
+        if (err != null) ShowToast((entries.Count > 1 ? Loc.F("DocPlan.MoveFailedN", entries.Count - ok) : Loc.T("DocPlan.MoveFailed")) + " " + err);
+        else ShowToast(entries.Count == 1 ? Loc.F("DocPlan.Put2", entries[0].Name, DocPlanner.FriendlyDir(folder)) : Loc.F("DocPlan.ItemsPut", ok, DocPlanner.FriendlyDir(folder)));
         BuildReviewList();
     }
 

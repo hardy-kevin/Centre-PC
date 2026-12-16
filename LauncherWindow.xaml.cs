@@ -44,7 +44,7 @@ public partial class LauncherWindow : Window
     private void BuildCaptureMenu()
     {
         var menu = new ContextMenu();
-        foreach (var (label, mode) in new[] { ("Capturer une zone", "zone"), ("Capturer une zone dans 5 secondes", "delay"), ("Capturer l'écran entier", "full"), ("Ouvrir le dossier des captures", "folder") })
+        foreach (var (label, mode) in new[] { (Loc.T("Capture.Zone"), "zone"), (Loc.T("Capture.Delay"), "delay"), (Loc.T("Capture.Full"), "full"), (Loc.T("Capture.Folder"), "folder") })
         {
             var m = mode;
             var item = new MenuItem { Header = label };
@@ -114,8 +114,8 @@ public partial class LauncherWindow : Window
         _sel = 0;
         var q = Query.Text.Trim();
         var apps = _apps().ToList();
-        Hint.Text = q.Length > 0 ? "↑ ↓ pour choisir · Entrée pour ouvrir · Échap pour effacer"
-                  : "Tapez une application ou une action (bilan, capture…) · Échap pour fermer" + (HotkeyLabel != null ? $" · {HotkeyLabel} pour rouvrir" : "");
+        Hint.Text = q.Length > 0 ? Loc.T("Launcher.Hint.Results")
+                  : HotkeyLabel != null ? Loc.F("Launcher.Hint.EmptyHotkey", HotkeyLabel) : Loc.T("Launcher.Hint.Empty");
         if (q.Length > 0) BuildResults(apps, q);
         else BuildBrowse(apps);
         Scroll.ScrollToTop();
@@ -127,7 +127,7 @@ public partial class LauncherWindow : Window
         var words = q.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var recent = Settings.Current.RecentApps;
         var found = apps
-            .Where(a => words.All(w => Cmp.IndexOf(a.Label + " " + a.Theme + " " + a.Publisher, w, CmpOpts) >= 0))
+            .Where(a => words.All(w => Cmp.IndexOf(a.Label + " " + a.Theme + " " + Settings.DisplayName(a.Theme) + " " + a.Publisher, w, CmpOpts) >= 0))
             .Select(a =>
             {
                 int score = Cmp.IsPrefix(a.Label, q, CmpOpts) ? 0
@@ -146,7 +146,7 @@ public partial class LauncherWindow : Window
         }
         if (found.Count == 0 && actions.Count == 0)
         {
-            Host.Children.Add(new TextBlock { Text = "Aucune application ne correspond.", Style = (Style)FindResource("Subtle"), Margin = new Thickness(4, 10, 0, 0) });
+            Host.Children.Add(new TextBlock { Text = Loc.T("Launcher.NoMatch"), Style = (Style)FindResource("Subtle"), Margin = new Thickness(4, 10, 0, 0) });
             return;
         }
         foreach (var a in found)
@@ -168,7 +168,7 @@ public partial class LauncherWindow : Window
         var name = new TextBlock { Text = a.Label, FontSize = 14, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0),
                                    TextTrimming = TextTrimming.CharacterEllipsis };
         Grid.SetColumn(name, 1); grid.Children.Add(name);
-        var cat = new TextBlock { Text = a.Theme, Style = (Style)FindResource("Subtle"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
+        var cat = new TextBlock { Text = Settings.DisplayName(a.Theme), Style = (Style)FindResource("Subtle"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
         Grid.SetColumn(cat, 2); grid.Children.Add(cat);
         var row = new ClickBorder { CornerRadius = new CornerRadius(10), Padding = new Thickness(10, 7, 10, 7), Background = Brushes.Transparent, Child = grid, Cursor = Cursors.Hand };
         row.MouseEnter += (_, _) => Select(_results.FindIndex(r => r.row == row));
@@ -190,7 +190,7 @@ public partial class LauncherWindow : Window
         });
         var name = new TextBlock { Text = label, FontSize = 14, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
         Grid.SetColumn(name, 1); grid.Children.Add(name);
-        var cat = new TextBlock { Text = "Centre PC", Style = (Style)FindResource("Subtle"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
+        var cat = new TextBlock { Text = Loc.T("App.Name"), Style = (Style)FindResource("Subtle"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
         Grid.SetColumn(cat, 2); grid.Children.Add(cat);
         var row = new ClickBorder { CornerRadius = new CornerRadius(10), Padding = new Thickness(10, 7, 10, 7), Background = Brushes.Transparent, Child = grid, Cursor = Cursors.Hand };
         row.MouseEnter += (_, _) => Select(_results.FindIndex(r => r.row == row));
@@ -212,15 +212,15 @@ public partial class LauncherWindow : Window
     {
         var favs = apps.Where(a => Settings.Current.Favorites.Contains(a.Name, StringComparer.OrdinalIgnoreCase))
                        .OrderBy(a => a.Label, StringComparer.CurrentCultureIgnoreCase).ToList();
-        if (favs.Count > 0) Section("Favoris", "", (Brush)new BrushConverter().ConvertFromString("#F5B83D"), favs);
+        if (favs.Count > 0) Section(Loc.T("Launcher.Favorites"), "", (Brush)new BrushConverter().ConvertFromString("#F5B83D"), favs);
 
         var recent = Settings.Current.RecentApps
             .Select(n => apps.FirstOrDefault(a => a.Name.Equals(n, StringComparison.OrdinalIgnoreCase)))
             .Where(a => a != null && !favs.Contains(a)).Take(7).ToList();
-        if (recent.Count > 0) Section("Récemment utilisées", "", (Brush)FindResource("Accent"), recent);
+        if (recent.Count > 0) Section(Loc.T("Launcher.Recent"), "", (Brush)FindResource("Accent"), recent);
 
         foreach (var g in ThemeGroup.Build(AppSuites.Group(apps)))
-            Section(g.Name, g.Glyph, g.Brush, g.Items);
+            Section(g.Label, g.Glyph, g.Brush, g.Items);
     }
 
     private void Section(string title, string glyph, Brush brush, IEnumerable<AppItem> items)
@@ -261,7 +261,7 @@ public partial class LauncherWindow : Window
         {
             Width = 98, Height = 88, CornerRadius = new CornerRadius(10), Padding = new Thickness(6, 8, 6, 4), Margin = new Thickness(0, 0, 4, 4),
             Background = Brushes.Transparent, Child = content, Cursor = Cursors.Hand,
-            ToolTip = a.IsSuite ? $"{a.Label} · {a.Members.Count} applications" : a.Label
+            ToolTip = a.IsSuite ? Loc.F("Launcher.SuiteTip", a.Label, a.Members.Count) : a.Label
         };
         var hover = new SolidColorBrush(Color.FromArgb(0x22, 0xFF, 0xFF, 0xFF));
         tile.MouseEnter += (_, _) => tile.Background = hover;

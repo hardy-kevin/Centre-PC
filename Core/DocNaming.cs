@@ -238,7 +238,7 @@ public static class DocNaming
             Type = type.Label,
             Issuer = issuer,
             Date = date?.text,
-            Why = "lu dans le document : " + string.Join(", ", why)
+            Why = Loc.F("DocNaming.ReadInDocument", string.Join(", ", why))
         };
     }
 
@@ -287,9 +287,9 @@ public static class DocNaming
         // Une date annoncée (« Fait à Lyon, le … », « Date de la cession : … ») l'emporte ; sinon la première du texte
         bool Anchored(int index) => DateAnchor.IsMatch(t[Math.Max(0, index - 60)..index]);
         var first = found.Where(f => Anchored(f.index)).OrderBy(f => f.index).Concat(found.OrderBy(f => f.index)).First();
-        var culture = CultureInfo.GetCultureInfo("fr-FR");
-        if (monthly || !first.dayKnown) return ($"{first.date:yyyy-MM}", first.date.ToString("MMMM yyyy", culture));
-        return ($"{first.date:yyyy-MM-dd}", first.date.ToString("d MMMM yyyy", culture));
+        // Date dite à l'utilisateur dans la langue de l'interface ; le nom garde la forme AAAA-MM-JJ
+        if (monthly || !first.dayKnown) return ($"{first.date:yyyy-MM}", Loc.F("DocNaming.MonthYear", first.date));
+        return ($"{first.date:yyyy-MM-dd}", Loc.F("DocNaming.DayMonthYear", first.date));
     }
 
     private static int MonthIndex(string month)
@@ -313,7 +313,7 @@ public static class DocNaming
     }
 
     /// <summary>Message quand le nom est déjà pris à cet endroit.</summary>
-    public const string NameTaken = "Un autre élément porte déjà ce nom à cet endroit.";
+    public static string NameTaken => Loc.T("DocNaming.NameTaken");
 
     /// <summary>
     /// Vérifie un nouveau nom (sans extension) avant de renommer. Renvoie un message pour l'utilisateur, ou null si le nom convient.
@@ -321,13 +321,13 @@ public static class DocNaming
     public static string Validate(string baseName, string currentPath, bool isFolder)
     {
         var n = (baseName ?? "").Trim();
-        if (n.Length == 0) return "Saisissez un nom.";
-        if (HasInvalidChars(n)) return "Ces caractères ne sont pas acceptés par Windows : \\ / : * ? \" < > |";
-        if (n.EndsWith('.')) return "Le nom ne peut pas finir par un point.";
-        if (Regex.IsMatch(n, @"^(con|prn|aux|nul|com\d|lpt\d)$", RegexOptions.IgnoreCase)) return "Ce nom est réservé par Windows.";
+        if (n.Length == 0) return Loc.T("DocNaming.EnterName");
+        if (HasInvalidChars(n)) return Loc.T("DocNaming.InvalidChars");
+        if (n.EndsWith('.')) return Loc.T("DocNaming.EndsWithDot");
+        if (Regex.IsMatch(n, @"^(con|prn|aux|nul|com\d|lpt\d)$", RegexOptions.IgnoreCase)) return Loc.T("DocNaming.Reserved");
         var ext = isFolder ? "" : Path.GetExtension(currentPath);
         var target = Path.Combine(Path.GetDirectoryName(currentPath.TrimEnd('\\')) ?? "", n + ext);
-        if (target.Length >= 250) return "Le nom est trop long pour cet emplacement.";
+        if (target.Length >= 250) return Loc.T("DocNaming.TooLong");
         bool sameItem = string.Equals(target, currentPath.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
         if (!sameItem && (File.Exists(target) || Directory.Exists(target))) return NameTaken;
         return null;

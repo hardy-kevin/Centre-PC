@@ -17,15 +17,15 @@ public class HistoryEntry
     public string Name => Path.GetFileNameWithoutExtension(From ?? To ?? "");
     public string Label => Kind switch
     {
-        "rangement" => "Rangé dans Centre PC",
-        "remise" => "Remis sur le bureau",
-        "document" => "Rangé dans " + Path.GetFileName(Path.GetDirectoryName(To) ?? ""),
-        "remplacement" => "Mis de côté (remplacé ou en double)",
-        "renommage" => "Renommé en « " + Path.GetFileName(To ?? "") + " »",
+        "rangement" => Loc.T("History.PutAway"),
+        "remise" => Loc.T("History.PutBack"),
+        "document" => Loc.F("History.PutIn", Path.GetFileName(Path.GetDirectoryName(To) ?? "")),
+        "remplacement" => Loc.T("History.SetAside"),
+        "renommage" => Loc.F("History.RenamedTo", Path.GetFileName(To ?? "")),
         _ => Kind
     };
-    public string When => Date.Date == DateTime.Today ? $"aujourd'hui à {Date:HH:mm}"
-        : Date.Date == DateTime.Today.AddDays(-1) ? $"hier à {Date:HH:mm}" : Date.ToString("dd/MM à HH:mm");
+    public string When => Date.Date == DateTime.Today ? Loc.F("History.TodayAt", Date)
+        : Date.Date == DateTime.Today.AddDays(-1) ? Loc.F("History.YesterdayAt", Date) : Loc.F("History.DateAt", Date);
     public bool CanUndo => !Undone && (File.Exists(To) || Directory.Exists(To)) && !File.Exists(From) && !Directory.Exists(From);
 }
 
@@ -103,18 +103,18 @@ public static class History
     /// <summary>Remet l'élément à son ancienne place. Renvoie un message d'erreur, ou null si c'est fait.</summary>
     public static string Undo(HistoryEntry e)
     {
-        if (e.Undone) return "Déjà annulé.";
-        if (!File.Exists(e.To) && !Directory.Exists(e.To)) return "L'élément n'est plus à l'emplacement où Centre PC l'avait placé.";
+        if (e.Undone) return Loc.T("History.AlreadyUndone");
+        if (!File.Exists(e.To) && !Directory.Exists(e.To)) return Loc.T("History.ItemNoLongerWhere");
         // Venu du bureau Public (versions précédentes) : remis sur le bureau de l'utilisateur, sans droits administrateur
         var from = DesktopManager.IsPublicDesktop(Path.GetDirectoryName(e.From))
             ? Path.Combine(AppScanner.UserDesktop, Path.GetFileName(e.From)) : e.From;
-        if (File.Exists(from) || Directory.Exists(from)) return "Un autre élément porte déjà ce nom à l'emplacement d'origine.";
+        if (File.Exists(from) || Directory.Exists(from)) return Loc.T("History.AnotherItemAlreadyHas");
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(from));
             if (e.IsFolder || Directory.Exists(e.To)) Directory.Move(e.To, from); else File.Move(e.To, from);
         }
-        catch (UnauthorizedAccessException) { return "Accès refusé par Windows."; }
+        catch (UnauthorizedAccessException) { return Loc.T("History.AccessDeniedWindows"); }
         catch (Exception ex) { Log.Error("Annulation " + e.To, ex); return ex.Message; }
 
         // Ce que Centre PC retient des emplacements suit le mouvement

@@ -62,6 +62,29 @@ public static class AppUpdater
     public const string Repo = "Centre-PC";
     public static string RepoUrl => $"https://github.com/{Owner}/{Repo}/releases";
 
+    /// <summary>Marque qui sépare les nouveautés en français de leur traduction anglaise dans les notes de version.</summary>
+    public const string EnglishNotesMarker = "<!-- en -->";
+
+    /// <summary>
+    /// Nouveautés dans la langue de l'interface : notes de version en français, puis, après la marque « &lt;!-- en --&gt; »,
+    /// leur traduction anglaise. Les anciennes versions, sans marque, sont gardées telles quelles.
+    /// </summary>
+    public static string NotesFor(string body, string language)
+    {
+        body = (body ?? "").Replace("\r\n", "\n");
+        int i = body.IndexOf(EnglishNotesMarker, StringComparison.Ordinal);
+        if (i < 0) return body;
+        if (language != "en") return body[..i].Trim();
+        var en = body[(i + EnglishNotesMarker.Length)..].Trim();
+        // Titre de section (« ### English ») retiré : l'écran a déjà son titre
+        if (en.StartsWith("###"))
+        {
+            int n = en.IndexOf('\n');
+            en = n < 0 ? "" : en[(n + 1)..].Trim();
+        }
+        return en;
+    }
+
     public static Version Current
     {
         get
@@ -95,7 +118,7 @@ public static class AppUpdater
             {
                 Version = new Version(v.Major, v.Minor, Math.Max(0, v.Build)),
                 Tag = tag,
-                Notes = root.TryGetProperty("body", out var b) ? b.GetString() : "",
+                Notes = NotesFor(root.TryGetProperty("body", out var b) ? b.GetString() : "", Loc.Language),
                 PageUrl = root.TryGetProperty("html_url", out var u) ? u.GetString() : RepoUrl
             };
             foreach (var a in root.GetProperty("assets").EnumerateArray())
@@ -167,21 +190,21 @@ public static class AppUpdater
         if (r.ShaUrl == null)
         {
             File.Delete(tmp);
-            throw new InvalidDataException("Cette version ne fournit pas d'empreinte de vérification : elle n'est pas installée automatiquement. Téléchargez-la depuis la page des versions.");
+            throw new InvalidDataException(Loc.T("AppUpdater.VersionProvidesNoVerification"));
         }
         {
             var expected = (await Http.GetStringAsync(r.ShaUrl)).Trim().Split(' ', '\t', '\r', '\n')[0];
             if (!VerifyRelease(r.Version, expected, r.Signature, RemoteCatalog.PublicKeys))
             {
                 File.Delete(tmp);
-                throw new InvalidDataException("Cette version n'est pas signée par l'auteur de Centre PC : elle n'est pas installée. Réessayez plus tard.");
+                throw new InvalidDataException(Loc.T("AppUpdater.VersionIsnTSigned"));
             }
             string actual;
             await using (var fs = File.OpenRead(tmp)) actual = Convert.ToHexString(await SHA256.HashDataAsync(fs));
             if (!actual.Equals(expected, StringComparison.OrdinalIgnoreCase))
             {
                 File.Delete(tmp);
-                throw new InvalidDataException("Le fichier téléchargé est incomplet ou endommagé. Veuillez réessayer ultérieurement.");
+                throw new InvalidDataException(Loc.T("AppUpdater.DownloadedFileIncompleteDamaged"));
             }
         }
 

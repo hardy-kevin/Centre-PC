@@ -25,17 +25,17 @@ public static class DiskMark
         try
         {
             using var h = File.OpenHandle(path, FileMode.Create, FileAccess.ReadWrite, FileShare.None, FileOptions.Asynchronous | NoBuffering | FileOptions.DeleteOnClose, size);
-            progress?.Report("Écriture séquentielle (SEQ1M Q8T1)…");
+            progress?.Report(Loc.T("DiskMark.SequentialWriteSeq1mQ8t1"));
             var seqW = await RunAsync(h, size, 1 << 20, 8, write: true, sequential: true, seconds, ct, fillFirst: true);
-            progress?.Report("Lecture séquentielle (SEQ1M Q8T1)…");
+            progress?.Report(Loc.T("DiskMark.SequentialReadSeq1mQ8t1"));
             var seqR = await RunAsync(h, size, 1 << 20, 8, write: false, sequential: true, seconds, ct);
-            progress?.Report("Lecture aléatoire 4 Ko, 32 en parallèle (RND4K Q32T1)…");
+            progress?.Report(Loc.T("DiskMark.Random4KbRead"));
             var r32R = await RunAsync(h, size, 4096, 32, write: false, sequential: false, seconds, ct);
-            progress?.Report("Écriture aléatoire 4 Ko, 32 en parallèle (RND4K Q32T1)…");
+            progress?.Report(Loc.T("DiskMark.Random4KbWrite"));
             var r32W = await RunAsync(h, size, 4096, 32, write: true, sequential: false, seconds, ct);
-            progress?.Report("Lecture aléatoire 4 Ko, une à la fois (RND4K Q1T1)…");
+            progress?.Report(Loc.T("DiskMark.Random4KbRead2"));
             var r1R = await RunAsync(h, size, 4096, 1, write: false, sequential: false, seconds, ct);
-            progress?.Report("Écriture aléatoire 4 Ko, une à la fois (RND4K Q1T1)…");
+            progress?.Report(Loc.T("DiskMark.Random4KbWrite2"));
             var r1W = await RunAsync(h, size, 4096, 1, write: true, sequential: false, seconds, ct);
             return new DiskMarkResult(seqR, seqW, r32R, r32W, r1R, r1W);
         }
@@ -99,7 +99,7 @@ public static class DiskMark
     public sealed record PcieLink(string Disk, int Gen, int Width, int MaxGen, int MaxWidth)
     {
         public bool Degraded => Gen < MaxGen || Width < MaxWidth;
-        public string Text => $"PCIe {Gen}.0 ×{Width}" + (Degraded ? $" (le SSD et son emplacement permettent PCIe {MaxGen}.0 ×{MaxWidth})" : "");
+        public string Text => $"PCIe {Gen}.0 ×{Width}" + (Degraded ? Loc.F("DiskMark.SsdSlotAllowPcie", MaxGen, MaxWidth) : "");
     }
 
     public static List<PcieLink> PcieLinks()

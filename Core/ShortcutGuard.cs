@@ -395,7 +395,7 @@ public static class ShortcutGuard
 
     private static bool Eq(string a, string b) => string.Equals(a?.Trim(), b?.Trim(), StringComparison.OrdinalIgnoreCase);
     private static bool IsKept(string name) => Settings.Current.KeepOnDesktop.Any(k => Eq(k, name));
-    private static bool IsOwn(Lnk l) => Eq(l.Name, "Centre PC") || (l.Target ?? "").Contains("CentrePC.exe", StringComparison.OrdinalIgnoreCase);
+    private static bool IsOwn(Lnk l) => AppScanner.OwnNames.Any(n => Eq(l.Name, n)) || (l.Target ?? "").Contains("CentrePC.exe", StringComparison.OrdinalIgnoreCase);
 
     private static IEnumerable<string> ShortcutsIn(string dir, bool recurse = false)
     {

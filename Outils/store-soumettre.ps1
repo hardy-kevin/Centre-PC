@@ -5,7 +5,9 @@
 # Automatique si l'outil officiel de Microsoft (msstore) est installé et relié au compte Partner Center
 # (une fois : .\Outils\store-configurer.ps1). Ses identifiants restent sur ce PC, jamais sur GitHub.
 # Sinon : le paquet est téléchargé et montré dans l'Explorateur, les nouveautés copiées, la page du Partner Center ouverte.
-param([Parameter(Mandatory)][string]$Version, [string]$Notes = '', [switch]$Reprendre)
+# Nouveautés : lues dans NOTES_VERSION.md (français, puis anglais après « <!-- en --> ») ; -Notes remplace le texte français.
+# -Manuel : paquet téléchargé et vérifié, montré dans l'Explorateur, nouveautés copiées ; rien n'est envoyé par l'outil msstore
+param([Parameter(Mandatory)][string]$Version, [string]$Notes = '', [string]$NotesEn = '', [switch]$Reprendre, [switch]$Manuel)
 $ErrorActionPreference = 'Stop'
 # msstore écrit en UTF-8 : sans cela, Windows PowerShell lit « é » comme « ├® » et renverrait la fiche du Store abîmée
 [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
@@ -15,13 +17,14 @@ $ProduitStore = '9PP71HDT2X5S'
 $Depot = 'hardy-kevin/Centre-PC'
 $PagePartner = "https://partner.microsoft.com/fr-fr/dashboard/products/$ProduitStore/overview"
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "Numéro de version attendu : 1.2.14" }
-# Relance à la main sans -Notes : nouveautés reprises de NOTES_VERSION.md si elles concernent cette version
-if (-not $Notes) {
-    $fichierNotes = Join-Path (Split-Path $PSScriptRoot -Parent) 'NOTES_VERSION.md'
-    if ((Test-Path $fichierNotes) -and ((Get-Content $fichierNotes -Raw -Encoding UTF8) -match "Centre PC $([regex]::Escape($Version))\b")) {
-        . (Join-Path $PSScriptRoot 'nouveautes.ps1')
-        $lignes = @(Get-Content $fichierNotes -Encoding UTF8 | Where-Object { $_ -match '^\s*-\s+\S' } | ForEach-Object { ($_ -replace '^\s*-\s+', '').Trim() })
-        $Notes = Format-NotesStore $Version (Split-Nouveautes $lignes).Publiables
+# Nouveautés reprises de NOTES_VERSION.md si elles concernent cette version : français et anglais
+$fichierNotes = Join-Path (Split-Path $PSScriptRoot -Parent) 'NOTES_VERSION.md'
+if ((Test-Path $fichierNotes) -and ((Get-Content $fichierNotes -Raw -Encoding UTF8) -match "Centre PC $([regex]::Escape($Version))\b")) {
+    . (Join-Path $PSScriptRoot 'nouveautes.ps1')
+    if (-not $Notes) { $Notes = Format-NotesStore $Version (Select-Langue (Split-Nouveautes (Read-NotesVersion $fichierNotes 'fr')).Publiables 'fr') 'fr' }
+    if (-not $NotesEn) {
+        $en = Read-NotesVersion $fichierNotes 'en'
+        if ($en.Count -gt 0) { $NotesEn = Format-NotesStore $Version (Select-Langue (Split-Nouveautes $en).Publiables 'fr') 'en' }
     }
 }
 
@@ -91,6 +94,10 @@ function Send-Automatique {
         $langues = @($sub.Listings.PSObject.Properties | Where-Object { $_.Name -like 'fr*' })
         if ($langues.Count -eq 0) { throw "Aucune fiche en français dans la soumission." }
         foreach ($l in $langues) { $l.Value.BaseListing.ReleaseNotes = $Notes }
+        # Fiche anglaise (créée une fois à la main dans l'Espace partenaires) : nouveautés en anglais
+        $anglais = @($sub.Listings.PSObject.Properties | Where-Object { $_.Name -like 'en*' })
+        if ($NotesEn -and $anglais.Count -gt 0) { foreach ($l in $anglais) { $l.Value.BaseListing.ReleaseNotes = $NotesEn } }
+        elseif ($NotesEn) { Write-Host "Pas de fiche en anglais dans le Store : nouveautés anglaises non envoyées (fiche à créer une fois dans l'Espace partenaires)." -ForegroundColor Yellow }
         if (-not $sub.Pricing.PriceId) { $sub.Pricing.PriceId = 'Free' }   # exigé par l'outil pour une mise à jour
         $nouveau = $sub | ConvertTo-Json -Depth 50 -Compress
         # Fiche transmise par un fichier (--payload) : trop longue et pleine d'espaces pour une ligne de commande.
@@ -117,10 +124,11 @@ function Show-Manuel([string]$pourquoi) {
     Write-Host "`n  À terminer dans l'Espace partenaires (page ouverte) :" -ForegroundColor Cyan
     Write-Host "   1. « Démarrer la mise à jour » (ou ouvrir le brouillon), puis Packages : glisser CentrePC-$Version.msix (fenêtre ouverte)."
     if ($Notes) { Write-Host "   2. Descriptions dans le Store › Français › « Nouveautés de cette version » : Ctrl+V (texte déjà copié)." }
+    if ($NotesEn) { Write-Host "      English › « What's new in this version » :"; Write-Host $NotesEn -ForegroundColor Gray }
     Write-Host "   3. « Soumettre pour certification »."
 }
 
-if (Test-Msstore) {
+if (-not $Manuel -and (Test-Msstore)) {
     try {
         Send-Automatique
         Write-Host "`n  Centre PC $Version est en certification sur le Microsoft Store (quelques heures à 3 jours)." -ForegroundColor Green

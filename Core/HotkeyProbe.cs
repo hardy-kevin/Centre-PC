@@ -82,7 +82,7 @@ public static class HotkeyProbe
                 desc = !string.IsNullOrWhiteSpace(info?.FileDescription) ? info.FileDescription : info?.ProductName;
             }
             catch { }   // application lancée en administrateur : seul le nom du processus est lisible
-            if (p.ProcessName.Equals("explorer", StringComparison.OrdinalIgnoreCase)) return "Windows (Explorateur)";
+            if (p.ProcessName.Equals("explorer", StringComparison.OrdinalIgnoreCase)) return Loc.T("Hotkey.WindowsExplorer");
             return string.IsNullOrWhiteSpace(desc) ? exe : $"{desc.Trim()} ({exe})";
         }
         catch { return null; }

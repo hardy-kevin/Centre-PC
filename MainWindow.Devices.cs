@@ -75,10 +75,10 @@ public partial class MainWindow
     // ------------------------------------------------------------------ affichage
     private static (string text, string color, string glyph) StatusLook(DeviceStatus s) => s switch
     {
-        DeviceStatus.Problem => ("Problème", "#EF4444", ""),
-        DeviceStatus.Warning => ("À vérifier", "#F59E0B", ""),
-        DeviceStatus.Info => ("À savoir", "#3B82F6", ""),
-        _ => ("Fonctionne", "#10B981", "")
+        DeviceStatus.Problem => (Loc.T("Devices.Problem"), "#EF4444", ""),
+        DeviceStatus.Warning => (Loc.T("Devices.Check"), "#F59E0B", ""),
+        DeviceStatus.Info => (Loc.T("Devices.GoodKnow"), "#3B82F6", ""),
+        _ => (Loc.T("Devices.Working"), "#10B981", "")
     };
 
     /// <summary>Cartes dont les informations « à connaître » sont dépliées (le temps de la session).</summary>
@@ -98,7 +98,7 @@ public partial class MainWindow
             DevicesPanel.Children.Add(v.view);
         }
         if (_devicePending.Count > 0)
-            DevicesPanel.Children.Add(new TextBlock { Text = "Analyse en cours…", Style = (Style)FindResource("Subtle"), Margin = new Thickness(4, 6, 0, 0) });
+            DevicesPanel.Children.Add(new TextBlock { Text = Loc.T("Devices.Analyzing"), Style = (Style)FindResource("Subtle"), Margin = new Thickness(4, 6, 0, 0) });
 
         int problems = cards.Sum(c => c.Issues.Count(i => i.Level == DeviceStatus.Problem));
         int warnings = cards.Sum(c => c.Issues.Count(i => i.Level == DeviceStatus.Warning));
@@ -106,13 +106,13 @@ public partial class MainWindow
         var (_, color, glyph) = StatusLook(worst);
         DevicesSummaryIcon.Background = BrushOf(color);
         DevicesSummaryGlyph.Text = _devicePending.Count > 0 && cards.Count == 0 ? "" : glyph;
-        DevicesSummaryTitle.Text = _devicePending.Count > 0 && cards.Count == 0 ? "Analyse des périphériques…"
-            : problems + warnings == 0 ? (_devicePending.Count > 0 ? "Rien à signaler pour l'instant…" : "Tout fonctionne")
-            : (problems + warnings == 1 ? "1 point à vérifier" : $"{problems + warnings} points à vérifier");
+        DevicesSummaryTitle.Text = _devicePending.Count > 0 && cards.Count == 0 ? Loc.T("Devices.ScanningDevices")
+            : problems + warnings == 0 ? (_devicePending.Count > 0 ? Loc.T("Devices.NothingReportSoFar") : Loc.T("Devices.EverythingWorks"))
+            : (problems + warnings == 1 ? Loc.T("Devices.1ThingCheck") : Loc.F("Devices.ThingsCheck", problems + warnings));
         DevicesSummaryText.Text = _devicePending.Count > 0
-            ? "Son, réseau, écrans, disques, mémoire, imprimantes, Bluetooth… quelques secondes."
-            : problems + warnings == 0 ? "Aucun problème détecté sur vos périphériques."
-            : "Chaque point propose une correction ou indique où aller : commencez par le haut de la liste.";
+            ? Loc.T("Devices.SoundNetworkDisplaysDrives")
+            : problems + warnings == 0 ? Loc.T("Devices.NoProblemsDetectedDevices")
+            : Loc.T("Devices.EachItemOffersFix");
         UpdateDevicesBadge(problems + warnings);
         UpdateTestTiles();
     }
@@ -121,7 +121,7 @@ public partial class MainWindow
     {
         DevicesBadge.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
         DevicesBadgeText.Text = count.ToString();
-        AutomationProperties.SetName(DevicesBadgeText, count == 1 ? "1 point à vérifier" : $"{count} points à vérifier");
+        AutomationProperties.SetName(DevicesBadgeText, count == 1 ? Loc.T("Devices.1ThingCheck") : Loc.F("Devices.ThingsCheck", count));
     }
 
     private FrameworkElement DeviceCardView(DeviceCard c)
@@ -180,14 +180,14 @@ public partial class MainWindow
             foreach (var a in i.Actions) acts.Children.Add(DeviceActionButton(c.Key, a));
             if (hide != null)
             {
-                var h = SmallButton("\uE711", null, (_, _) => hide(), tip: "Ne plus afficher cette information");
+                var h = SmallButton("\uE711", null, (_, _) => hide(), tip: Loc.T("Devices.DonTShowInformation"));
                 h.Padding = new Thickness(8, 5, 8, 5);
                 acts.Children.Add(h);
             }
             Grid.SetColumn(acts, 2); row.Children.Add(acts);
             return row;
         }
-        bool IsNote(DeviceIssue i) => i.Level == DeviceStatus.Info && !i.Text.StartsWith("Corrigé par Centre PC", StringComparison.Ordinal);
+        bool IsNote(DeviceIssue i) => i.Level == DeviceStatus.Info && !i.Text.StartsWith(Loc.T("Devices.FixedCentrePc"), StringComparison.Ordinal);
         foreach (var i in c.Issues.Where(i => !IsNote(i))) panel.Children.Add(IssueRow(i, 48, null));
         var notes = c.Issues.Where(i => IsNote(i) && !Settings.Current.HiddenDeviceNotes.Contains(i.Text)).ToList();
         if (notes.Count > 0)
@@ -200,7 +200,7 @@ public partial class MainWindow
             {
                 int n = list.Children.Count;
                 toggle.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
-                ((TextBlock)((StackPanel)toggle.Content).Children[1]).Text = (n == 1 ? "1 réglage à connaître" : $"{n} réglages à connaître") + (list.Visibility == Visibility.Visible ? "  ▴" : "  ▾");
+                ((TextBlock)((StackPanel)toggle.Content).Children[1]).Text = (n == 1 ? Loc.T("Devices.1SettingKnowAbout") : Loc.F("Devices.SettingsKnowAbout", n)) + (list.Visibility == Visibility.Visible ? "  ▴" : "  ▾");
             }
             foreach (var i in notes)
             {
@@ -212,7 +212,7 @@ public partial class MainWindow
                     Settings.Save();
                     list.Children.Remove(row);
                     Label();
-                    ShowToast("Information masquée.", () =>
+                    ShowToast(Loc.T("Devices.InformationHidden"), () =>
                     {
                         Settings.Current.HiddenDeviceNotes.Remove(note.Text);
                         Settings.Save();
@@ -238,11 +238,11 @@ public partial class MainWindow
         var more = new WrapPanel { Margin = new Thickness(40, 14, 0, 0) };
         foreach (var a in c.Actions) more.Children.Add(DeviceActionButton(c.Key, a));
         if (!string.IsNullOrEmpty(c.SettingsUri))
-            more.Children.Add(DeviceActionButton(c.Key, new DeviceAction { Label = "Paramètres Windows", Glyph = "", Uri = c.SettingsUri }));
+            more.Children.Add(DeviceActionButton(c.Key, new DeviceAction { Label = Loc.T("Devices.WindowsSettings"), Glyph = "", Uri = c.SettingsUri }));
         foreach (var app in VendorApps(c.RelevantSoftware().ToArray()))
         {
             var target = app;
-            var b = SmallButton("", "Ouvrir " + app.Label, (_, _) => Launch(target), tip: "Logiciel du fabricant : réglages avancés");
+            var b = SmallButton("", Loc.F("Common.OpenName", app.Label), (_, _) => Launch(target), tip: Loc.T("Devices.ManufacturerSoftwareAdvancedSettings"));
             b.Margin = new Thickness(8, 0, 0, 8);
             more.Children.Add(b);
         }
@@ -283,14 +283,14 @@ public partial class MainWindow
         }
         sp.Children.Add(head);
         if (g.Gauges.Count == 0 && g.IsDisk)
-            sp.Children.Add(new TextBlock { Text = "Aucun lecteur avec une lettre", Style = (Style)FindResource("Subtle"), FontSize = 12, Margin = new Thickness(0, 10, 0, 0) });
+            sp.Children.Add(new TextBlock { Text = Loc.T("Devices.NoDriveLetter"), Style = (Style)FindResource("Subtle"), FontSize = 12, Margin = new Thickness(0, 10, 0, 0) });
         foreach (var x in g.Gauges)
         {
             var row = new StackPanel { Margin = new Thickness(-6, 6, -6, 0) };
             var line = new Grid { Margin = new Thickness(0, 0, 0, 4) };
             line.ColumnDefinitions.Add(new ColumnDefinition());
             line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            line.Children.Add(new TextBlock { Text = x.Label, FontSize = 12.5, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+            line.Children.Add(new TextBlock { Text = x.Label, FontSize = 12.5, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });   // nom long (traduction) : sur deux lignes plutôt que coupé
             var d = new TextBlock { Text = x.Detail, Style = (Style)FindResource("Subtle"), FontSize = 12, Margin = new Thickness(8, 0, 0, 0) };
             Grid.SetColumn(d, 1); line.Children.Add(d);
             row.Children.Add(line);
@@ -305,7 +305,7 @@ public partial class MainWindow
             if (x.Path == null) { row.Margin = new Thickness(0, 12, 0, 0); sp.Children.Add(row); continue; }
             // Lecteur : clic pour l'ouvrir, clic droit pour ses options ; survol visible
             var hit = new ClickBorder { Child = row, Padding = new Thickness(6, 6, 6, 8), Margin = new Thickness(-6, 4, -6, 0), CornerRadius = new CornerRadius(8),
-                                   Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = "Clic : ouvrir le lecteur · clic droit : plus d'options",
+                                   Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = Loc.T("Devices.ClickOpenDriveRight"),
                                    ContextMenu = DriveMenu(x) };
             row.Margin = new Thickness(0);
             hit.MouseEnter += (_, _) => hit.Background = new SolidColorBrush(Color.FromArgb(0x1A, 0x80, 0x80, 0x80));
@@ -321,14 +321,14 @@ public partial class MainWindow
             BorderBrush = g.Level is DeviceStatus.Problem or DeviceStatus.Warning ? BrushOf(GaugeColor(g.Level, color)) : (Brush)FindResource("Line"),
             Child = sp
         };
-        if (g.IsDisk) { tile.ContextMenu = DiskMenu(g); tile.ToolTip = "Clic droit : options du disque"; }
+        if (g.IsDisk) { tile.ContextMenu = DiskMenu(g); tile.ToolTip = Loc.T("Devices.RightClickDiskOptions"); }
         return tile;
     }
 
     private void OpenDrive(string path)
     {
         try { Process.Start(new ProcessStartInfo("explorer.exe", $"\"{path}\"") { UseShellExecute = true }); }
-        catch (Exception ex) { ShowToast("Impossible d'ouvrir le lecteur : " + ex.Message); }
+        catch (Exception ex) { ShowToast(Loc.T("Devices.CouldnTOpenDrive") + ex.Message); }
     }
 
     /// <summary>Options d'un lecteur : ouvrir, faire de la place, nettoyer, optimiser, vérifier, propriétés, éjecter, menu de Windows.</summary>
@@ -336,27 +336,27 @@ public partial class MainWindow
     {
         var letter = x.Path.TrimEnd('\\');
         var menu = new ContextMenu();
-        var open = MakeItem("Ouvrir", "\uE8B7", () => OpenDrive(x.Path));
+        var open = MakeItem(Loc.T("Devices.Open"), "\uE8B7", () => OpenDrive(x.Path));
         open.FontWeight = FontWeights.SemiBold;
         menu.Items.Add(open);
         menu.Items.Add(new Separator());
         if (x.IsSystem)
-            menu.Items.Add(MakeItem("Voir ce qui prend de la place", "\uEDA2", () => OpenTarget("ms-settings:storagesense")));
-        menu.Items.Add(MakeItem("Nettoyer les fichiers inutiles", "\uE74D", () => OpenTarget($"cleanmgr.exe /d {letter[0]}")));
-        menu.Items.Add(MakeItem("Optimiser le lecteur", "\uE9D9", () => OpenTarget("dfrgui.exe")));
-        menu.Items.Add(MakeItem("Rechercher des erreurs", "\uE9F5", () => _ = CheckDriveAsync(letter)));
-        menu.Items.Add(MakeItem("Tester la vitesse", "\uE916", () => OpenDeviceTest("disk")));
+            menu.Items.Add(MakeItem(Loc.T("Devices.SeeWhatTakesUp"), "\uEDA2", () => OpenTarget("ms-settings:storagesense")));
+        menu.Items.Add(MakeItem(Loc.T("Devices.CleanUpUnnecessaryFiles"), "\uE74D", () => OpenTarget($"cleanmgr.exe /d {letter[0]}")));
+        menu.Items.Add(MakeItem(Loc.T("Devices.OptimizeDrive"), "\uE9D9", () => OpenTarget("dfrgui.exe")));
+        menu.Items.Add(MakeItem(Loc.T("Devices.CheckErrors"), "\uE9F5", () => _ = CheckDriveAsync(letter)));
+        menu.Items.Add(MakeItem(Loc.T("Devices.TestSpeed"), "\uE916", () => OpenDeviceTest("disk")));
         if (x.External)
-            menu.Items.Add(MakeItem("Éjecter en toute sécurité", "\uE7E8", () => EjectDrive(x.Path)));
+            menu.Items.Add(MakeItem(Loc.T("Devices.SafelyEject"), "\uE7E8", () => EjectDrive(x.Path)));
         menu.Items.Add(new Separator());
-        menu.Items.Add(MakeItem("Propriétés", "\uE946", () =>
+        menu.Items.Add(MakeItem(Loc.T("Devices.Properties"), "\uE946", () =>
         {
-            if (!SHObjectProperties(new System.Windows.Interop.WindowInteropHelper(this).Handle, 2, x.Path, null)) ShowToast("Impossible d'ouvrir les propriétés.");
+            if (!SHObjectProperties(new System.Windows.Interop.WindowInteropHelper(this).Handle, 2, x.Path, null)) ShowToast(Loc.T("Devices.CouldnTOpenProperties"));
         }));
-        menu.Items.Add(MakeItem("Plus d'options (menu de Windows)", "\uE712", () =>
+        menu.Items.Add(MakeItem(Loc.T("Devices.MoreOptionsWindowsMenu"), "\uE712", () =>
         {
             var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
-            if (!ShellMenu.Show(x.Path, hwnd)) ShowToast("Windows ne propose pas d'autres options pour ce lecteur.");
+            if (!ShellMenu.Show(x.Path, hwnd)) ShowToast(Loc.T("Devices.WindowsOffersNoOther"));
         }));
         return menu;
     }
@@ -368,13 +368,13 @@ public partial class MainWindow
         foreach (var x in g.Gauges.Where(x => x.Path != null))
         {
             var p = x.Path;
-            menu.Items.Add(MakeItem("Ouvrir " + x.Label.Replace(" · Windows", ""), "\uE8B7", () => OpenDrive(p)));
+            menu.Items.Add(MakeItem(Loc.F("Common.OpenName", x.Label.Replace(" · Windows", "")), "\uE8B7", () => OpenDrive(p)));
         }
         if (menu.Items.Count > 0) menu.Items.Add(new Separator());
-        menu.Items.Add(MakeItem("Tester la vitesse", "\uE916", () => OpenDeviceTest("disk")));
-        menu.Items.Add(MakeItem("Gestion des disques (Windows)", "\uEDA2", () => OpenTarget("diskmgmt.msc")));
+        menu.Items.Add(MakeItem(Loc.T("Devices.TestSpeed"), "\uE916", () => OpenDeviceTest("disk")));
+        menu.Items.Add(MakeItem(Loc.T("Devices.DiskManagementWindows"), "\uEDA2", () => OpenTarget("diskmgmt.msc")));
         if (g.External && g.Gauges.FirstOrDefault(x => x.Path != null) is { } first)
-            menu.Items.Add(MakeItem("Éjecter en toute sécurité", "\uE7E8", () => EjectDrive(first.Path)));
+            menu.Items.Add(MakeItem(Loc.T("Devices.SafelyEject"), "\uE7E8", () => EjectDrive(first.Path)));
         return menu;
     }
 
@@ -384,12 +384,12 @@ public partial class MainWindow
         try
         {
             var p = Process.Start(new ProcessStartInfo(Native.SystemTool("cmd.exe"), $"/c chkdsk {letter} /scan & echo. & pause") { UseShellExecute = true, Verb = "runas" });
-            ShowToast($"Vérification de {letter} en cours dans la fenêtre ouverte : elle ne modifie rien.");
+            ShowToast(Loc.F("Devices.CheckingOpenWindowDoesn", letter));
             if (p != null) await p.WaitForExitAsync();
             await RescanDeviceAsync("storage");
         }
-        catch (System.ComponentModel.Win32Exception) { ShowToast("Vérification annulée : Windows demande l'autorisation administrateur."); }
-        catch (Exception ex) { ShowToast("Impossible : " + ex.Message); }
+        catch (System.ComponentModel.Win32Exception) { ShowToast(Loc.T("Devices.CheckCanceledWindowsAsking")); }
+        catch (Exception ex) { ShowToast(Loc.T("Devices.Failed") + ex.Message); }
     }
 
     /// <summary>Éjection propre (comme « Éjecter » dans l'Explorateur), puis mise à jour de la carte.</summary>
@@ -399,12 +399,12 @@ public partial class MainWindow
         {
             dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application"));
             dynamic item = shell.NameSpace(17).ParseName(path.TrimEnd('\\'));   // 17 : Ce PC
-            if (item == null) { ShowToast("Ce lecteur ne peut pas être éjecté d'ici : utilisez l'icône près de l'horloge."); return; }
+            if (item == null) { ShowToast(Loc.T("Devices.DriveTEjectedHere")); return; }
             item.InvokeVerb("Eject");
-            ShowToast("Éjection demandée : attendez que Windows confirme avant de débrancher.");
+            ShowToast(Loc.T("Devices.EjectionRequestedWaitWindows"));
             _ = Task.Delay(2500).ContinueWith(_ => Dispatcher.Invoke(() => _ = RescanDeviceAsync("storage")));
         }
-        catch (Exception ex) { ShowToast("Impossible d'éjecter : " + ex.Message); }
+        catch (Exception ex) { ShowToast(Loc.T("Devices.CouldnTEject") + ex.Message); }
     }
 
     [System.Runtime.InteropServices.DllImport("shell32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
@@ -455,6 +455,6 @@ public partial class MainWindow
             psi.UseShellExecute = true;
             Process.Start(psi);
         }
-        catch (Exception ex) { ShowToast("Impossible d'ouvrir : " + ex.Message); }
+        catch (Exception ex) { ShowToast(Loc.T("Devices.CouldnTOpen") + ex.Message); }
     }
 }

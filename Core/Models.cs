@@ -37,14 +37,16 @@ public class AppItem : Observable
     private ItemLocation _location;
     public ItemLocation Location { get => _location; set { if (Set(ref _location, value)) { Raise(nameof(OnDesktop)); Raise(nameof(StateText)); } } }
     public bool OnDesktop => Location is ItemLocation.Desktop or ItemLocation.PublicDesktop;
-    public string StateText => OnDesktop ? "Sur le bureau" : "Rangé";
+    public string StateText => OnDesktop ? Loc.T("Models.Desktop") : Loc.T("Models.PutAway");
 
     private string _theme;
     public string Theme
     {
         get => _theme;
-        set { if (Set(ref _theme, value)) { Raise(nameof(ThemeOrder)); Raise(nameof(ThemeBrush)); } }
+        set { if (Set(ref _theme, value)) { Raise(nameof(ThemeOrder)); Raise(nameof(ThemeBrush)); Raise(nameof(ThemeLabel)); } }
     }
+    /// <summary>Nom affiché de la catégorie (Theme reste l'identifiant).</summary>
+    public string ThemeLabel => Settings.DisplayName(Theme);
     public int ThemeOrder => Settings.Order(Theme);
     public Brush ThemeBrush => Settings.BrushOf(Theme);
 
@@ -83,13 +85,13 @@ public class AppItem : Observable
     /// <summary>Application retirée ou plus mise à jour par son éditeur (voir ObsoleteApps).</summary>
     public ObsoleteInfo Obsolete { get; set; }
     public bool IsObsolete => Obsolete != null;
-    public string ObsoleteTip => Obsolete == null ? null : $"Application obsolète : {Obsolete.Reason}";
+    public string ObsoleteTip => Obsolete == null ? null : Loc.F("Models.OutdatedApp", Obsolete.Reason);
 }
 
 public class WingetUpdate : Observable
 {
     /// <summary>Texte annoncé par les lecteurs d'écran pour cet élément de liste.</summary>
-    public override string ToString() => $"{Name}, {Version} vers {Available}";
+    public override string ToString() => Loc.F("Models.UpdateSpoken", Name, Version, Available);
 
     public string Name { get; set; }
     public string Id { get; set; }
@@ -147,7 +149,7 @@ public class DriverUpdate : Observable
             return $"{V(CurrentVersion, CurrentDate)}  →  {V(NewVersion, NewDate)}";
         }
     }
-    public string Note => ManagedBy != null ? $"Géré par {ManagedBy}" : IsFirmware ? "Firmware : à installer uniquement sur recommandation du fabricant" : "";
+    public string Note => ManagedBy != null ? Loc.F("Models.Managed", ManagedBy) : IsFirmware ? Loc.T("Models.FirmwareInstallOnlyIf") : "";
     public Visibility NoteVisibility => string.IsNullOrEmpty(Note) ? Visibility.Collapsed : Visibility.Visible;
 }
 
@@ -173,18 +175,20 @@ public class WuUpdate
     public bool Ignored { get; set; }
     public string IgnoredBy { get; set; }
     public string Size { get; set; }
-    public string Kind => Ignored ? $"Ignoré (géré par {IgnoredBy ?? "le fabricant"})" : IsDriver ? "Pilote" : "Windows";
+    public string Kind => Ignored ? Loc.F("Models.IgnoredBy", IgnoredBy ?? Loc.T("Models.TheManufacturer")) : IsDriver ? Loc.T("Models.Driver") : "Windows";
 }
 
 public class StepItem : Observable
 {
     /// <summary>Texte annoncé par les lecteurs d'écran pour cet élément de liste.</summary>
-    public override string ToString() => string.IsNullOrEmpty(Detail) ? $"{Title}, {Status}" : $"{Title}, {Status}, {Detail}";
+    public override string ToString() => string.IsNullOrEmpty(Detail) ? $"{Title}, {StatusText}" : $"{Title}, {StatusText}, {Detail}";
 
     public string Key { get; set; }
     public string Title { get; set; }
     private string _status = "En attente";
-    public string Status { get => _status; set { if (Set(ref _status, value)) { Raise(nameof(Glyph)); Raise(nameof(StatusBrush)); } } }
+    /// <summary>État interne (codes en français, aussi écrits par Scripts\maj.ps1) ; affiché par <see cref="StatusText"/>.</summary>
+    public string Status { get => _status; set { if (Set(ref _status, value)) { Raise(nameof(Glyph)); Raise(nameof(StatusBrush)); Raise(nameof(StatusText)); } } }
+    public string StatusText => Loc.Status(Status);
     private string _detail = "";
     public string Detail { get => _detail; set => Set(ref _detail, value); }
     public string Glyph => Status switch
@@ -229,9 +233,11 @@ public class ReportAction
 public class ThemeGroup
 {
     /// <summary>Texte annoncé par les lecteurs d'écran pour cet élément de liste.</summary>
-    public override string ToString() => $"{Name}, {Count} application(s)";
+    public override string ToString() => Label + ", " + Loc.Plural("Models.AppCount", Count);
 
     public string Name { get; set; }
+    /// <summary>Nom affiché (Name reste l'identifiant de la catégorie).</summary>
+    public string Label => Settings.DisplayName(Name);
     public List<AppItem> Items { get; set; }
     public int Count => Items.Count;
     public Brush Brush => Settings.BrushOf(Name);
@@ -260,9 +266,10 @@ public class ChoiceRow
 public class ThemeRow
 {
     /// <summary>Texte annoncé par les lecteurs d'écran pour cet élément de liste.</summary>
-    public override string ToString() => string.IsNullOrEmpty(Detail) ? Name : $"{Name}, {Detail}";
+    public override string ToString() => string.IsNullOrEmpty(Detail) ? Label : $"{Label}, {Detail}";
 
     public string Name { get; set; }
+    public string Label => Settings.DisplayName(Name);
     public string Glyph { get; set; }
     public Brush Brush { get; set; }
     public string Detail { get; set; }
@@ -306,17 +313,17 @@ public class ManagedAppRow : Observable
         get
         {
             var parts = new List<string>();
-            if (App.Obsolete != null) parts.Add($"{App.Obsolete.Reason} Remplacement conseillé : {App.Obsolete.Replacement}.");
-            else parts.Add(App.Theme);
-            if (App.IsSuite) parts.Add($"{App.Members.Count} applications : " + string.Join(", ", App.Members.Select(m => m.Name)));
-            if (_plan == null) parts.Add("Recherche du programme de désinstallation…");
+            if (App.Obsolete != null) parts.Add(Loc.F("Models.RecommendedReplacement", App.Obsolete.Reason, App.Obsolete.Replacement));
+            else parts.Add(App.ThemeLabel);
+            if (App.IsSuite) parts.Add(Loc.F("Models.SuiteMembers", App.Members.Count, string.Join(", ", App.Members.Select(m => m.Name))));
+            if (_plan == null) parts.Add(Loc.T("Models.LookingUninstaller"));
             else if (!_plan.CanUninstall) parts.Add(_plan.Reason);
             else if (_plan.Kind == UninstallKind.Program && !string.Equals(_plan.Entry.DisplayName, App.Name, StringComparison.CurrentCultureIgnoreCase))
-                parts.Add("Programme : " + _plan.Entry.DisplayName);
+                parts.Add(Loc.T("Models.Program") + _plan.Entry.DisplayName);
             return string.Join(" · ", parts.Where(p => !string.IsNullOrEmpty(p)));
         }
     }
 
     public bool CanAct => !_busy && !_done && _plan?.CanUninstall == true;
-    public string ActionText => _done ? "Désinstallée" : _busy ? "En cours…" : _plan == null ? "…" : _plan.CanUninstall ? "Désinstaller" : "Non disponible";
+    public string ActionText => _done ? Loc.T("Models.Uninstalled") : _busy ? Loc.T("Models.Progress") : _plan == null ? "…" : _plan.CanUninstall ? Loc.T("Models.Uninstall") : Loc.T("Models.NotAvailable");
 }

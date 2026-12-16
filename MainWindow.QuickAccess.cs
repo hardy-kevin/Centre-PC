@@ -43,7 +43,7 @@ public partial class MainWindow
                 var hk = CurrentHotkey;
                 bool ok = _tray.SetHotkey(hk);
                 _launcher.HotkeyLabel = ok && !hk.IsNone ? hk.Label : null;
-                if (!ok) ShowToast($"Le raccourci {hk.Label} est déjà utilisé par une autre application : choisissez-en un autre dans Réglages.");
+                if (!ok) ShowToast(Loc.F("QuickAccess.ShortcutAlreadyUsedAnother", hk.Label));
             }
             catch (Exception ex) { Log.Error("Accès rapide", ex); }
         }
@@ -140,8 +140,8 @@ public partial class MainWindow
             if (!Settings.Current.TrayHintShown)
             {
                 var hk = _launcher?.HotkeyLabel;
-                _tray.ShowBalloon("Centre PC reste disponible ici",
-                    "Cliquez sur cette icône" + (hk != null ? $" ou appuyez sur {hk}" : "") + " pour ouvrir vos applications. Clic droit › Quitter pour l'arrêter.");
+                _tray.ShowBalloon(Loc.T("QuickAccess.CentrePcStillAvailable"),
+                    Loc.T("QuickAccess.ClickIcon") + (hk != null ? Loc.F("QuickAccess.Press", hk) : "") + Loc.T("QuickAccess.OpenAppsRightClick"));
                 Settings.Current.TrayHintShown = true;
                 Settings.Save();
             }
@@ -218,20 +218,26 @@ public partial class MainWindow
         _offerStartupOnly = cfg.QuickAccessAsked;
         if (_offerStartupOnly && (!cfg.QuickAccess || cfg.StartWithWindows || cfg.StartupAsked || !CanStartWithWindows)) return;
         if (!_offerStartupOnly) ProposeFreeHotkey();
+        FillQuickOffer();
+        _launchScreen = true;
+        QuickOfferOverlay.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>Textes de la proposition d'accès rapide (aussi utilisé par la photographie des écrans, sans rien régler).</summary>
+    private void FillQuickOffer()
+    {
         var hk = CurrentHotkey;
-        QuickOfferBadge.Text = _offerStartupOnly ? "Nouveau" : "Accès rapide";
-        QuickOfferTitle.Text = _offerStartupOnly ? "Votre lanceur, prêt dès l'allumage du PC" : "Centre PC, toujours à portée de main";
+        QuickOfferBadge.Text = _offerStartupOnly ? Loc.T("QuickAccess.New") : Loc.T("QuickAccess.QuickAccess");
+        QuickOfferTitle.Text = _offerStartupOnly ? Loc.T("QuickAccess.LauncherReadySoonPc") : Loc.T("QuickAccess.CentrePcAlwaysHand");
         QuickOfferText.Text = _offerStartupOnly
-            ? "Centre PC peut démarrer avec Windows, sans fenêtre : votre raccourci fonctionne dès l'ouverture de session."
-            : "Inutile de garder une fenêtre ouverte : un raccourci suffit pour lancer n'importe quelle application.";
+            ? Loc.T("QuickAccess.CentrePcStartWindows")
+            : Loc.T("QuickAccess.NoNeedKeepWindow");
         FillKeyCaps(QuickOfferKeys, hk);
         QuickOfferStartupRow.Visibility = CanStartWithWindows ? Visibility.Visible : Visibility.Collapsed;
         QuickOfferStartup.IsChecked = true;
         QuickOfferStartup.Visibility = _offerStartupOnly ? Visibility.Collapsed : Visibility.Visible;   // décision portée par le bouton
-        QuickOfferYesButton.Content = _offerStartupOnly ? "Démarrer avec Windows" : "Activer";
-        QuickOfferNoButton.Content = _offerStartupOnly ? "Non merci" : "Plus tard dans les Réglages";
-        _launchScreen = true;
-        QuickOfferOverlay.Visibility = Visibility.Visible;
+        QuickOfferYesButton.Content = _offerStartupOnly ? Loc.T("QuickAccess.StartWindows") : Loc.T("QuickAccess.Turn");
+        QuickOfferNoButton.Content = _offerStartupOnly ? Loc.T("QuickAccess.NoThanks") : Loc.T("QuickAccess.LaterSettings");
     }
 
     private void QuickOfferYes_Click(object sender, RoutedEventArgs e)
@@ -247,10 +253,10 @@ public partial class MainWindow
         InitQuickAccessSettings();
         var hk = _launcher?.HotkeyLabel;
         ShowToast(cfg.StartWithWindows
-            ? "C'est prêt : au prochain démarrage, seule l'icône apparaîtra près de l'horloge" + (hk != null ? $". Essayez dès maintenant {hk}." : ".")
-            : "Accès rapide activé" + (hk != null ? $" : essayez {hk}." : " : cliquez sur l'icône près de l'horloge."));
+            ? Loc.T("QuickAccess.AllSetNextTime") + (hk != null ? Loc.F("QuickAccess.TryRightNow", hk) : ".")
+            : Loc.T("QuickAccess.QuickAccessTurned") + (hk != null ? Loc.F("QuickAccess.TryHotkey", hk) : Loc.T("QuickAccess.ClickIconNotificationArea")));
         // Montrer où Centre PC se trouve désormais
-        _tray?.ShowBalloon("Centre PC est ici", (hk != null ? $"{hk} ouvre le lanceur. " : "") + "Clic sur cette icône : lanceur ; clic droit : ouvrir Centre PC ou quitter.");
+        _tray?.ShowBalloon(Loc.T("QuickAccess.CentrePcHere"), (hk != null ? Loc.F("QuickAccess.OpensLauncher", hk) : "") + Loc.T("QuickAccess.ClickIconLauncherRight"));
     }
 
     private void QuickOfferNo_Click(object sender, RoutedEventArgs e)
@@ -259,7 +265,7 @@ public partial class MainWindow
         if (_offerStartupOnly) cfg.StartupAsked = true; else cfg.QuickAccessAsked = true;
         Settings.Save();
         QuickOfferOverlay.Visibility = Visibility.Collapsed;
-        ShowToast("D'accord. Vous pourrez l'activer à tout moment dans Réglages › Accès rapide.");
+        ShowToast(Loc.T("QuickAccess.OkTurnAnyTime"));
     }
 
     // ------------------------------------------------------------------ Réglages : raccourci, conflits
@@ -275,7 +281,7 @@ public partial class MainWindow
         bool canStartup = CanStartWithWindows;
         StartWithWindowsCheck.IsChecked = cfg.StartWithWindows;
         StartWithWindowsCheck.IsEnabled = cfg.QuickAccess && canStartup;
-        StartWithWindowsCheck.ToolTip = canStartup ? null : "Disponible dans la version installée de Centre PC";
+        StartWithWindowsCheck.ToolTip = canStartup ? null : Loc.T("QuickAccess.AvailableInstalledVersionCentre");
         QuickOptions.IsEnabled = cfg.QuickAccess;
         QuickOptions.Opacity = cfg.QuickAccess ? 1 : 0.5;
         _quickInit = false;
@@ -303,9 +309,9 @@ public partial class MainWindow
         var custom = new Grid { Margin = new Thickness(0, 10, 0, 0) };
         custom.ColumnDefinitions.Add(new ColumnDefinition());
         custom.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        custom.Children.Add(new TextBlock { Text = "Un autre raccourci ? Cliquez sur « Enregistrer… », puis appuyez sur la combinaison voulue.",
+        custom.Children.Add(new TextBlock { Text = Loc.T("QuickAccess.AnotherShortcutClickRecord"),
                                             Style = (Style)FindResource("Subtle"), FontSize = 12.5, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
-        _captureButton = new Button { Style = (Style)FindResource("BaseButton"), Content = "Enregistrer…", Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(12, 0, 0, 0) };
+        _captureButton = new Button { Style = (Style)FindResource("BaseButton"), Content = Loc.T("QuickAccess.RecordShortcut"), Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(12, 0, 0, 0) };
         _captureButton.Click += (_, _) => StartCapture();
         _captureButton.PreviewKeyDown += Capture_KeyDown;
         _captureButton.LostKeyboardFocus += (_, _) => StopCapture();
@@ -317,8 +323,8 @@ public partial class MainWindow
         if (freed > 0)
             QuickHotkeys.Children.Add(new TextBlock
             {
-                Text = $"Réglages d'autres applications modifiés pour ce raccourci : {string.Join(", ", Settings.Current.HotkeyBackups.Select(b => b.App).Distinct())}. "
-                     + "Ils seront remis à l'identique si vous changez de raccourci ou désactivez l'accès rapide.",
+                Text = Loc.F("QuickAccess.OtherAppsChanged", string.Join(", ", Settings.Current.HotkeyBackups.Select(b => b.App).Distinct())) + " "
+                     + Loc.T("QuickAccess.TheyWillRestoredExactly"),
                 Style = (Style)FindResource("Subtle"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0)
             });
     }
@@ -351,16 +357,16 @@ public partial class MainWindow
         Grid.SetColumn(name, 1); grid.Children.Add(name);
         var state = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         state.Children.Add(new TextBlock { Text = glyph, Style = (Style)FindResource("Glyph"), FontSize = 12, Foreground = brush, VerticalAlignment = VerticalAlignment.Center });
-        var status = new TextBlock { Text = selected && check.State is HotkeyState.Free or HotkeyState.Note ? "Utilisé par Centre PC" + (check.State == HotkeyState.Note ? " · " + check.Text : "") : check.Text,
+        var status = new TextBlock { Text = selected && check.State is HotkeyState.Free or HotkeyState.Note ? Loc.T("QuickAccess.UsedCentrePc") + (check.State == HotkeyState.Note ? " · " + check.Text : "") : check.Text,
                                      Foreground = brush, FontSize = 12.5, Margin = new Thickness(8, 0, 0, 0), TextWrapping = TextWrapping.Wrap, MaxWidth = 460 };
         state.Children.Add(status);
         Grid.SetColumn(state, 2); grid.Children.Add(state);
         if (check.UnknownOwner)
         {
             // Propriétaire inconnu : l'utilisateur peut le faire identifier en déclenchant le raccourci
-            var identify = new Button { Style = (Style)FindResource("BaseButton"), Content = "Identifier…", Padding = new Thickness(12, 4, 12, 4), Cursor = Cursors.Hand,
+            var identify = new Button { Style = (Style)FindResource("BaseButton"), Content = Loc.T("QuickAccess.Identify"), Padding = new Thickness(12, 4, 12, 4), Cursor = Cursors.Hand,
                                         Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
-                                        ToolTip = "Vérifie qui utilise ce raccourci en le déclenchant : l'action de l'autre application se produit normalement" };
+                                        ToolTip = Loc.T("QuickAccess.ChecksWhoUsesShortcut") };
             identify.Click += (_, _) => IdentifyHotkey(k, status, identify);
             Grid.SetColumn(identify, 3); grid.Children.Add(identify);
         }
@@ -370,7 +376,7 @@ public partial class MainWindow
             Padding = new Thickness(12, 8, 12, 8), CornerRadius = new CornerRadius(10), Margin = new Thickness(0, 0, 0, 2), Child = grid,
             Background = selected ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(0x30, 0x7C, 0x5C, 0xFF)) : System.Windows.Media.Brushes.Transparent,
             Cursor = blocked ? Cursors.No : Cursors.Hand, Opacity = blocked && !check.UnknownOwner ? 0.55 : 1,
-            ToolTip = blocked ? check.Text + " : ce raccourci n'est pas proposé." : null
+            ToolTip = blocked ? check.Text + Loc.T("QuickAccess.ShortcutNotOffered") : null
         };
         if (!blocked && !selected) row.MouseLeftButtonUp += (_, _) => ChooseHotkey(k);
         else row.Focusable = false;   // rien à faire sur cette ligne : le clavier passe à la suivante
@@ -383,22 +389,22 @@ public partial class MainWindow
     /// </summary>
     private async void IdentifyHotkey(HotkeyCombo k, TextBlock status, Button button)
     {
-        if (MessageBox.Show($"Pour savoir quelle application utilise {k.Label}, Centre PC vérifie en déclenchant ce raccourci.\n\n"
-                            + $"Après « OK », appuyez sur {k.Label}. L'action de l'autre application va se produire normalement "
-                            + "(ouverture d'une fenêtre, capture, micro coupé…). Centre PC regarde seulement quelle fenêtre réagit, sans rien modifier.",
-                            "Centre PC · vérification du raccourci", MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK) return;
+        if (MessageBox.Show(Loc.F("QuickAccess.FindOutWhichApp", k.Label)
+                            + Loc.F("QuickAccess.OkPressOtherApp", k.Label)
+                            + Loc.T("QuickAccess.WindowOpeningScreenshotMicrophone"),
+                            Loc.T("QuickAccess.CentrePcShortcutCheck"), MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK) return;
         button.IsEnabled = false;
-        status.Text = $"Vérification en cours : appuyez maintenant sur {k.Label} (l'action va se déclencher)…";
+        status.Text = Loc.F("QuickAccess.CheckingPressNowAction", k.Label);
         status.Foreground = (System.Windows.Media.Brush)FindResource("Accent");
         var (pressed, app) = await HotkeyProbe.IdentifyAsync(k);
         ShowMainWindow();   // l'autre application a pu passer devant : on revient montrer le résultat
-        if (!pressed) ShowToast($"{k.Label} n'a pas été pressé : vérification annulée.");
-        else if (app == null) ShowToast($"Aucune fenêtre n'a réagi à {k.Label} : l'application qui l'utilise agit en arrière-plan (micro, capture…) et ne peut pas être nommée.");
+        if (!pressed) ShowToast(Loc.F("QuickAccess.WasNotPressedCheck", k.Label));
+        else if (app == null) ShowToast(Loc.F("QuickAccess.NoWindowReactedApp", k.Label));
         else
         {
             Settings.Current.HotkeyIdentified[k.Serialize()] = app;
             Settings.Save();
-            ShowToast($"{k.Label} est utilisé par {app}.");
+            ShowToast(Loc.F("QuickAccess.Used", k.Label, app));
         }
         BuildHotkeyList();
     }
@@ -423,21 +429,21 @@ public partial class MainWindow
                 BuildHotkeyList();
                 return;
             case HotkeyState.LikelyUsed:
-                if (MessageBox.Show($"{k.Label} : {check.Text}.\n\nCentre PC ne peut pas modifier le réglage de cette application. Utiliser ce raccourci quand même ?",
-                                    "Centre PC", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+                if (MessageBox.Show(Loc.F("QuickAccess.NNcentrePcT", k.Label, check.Text),
+                                    Loc.T("App.Name"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
                 { BuildHotkeyList(); return; }
                 break;
             case HotkeyState.Freeable:
                 var apps = string.Join(", ", check.Owners.Select(o => o.App).Distinct());
                 bool restarts = check.Owners.Any(o => o.Processes.Length > 0);
-                if (MessageBox.Show($"{k.Label} est utilisé par {apps}.\n\nLibérer ce raccourci pour Centre PC ? {apps} recevra un autre raccourci libre"
-                                    + (restarts ? " et sera redémarré" : "") + ".\n\nSon réglage d'origine est sauvegardé : il sera remis automatiquement si vous "
-                                    + "choisissez un autre raccourci, désactivez l'accès rapide ou désinstallez Centre PC.",
-                                    "Centre PC", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+                if (MessageBox.Show(Loc.F("QuickAccess.UsedNNfreeShortcut", k.Label, apps, apps)
+                                    + (restarts ? Loc.T("QuickAccess.WillRestarted") : "") + Loc.T("QuickAccess.NNitsOriginalSetting")
+                                    + Loc.T("QuickAccess.ChooseAnotherShortcutTurn"),
+                                    Loc.T("App.Name"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
                 { BuildHotkeyList(); return; }
                 var (changes, error) = HotkeyConflicts.Free(check, k, scanned);
-                if (error != null) { ShowToast("Impossible de libérer ce raccourci : " + error); BuildHotkeyList(); return; }
-                done = string.Join(" · ", changes.Select(c => $"{c.app} utilise maintenant {c.now.Label}"));
+                if (error != null) { ShowToast(Loc.T("QuickAccess.CouldnTFreeShortcut") + error); BuildHotkeyList(); return; }
+                done = string.Join(" · ", changes.Select(c => Loc.F("QuickAccess.NowUses", c.app, c.now.Label)));
                 break;
         }
         Settings.Current.QuickAccessHotkey = k.Serialize();
@@ -449,9 +455,9 @@ public partial class MainWindow
         // L'ancien raccourci est rendu : l'application à qui il revient ne le reprend qu'à son prochain démarrage
         var previousOwner = current.IsNone ? null : HotkeyConflicts.KnownDefaultOwner(current, InstalledNames());
         if (previousOwner != null)
-            done = (done != null ? done + ". " : "") + $"{current.Label} est libre : redémarrez {previousOwner.Split(' ')[0]} pour qu'il le récupère";
-        ShowToast((k.IsNone ? "Aucun raccourci : le lanceur s'ouvre depuis l'icône près de l'horloge" : $"Raccourci : {k.Label}")
-                  + (done != null ? ". " + done : restored > 0 ? ". Réglage d'origine remis dans l'autre application." : ""));
+            done = (done != null ? done + ". " : "") + Loc.F("QuickAccess.FreeRestartSoGets", current.Label, previousOwner.Split(' ')[0]);
+        ShowToast((k.IsNone ? Loc.T("QuickAccess.NoShortcutLauncherOpens") : Loc.F("QuickAccess.ShortcutN", k.Label))
+                  + (done != null ? ". " + done : restored > 0 ? Loc.T("QuickAccess.OriginalSettingRestoredOther") : ""));
     }
 
     // ------------------------------------------------------------------ saisie d'un raccourci au clavier
@@ -459,7 +465,7 @@ public partial class MainWindow
     {
         _capturing = true;
         _tray?.PauseHotkey(true, CurrentHotkey);   // le raccourci actuel ne doit pas ouvrir le lanceur pendant la saisie
-        _captureButton.Content = "Appuyez sur la combinaison… (Échap : annuler)";
+        _captureButton.Content = Loc.T("QuickAccess.PressKeyCombinationEsc");
         _captureButton.Focus();
     }
 
@@ -468,7 +474,7 @@ public partial class MainWindow
         if (!_capturing) return;
         _capturing = false;
         _tray?.PauseHotkey(false, CurrentHotkey);
-        if (_captureButton != null) _captureButton.Content = "Enregistrer…";
+        if (_captureButton != null) _captureButton.Content = Loc.T("QuickAccess.Record");
     }
 
     private void Capture_KeyDown(object sender, KeyEventArgs e)
@@ -482,10 +488,10 @@ public partial class MainWindow
         {
             // Seules des touches de modification sont enfoncées : on les montre en attendant la touche
             var mods = new List<string>();
-            if (Keyboard.Modifiers.HasFlag(ModifierKeys.Windows)) mods.Add("Windows");
-            if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) mods.Add("Ctrl");
-            if (Keyboard.Modifiers.HasFlag(ModifierKeys.Alt)) mods.Add("Alt");
-            if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) mods.Add("Maj");
+            if (Keyboard.Modifiers.HasFlag(ModifierKeys.Windows)) mods.Add(Loc.T("QuickAccess.Windows"));
+            if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) mods.Add(Loc.T("QuickAccess.Ctrl"));
+            if (Keyboard.Modifiers.HasFlag(ModifierKeys.Alt)) mods.Add(Loc.T("QuickAccess.Alt"));
+            if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) mods.Add(Loc.T("QuickAccess.Shift"));
             _captureButton.Content = string.Join(" + ", mods) + " + …";
             return;
         }
@@ -501,7 +507,7 @@ public partial class MainWindow
         Settings.Save();
         // Accès rapide désactivé : les autres applications retrouvent leurs raccourcis d'origine
         if (!Settings.Current.QuickAccess && HotkeyConflicts.RestoreAll() > 0)
-            ShowToast("Réglages d'origine remis dans les applications dont le raccourci avait été libéré.");
+            ShowToast(Loc.T("QuickAccess.OriginalSettingsRestoredApps"));
         ApplyQuickAccess();
         InitQuickAccessSettings();
     }

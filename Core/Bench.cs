@@ -37,7 +37,7 @@ public sealed class CpuLoad : IDisposable
         _pin = pin;
         for (int i = 0; i < threads; i++)
         {
-            var t = new Thread(Work) { IsBackground = true, Priority = pin >= 0 ? ThreadPriority.Normal : ThreadPriority.BelowNormal, Name = "Test processeur " + i };
+            var t = new Thread(Work) { IsBackground = true, Priority = pin >= 0 ? ThreadPriority.Normal : ThreadPriority.BelowNormal, Name = Loc.T("CoreBench.ProcessorTest") + i };
             _threads.Add(t);
             t.Start();
         }
@@ -77,11 +77,11 @@ public sealed class CpuLoad : IDisposable
                 switch (round++ % 3)
                 {
                     case 0:
-                        if (Fma(1.0001f) != Reference) Error("calcul en virgule flottante");
+                        if (Fma(1.0001f) != Reference) Error(Loc.T("CoreBench.FloatingPointCalculation"));
                         Interlocked.Add(ref _flops, FmaFlops);
                         break;
                     case 1:
-                        if (!SHA256.HashData(Data).AsSpan().SequenceEqual(HashReference)) Error("hachage SHA-256");
+                        if (!SHA256.HashData(Data).AsSpan().SequenceEqual(HashReference)) Error(Loc.T("CoreBench.Sha256Hashing"));
                         Interlocked.Add(ref _hashBytes, Data.Length);
                         break;
                     default:
@@ -196,7 +196,7 @@ void main(uint3 id : SV_DispatchThreadID)
     public GpuLoad(Gpu.Adapter adapter)
     {
         Name = adapter.Name;
-        _thread = new Thread(() => Work(adapter)) { IsBackground = true, Name = "Test carte graphique" };
+        _thread = new Thread(() => Work(adapter)) { IsBackground = true, Name = Loc.T("CoreBench.GraphicsCardTest") };
         _thread.Start();
     }
 
@@ -208,32 +208,32 @@ void main(uint3 id : SV_DispatchThreadID)
         try
         {
             adapter = native.FirstOrDefault(a => a.Luid == target.Luid)?.Native ?? IntPtr.Zero;
-            if (adapter == IntPtr.Zero) { Failure = "carte graphique introuvable"; return; }
+            if (adapter == IntPtr.Zero) { Failure = Loc.T("CoreBench.GraphicsCardNotFound"); return; }
             if (D3D11CreateDevice(adapter, 0, IntPtr.Zero, 0, null, 0, 7, out device, out var level, out ctx) != 0 || level < 0xb000)
-            { Failure = "Direct3D 11 indisponible sur cette carte"; return; }
+            { Failure = Loc.T("CoreBench.Direct3d11UnavailableCard"); return; }
 
             // Programme de calcul
             var src = Encoding.ASCII.GetBytes(Shader.Replace("ITER", Iterations.ToString()));
             if (D3DCompile(src, (UIntPtr)src.Length, "test", IntPtr.Zero, IntPtr.Zero, "main", "cs_5_0", 1 << 15, 0, out code, out var errors) != 0)
             {
-                Failure = "compilation du programme de test impossible";
+                Failure = Loc.T("CoreBench.CouldnTCompileTest");
                 Com.Release(errors);
                 return;
             }
             Com.Release(errors);
             var ptr = Com.Call<BlobPtr>(code, 3)(code);
             var len = Com.Call<BlobSize>(code, 4)(code);
-            if (Com.Call<CreateComputeShader>(device, 18)(device, ptr, len, IntPtr.Zero, out cs) != 0) { Failure = "programme refusé par la carte"; return; }
+            if (Com.Call<CreateComputeShader>(device, 18)(device, ptr, len, IntPtr.Zero, out cs) != 0) { Failure = Loc.T("CoreBench.ProgramRejectedCard"); return; }
 
             // Résultats : un nombre par fil d'exécution ; copie lisible des premiers pour la vérification
             const int maxGroups = 65535;
             uint elements = maxGroups * GroupSize;
             var desc = new BUFFER_DESC { ByteWidth = elements * 4, Usage = 0, BindFlags = 0x80, MiscFlags = 0x40, StructureByteStride = 4 };
-            if (Com.Call<CreateBuffer>(device, 3)(device, ref desc, IntPtr.Zero, out buffer) != 0) { Failure = "mémoire de la carte insuffisante"; return; }
+            if (Com.Call<CreateBuffer>(device, 3)(device, ref desc, IntPtr.Zero, out buffer) != 0) { Failure = Loc.T("CoreBench.InsufficientCardMemory"); return; }
             var sdesc = new BUFFER_DESC { ByteWidth = Check * 4, Usage = 3, CPUAccessFlags = 0x20000 };
-            if (Com.Call<CreateBuffer>(device, 3)(device, ref sdesc, IntPtr.Zero, out staging) != 0) { Failure = "mémoire insuffisante"; return; }
+            if (Com.Call<CreateBuffer>(device, 3)(device, ref sdesc, IntPtr.Zero, out staging) != 0) { Failure = Loc.T("CoreBench.InsufficientMemory"); return; }
             var udesc = new UAV_DESC { Format = 0, ViewDimension = 1, FirstElement = 0, NumElements = elements };
-            if (Com.Call<CreateUav>(device, 8)(device, buffer, ref udesc, out uav) != 0) { Failure = "vue de calcul refusée"; return; }
+            if (Com.Call<CreateUav>(device, 8)(device, buffer, ref udesc, out uav) != 0) { Failure = Loc.T("CoreBench.ComputeViewRejected"); return; }
             // Passe mémoire (facultative : sans elle, le calcul seul continue)
             var msrc = Encoding.ASCII.GetBytes(MemoryShader);
             if (D3DCompile(msrc, (UIntPtr)msrc.Length, "memoire", IntPtr.Zero, IntPtr.Zero, "main", "cs_5_0", 1 << 15, 0, out memCode, out var merrors) == 0)
@@ -268,7 +268,7 @@ void main(uint3 id : SV_DispatchThreadID)
                 sw.Restart();
                 for (int r = 0; r < repeats; r++) dispatch(ctx, groups, 1, 1);
                 copy(ctx, staging, 0, 0, 0, 0, buffer, 0, ref box);
-                if (map(ctx, staging, 0, 1, 0, out var mapped) != 0) { Failure = "la carte ne répond plus (pilote réinitialisé ?)"; Interlocked.Increment(ref _errors); return; }
+                if (map(ctx, staging, 0, 1, 0, out var mapped) != 0) { Failure = Loc.T("CoreBench.CardStoppedRespondingDriver"); Interlocked.Increment(ref _errors); return; }
                 Marshal.Copy(mapped.Data, sample, 0, Check);
                 unmap(ctx, staging, 0);
                 sw.Stop();
@@ -290,7 +290,7 @@ void main(uint3 id : SV_DispatchThreadID)
                     for (int r = 0; r < memRepeats; r++) dispatch(ctx, maxGroups, 1, 1);
                     setShader(ctx, cs, IntPtr.Zero, 0);
                     copy(ctx, staging, 0, 0, 0, 0, buffer, 0, ref box);
-                    if (map(ctx, staging, 0, 1, 0, out var m2) != 0) { Failure = "la carte ne répond plus (pilote réinitialisé ?)"; Interlocked.Increment(ref _errors); return; }
+                    if (map(ctx, staging, 0, 1, 0, out var m2) != 0) { Failure = Loc.T("CoreBench.CardStoppedRespondingDriver"); Interlocked.Increment(ref _errors); return; }
                     unmap(ctx, staging, 0);
                     sw.Stop();
                     Interlocked.Add(ref _memBytes, memPassBytes * memRepeats);
@@ -376,9 +376,9 @@ public static class Bench
         try
         {
             using var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\CentralProcessor\0");
-            return (k?.GetValue("ProcessorNameString") as string)?.Trim() ?? "Processeur";
+            return (k?.GetValue("ProcessorNameString") as string)?.Trim() ?? Loc.T("Common.Processor");
         }
-        catch { return "Processeur"; }
+        catch { return Loc.T("Common.Processor"); }
     }
 
     /// <summary>Programmes de surveillance (température du processeur, ventilateurs) : installés ? (chemin de l'exécutable)</summary>
@@ -508,18 +508,18 @@ public static class CpuMicrocode
     /// <summary>Même jugement, pour une révision donnée (0 : illisible).</summary>
     public static (DeviceStatus level, string text, string tech) Assess(string cpu, uint cur, uint bios)
     {
-        var tech = cur == 0 ? "Révision du microcode inconnue." : $"Microcode 0x{cur:X}" + (bios != 0 && bios != cur ? $" (BIOS : 0x{bios:X}, mis à jour par Windows)" : "");
+        var tech = cur == 0 ? Loc.T("CoreBench.UnknownMicrocodeRevision") : $"Microcode 0x{cur:X}" + (bios != 0 && bios != cur ? Loc.F("CoreBench.Bios0xUpdatedWindows", bios) : "");
         if (cur == 0)
             return Affected(cpu)
-                ? (DeviceStatus.Info, "Révision du microcode du processeur illisible : vérifiez que le BIOS est postérieur à septembre 2024 (correctif du défaut de dégradation Intel).", tech)
+                ? (DeviceStatus.Info, Loc.T("CoreBench.ProcessorMicrocodeRevisionUnreadable"), tech)
                 : (DeviceStatus.Ok, null, tech);
-        if (!Affected(cpu)) return (DeviceStatus.Ok, $"Microcode du processeur : 0x{cur:X}.", tech);
+        if (!Affected(cpu)) return (DeviceStatus.Ok, Loc.F("CoreBench.ProcessorMicrocode0x", cur), tech);
         if (cur < 0x12B)
-            return (DeviceStatus.Problem, $"Le microcode du processeur (0x{cur:X}) ne corrige pas le défaut de dégradation des Intel 13e / 14e génération : "
-                                        + "le processeur peut s'abîmer définitivement. Mettez le BIOS à jour sans attendre.", tech + " · minimum sûr : 0x12B (septembre 2024), recommandé : 0x12F (mai 2025).");
+            return (DeviceStatus.Problem, Loc.F("CoreBench.ProcessorMicrocode0xDoesn", cur)
+                                        + Loc.T("CoreBench.ProcessorPermanentlyDamagedUpdate"), tech + Loc.T("CoreBench.SafeMinimum0x12bSeptember"));
         if (cur < 0x12F)
-            return (DeviceStatus.Warning, $"Le microcode du processeur (0x{cur:X}) corrige le défaut de dégradation, mais pas sa dernière variante (0x12F, mai 2025). "
-                                        + "Une mise à jour du BIOS est recommandée.", tech + " · recommandé : 0x12F.");
-        return (DeviceStatus.Ok, $"Microcode du processeur à jour (0x{cur:X}) : protégé contre le défaut de dégradation des Intel 13e / 14e génération.", tech);
+            return (DeviceStatus.Warning, Loc.F("CoreBench.ProcessorMicrocode0xFixes", cur)
+                                        + Loc.T("CoreBench.BiosUpdateRecommended"), tech + Loc.T("CoreBench.Recommended0x12f"));
+        return (DeviceStatus.Ok, Loc.F("CoreBench.ProcessorMicrocodeUpDate", cur), tech);
     }
 }

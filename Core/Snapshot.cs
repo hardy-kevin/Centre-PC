@@ -81,6 +81,35 @@ public sealed class MachineSnapshot
         return list.OrderByDescending(s => s.Date).ToList();
     }
 
+
+    // Noms des mesures : identifiants stables en français (gardés dans les instantanés), affichés dans la langue de l'interface
+    private static readonly Dictionary<string, string> MetricKeys = new()
+    {
+        ["Arrêts brutaux (30 j)"] = "Metric.Shutdowns",
+        ["Carte graphique TFLOPS"] = "Metric.GpuTflops",
+        ["Carte graphique en charge °C"] = "Metric.GpuLoadTemp",
+        ["Contrainte graphique images/s"] = "Metric.GpuStressFps",
+        ["Contrainte graphique stabilité %"] = "Metric.GpuStressStability",
+        ["Internet téléchargement Mbit/s"] = "Metric.InternetDown",
+        ["Mémoire Go/s"] = "Metric.MemoryGbps",
+        ["Mémoire vidéo Go/s"] = "Metric.VramGbps",
+        ["Processeur 1 cœur GFLOPS"] = "Metric.Cpu1Core",
+        ["Processeur au repos °C"] = "Metric.CpuIdleTemp",
+        ["Processeur en charge °C"] = "Metric.CpuLoadTemp",
+        ["Processeur tous les cœurs GFLOPS"] = "Metric.CpuAllCores",
+        ["Stabilité : erreurs"] = "Metric.StabilityErrors",
+        ["Écrans bleus (30 j)"] = "Metric.BlueScreens"
+    };
+
+    /// <summary>Nom affiché d'une mesure enregistrée (identifiant français stable).</summary>
+    public static string MetricLabel(string name)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(name ?? "", @"^Disque (\S+) (4K Q1 )?lecture Mo/s$");
+        if (m.Success) return Loc.F(m.Groups[2].Success ? "Metric.Disk4kRead" : "Metric.DiskRead", m.Groups[1].Value);
+        return name != null && MetricKeys.TryGetValue(name, out var k) ? Loc.T(k) : name;
+    }
+
+    private static string LevelName(string level) => string.IsNullOrEmpty(level) ? "" : Loc.T("Checkup.Level." + level);
     /// <summary>
     /// Rapport de comparaison entre deux instantanés au choix (le plus ancien sert de référence, quel que soit l'ordre donné) :
     /// changements d'installation, pilotes, mises à jour et évolution des mesures.
@@ -91,11 +120,11 @@ public sealed class MachineSnapshot
         var report = new CheckupReport
         {
             Machine = now.Machine, Level = "Comparaison", End = DateTime.Now,
-            Title = $"Comparaison de deux bilans — {now.Machine}",
-            Subtitle = $"Du {old.Date:d MMMM yyyy à HH:mm} (niveau {old.Level}) au {now.Date:d MMMM yyyy à HH:mm} (niveau {now.Level})"
+            Title = Loc.F("Snapshot.ComparisonTwoCheckups", now.Machine),
+            Subtitle = Loc.F("Snapshot.CompareSubtitle", old.Date, LevelName(old.Level), now.Date, LevelName(now.Level))
         };
         if (!string.Equals(old.Machine, now.Machine, StringComparison.OrdinalIgnoreCase))
-            report.Add(DeviceStatus.Warning, "Machines", "Ces deux bilans ne viennent pas de la même machine : la comparaison n'a de sens que pour l'installation logicielle.",
+            report.Add(DeviceStatus.Warning, Loc.T("Snapshot.Machines"), Loc.T("Snapshot.TheseTwoCheckupsDon"),
                        $"{old.Machine} → {now.Machine}");
         now.CompareTo(old, report);
         return report;
@@ -160,8 +189,8 @@ public sealed class MachineSnapshot
     {
         if (old == null)
         {
-            report.Add(DeviceStatus.Info, "Suivi", "Premier bilan de cette machine : il servira de référence pour les prochains.",
-                       "Aucun instantané précédent dans Documents\\Centre PC\\Bilans.");
+            report.Add(DeviceStatus.Info, Loc.T("Snapshot.Tracking"), Loc.T("Snapshot.FirstCheckupMachineWill"),
+                       Loc.T("Snapshot.NoPreviousSnapshotDocuments"));
             return;
         }
         var rows = new List<string[]>();
@@ -170,25 +199,25 @@ public sealed class MachineSnapshot
 
         if (old.Windows != Windows || old.Build != Build) Row("Windows", $"{old.Windows} ({old.Build})", $"{Windows} ({Build})");
         if (old.Bios != Bios) Row("BIOS / UEFI", old.Bios, Bios);
-        if (old.Cpu != Cpu) Row("Processeur", old.Cpu, Cpu);
-        if (old.Ram != Ram) Row("Mémoire", old.Ram, Ram);
-        if (!old.Gpus.SequenceEqual(Gpus)) Row("Cartes graphiques", string.Join(", ", old.Gpus), string.Join(", ", Gpus));
-        if (!old.Disks.SequenceEqual(Disks)) Row("Disques", string.Join(", ", old.Disks), string.Join(", ", Disks));
+        if (old.Cpu != Cpu) Row(Loc.T("Common.Processor"), old.Cpu, Cpu);
+        if (old.Ram != Ram) Row(Loc.T("Snapshot.Memory"), old.Ram, Ram);
+        if (!old.Gpus.SequenceEqual(Gpus)) Row(Loc.T("Snapshot.GraphicsCards"), string.Join(", ", old.Gpus), string.Join(", ", Gpus));
+        if (!old.Disks.SequenceEqual(Disks)) Row(Loc.T("Checkup.Drives"), string.Join(", ", old.Disks), string.Join(", ", Disks));
 
         var newUpdates = Updates.Keys.Except(old.Updates.Keys).OrderBy(k => k).ToList();
-        foreach (var u in newUpdates) Row("Mise à jour Windows installée", null, $"{u} ({Updates[u]})");
+        foreach (var u in newUpdates) Row(Loc.T("Snapshot.WindowsUpdateInstalled"), null, $"{u} ({Updates[u]})");
         var addedApps = Apps.Keys.Except(old.Apps.Keys).OrderBy(k => k).ToList();
         var removedApps = old.Apps.Keys.Except(Apps.Keys).OrderBy(k => k).ToList();
         var updatedApps = Apps.Keys.Intersect(old.Apps.Keys).Where(k => Apps[k] != old.Apps[k]).OrderBy(k => k).ToList();
-        foreach (var a in addedApps) Row("Application installée", null, $"{a} {Apps[a]}");
-        foreach (var a in removedApps) Row("Application supprimée", $"{a} {old.Apps[a]}", null);
-        foreach (var a in updatedApps) Row("Application mise à jour", $"{a} {old.Apps[a]}", Apps[a]);
+        foreach (var a in addedApps) Row(Loc.T("Snapshot.AppInstalled"), null, $"{a} {Apps[a]}");
+        foreach (var a in removedApps) Row(Loc.T("Snapshot.AppRemoved"), $"{a} {old.Apps[a]}", null);
+        foreach (var a in updatedApps) Row(Loc.T("Snapshot.AppUpdated"), $"{a} {old.Apps[a]}", Apps[a]);
         var changedDrivers = Drivers.Keys.Where(k => old.Drivers.TryGetValue(k, out var v) && v != Drivers[k]).OrderBy(k => k).ToList();
         var newDrivers = Drivers.Keys.Except(old.Drivers.Keys).OrderBy(k => k).ToList();
         var goneDrivers = old.Drivers.Keys.Except(Drivers.Keys).OrderBy(k => k).ToList();
-        foreach (var d in changedDrivers) Row($"Pilote mis à jour : {d}", old.Drivers[d], Drivers[d]);
-        foreach (var d in newDrivers) Row($"Nouveau périphérique / pilote : {d}", null, Drivers[d]);
-        foreach (var d in goneDrivers) Row($"Périphérique retiré : {d}", old.Drivers[d], null);
+        foreach (var d in changedDrivers) Row(Loc.F("Snapshot.DriverUpdated", d), old.Drivers[d], Drivers[d]);
+        foreach (var d in newDrivers) Row(Loc.F("Snapshot.NewDeviceDriver", d), null, Drivers[d]);
+        foreach (var d in goneDrivers) Row(Loc.F("Snapshot.DeviceRemoved", d), old.Drivers[d], null);
 
         // Mesures : évolution (une baisse de performance ou une hausse de température est signalée)
         var perfDrops = new List<string>();
@@ -197,35 +226,35 @@ public sealed class MachineSnapshot
             if (!old.Metrics.TryGetValue(name, out var before) || before == 0) continue;
             double change = (value / before - 1) * 100;
             if (Math.Abs(change) < 3 && !name.Contains("°C")) continue;
-            Row($"Mesure : {name}", before.ToString("0.##"), $"{value:0.##} ({change:+0;-0} %)");
+            Row(Loc.F("Snapshot.MeasureN", MetricLabel(name)), before.ToString("0.##"), $"{value:0.##} ({change:+0;-0} %)");
             // Sens de lecture : températures et compteurs d'incidents doivent baisser ; débits et scores doivent monter.
             // Le débit Internet et les accès 4K varient trop d'une mesure à l'autre pour déclencher une alerte.
             bool lowerIsBetter = name.Contains("°C") || name.Contains("erreurs") || name.Contains("(30 j)");
             bool noisy = name.Contains("Internet") || name.Contains("4K");
             if (noisy) continue;
             if (lowerIsBetter ? (name.Contains("°C") ? value - before >= 8 : value > before) : change <= -15)
-                perfDrops.Add(name.Contains("°C") ? $"{name} : {before:0} → {value:0}" : $"{name} : {before:0.##} → {value:0.##} ({change:+0;-0} %)");
+                perfDrops.Add(name.Contains("°C") ? $"{MetricLabel(name)} : {before:0} → {value:0}" : $"{MetricLabel(name)} : {before:0.##} → {value:0.##} ({change:+0;-0} %)");
         }
-        report.Tables.Add(($"Changements depuis le bilan du {old.Date:d MMMM yyyy} ({days} jour(s))", new[] { "Élément", "Avant", "Maintenant" }, rows));
+        report.Tables.Add((Loc.F("Snapshot.ChangesSinceCheckupDay", old.Date, days), new[] { Loc.T("Snapshot.Item"), Loc.T("Snapshot.Before"), Loc.T("Snapshot.Now") }, rows));
 
         var summary = new List<string>();
-        if (old.Build != Build) summary.Add("Windows mis à jour");
-        if (newUpdates.Count > 0) summary.Add($"{newUpdates.Count} mise(s) à jour Windows");
-        if (old.Bios != Bios) summary.Add("BIOS changé");
-        if (changedDrivers.Count + newDrivers.Count > 0) summary.Add($"{changedDrivers.Count + newDrivers.Count} pilote(s) modifié(s) ou ajouté(s)");
-        if (addedApps.Count > 0) summary.Add($"{addedApps.Count} application(s) installée(s)");
-        if (updatedApps.Count > 0) summary.Add($"{updatedApps.Count} mise(s) à jour d'application");
-        if (removedApps.Count > 0) summary.Add($"{removedApps.Count} application(s) supprimée(s)");
-        report.Add(DeviceStatus.Info, "Depuis le dernier bilan",
-            summary.Count == 0 ? $"Aucun changement d'installation depuis le bilan du {old.Date:d MMMM yyyy}." : $"Depuis le bilan du {old.Date:d MMMM yyyy} : {string.Join(", ", summary)}.",
-            $"{rows.Count} différence(s) détaillée(s) dans l'annexe. Instantané précédent : niveau {old.Level}, verdict « {old.Verdict} ».");
+        if (old.Build != Build) summary.Add(Loc.T("Snapshot.WindowsUpdated"));
+        if (newUpdates.Count > 0) summary.Add(Loc.F("Snapshot.WindowsUpdate", newUpdates.Count));
+        if (old.Bios != Bios) summary.Add(Loc.T("Snapshot.BiosChanged"));
+        if (changedDrivers.Count + newDrivers.Count > 0) summary.Add(Loc.F("Snapshot.DriverChangedAdded", changedDrivers.Count + newDrivers.Count));
+        if (addedApps.Count > 0) summary.Add(Loc.F("Snapshot.AppInstalled2", addedApps.Count));
+        if (updatedApps.Count > 0) summary.Add(Loc.F("Snapshot.AppUpdate", updatedApps.Count));
+        if (removedApps.Count > 0) summary.Add(Loc.F("Snapshot.AppRemoved2", removedApps.Count));
+        report.Add(DeviceStatus.Info, Loc.T("Snapshot.SinceLastCheckup"),
+            summary.Count == 0 ? Loc.F("Snapshot.NoChange", old.Date) : Loc.F("Snapshot.Since", old.Date, string.Join(", ", summary)),
+            Loc.F("Snapshot.DifferenceDetailedAppendixPrevious", rows.Count, LevelName(old.Level), old.Verdict));
         if (perfDrops.Count > 0)
-            report.Add(DeviceStatus.Warning, "Évolution", $"En baisse depuis le bilan du {old.Date:d MMMM} : {string.Join(" ; ", perfDrops.Take(3))}" + (perfDrops.Count > 3 ? "…" : "."),
+            report.Add(DeviceStatus.Warning, Loc.T("Snapshot.Trend"), Loc.F("Snapshot.Down", old.Date, string.Join(" ; ", perfDrops.Take(3))) + (perfDrops.Count > 3 ? "…" : "."),
                 string.Join(" · ", perfDrops),
-                summary.Count > 0 ? "Un des changements ci-dessus (pilote, mise à jour, BIOS) peut en être la cause ; sinon : poussière, pâte thermique, mode d'alimentation." : "Nettoyez la poussière et vérifiez le mode d'alimentation.");
+                summary.Count > 0 ? Loc.T("Snapshot.OneChangesAboveDriver") : Loc.T("Snapshot.CleanDustCheckPower"));
         // Constats apparus depuis
         var appeared = Findings.Except(old.Findings).Where(f => f.StartsWith("Problem") || f.StartsWith("Warning")).ToList();
         if (appeared.Count > 0 && old.Findings.Count > 0)
-            report.Tables.Add(("Points nouveaux depuis le dernier bilan", new[] { "Constat" }, appeared.Select(a => new[] { a[(a.IndexOf('|') + 1)..] }).ToList()));
+            report.Tables.Add((Loc.T("Snapshot.NewFindingsSinceLast"), new[] { "Constat" }, appeared.Select(a => new[] { a[(a.IndexOf('|') + 1)..] }).ToList()));
     }
 }

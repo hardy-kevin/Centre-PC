@@ -10,7 +10,7 @@ public static partial class DeviceHealth
     {
         var c = new DeviceCard
         {
-            Key = "windows", Title = "Windows et sécurité", Glyph = "", Color = "#0EA5E9", SettingsUri = "ms-settings:windowsupdate"
+            Key = "windows", Title = Loc.T("DeviceHealth.WindowsSecurity"), Glyph = "", Color = "#0EA5E9", SettingsUri = "ms-settings:windowsupdate"
         };
         var os = WindowsSupport.ReadOs();
         WindowsSupport.Win11Check hw = null;

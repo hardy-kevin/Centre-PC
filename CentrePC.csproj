@@ -1,8 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <!-- Version de Windows visée : donne accès à la reconnaissance de texte (Windows.Media.Ocr) et à la lecture des PDF (Windows.Data.Pdf) -->
-    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <!-- Version de Windows visée : reconnaissance de texte (Windows.Media.Ocr), lecture des PDF (Windows.Data.Pdf) et
+         tranche d'âge de l'utilisateur (Windows.System.User, Windows 11 24H2). Versions plus anciennes : SupportedOSPlatformVersion. -->
+    <TargetFramework>net8.0-windows10.0.26100.0</TargetFramework>
     <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
     <UseWPF>true</UseWPF>
     <Nullable>disable</Nullable>
@@ -16,7 +17,7 @@
     <Company>Kevin Hardy</Company>
     <Copyright>© 2026 Kevin Hardy</Copyright>
     <Description>Applications, bureau et mises à jour de Windows en un seul endroit.</Description>
-    <Version>1.2.21</Version>
+    <Version>1.2.22</Version>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
@@ -44,6 +45,13 @@
     <EmbeddedResource Include="CONDITIONS.md" LogicalName="CONDITIONS.md" />
     <EmbeddedResource Include="CONFIDENTIALITE.md" LogicalName="CONFIDENTIALITE.md" />
     <EmbeddedResource Include="USAGE-PROFESSIONNEL.md" LogicalName="USAGE-PROFESSIONNEL.md" />
+    <!-- Traductions des textes légaux (le français reste le texte de référence). WithCulture="false" : sans cela,
+         « .en.md » est pris pour une ressource de langue et rangé dans un assembly satellite, hors de l'exe. -->
+    <EmbeddedResource Include="CONDITIONS.en.md" LogicalName="CONDITIONS.en.md" WithCulture="false" />
+    <EmbeddedResource Include="CONFIDENTIALITE.en.md" LogicalName="CONFIDENTIALITE.en.md" WithCulture="false" />
+    <EmbeddedResource Include="USAGE-PROFESSIONNEL.en.md" LogicalName="USAGE-PROFESSIONNEL.en.md" WithCulture="false" />
+    <!-- Textes de l'interface, une langue par fichier (Loc) -->
+    <EmbeddedResource Include="Langues\*.json" LogicalName="langue-%(Filename).json" />
     <Resource Include="app.ico" />
   </ItemGroup>
   <Target Name="VerifierListesNoms" BeforeTargets="Build" Condition="!Exists('Catalogue\noms.gz')">

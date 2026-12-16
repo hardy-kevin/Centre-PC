@@ -75,7 +75,7 @@ public sealed class MemTest : IDisposable
                     default: for (int i = 0; i < a.Length; i++) if (a[i] != ((i & 1) == 0 ? 0xAAAAAAAAAAAAAAAAUL : 0x5555555555555555UL)) bad++; break;
                 }
                 if (bad > 0 && Interlocked.Add(ref _errors, bad) == bad)
-                    FirstError = $"motif {(pattern % 4) switch { 0 => "adresse", 1 => "aléatoire", 2 => "inversé", _ => "damier" }}, bloc {b} du fil {id}";
+                    FirstError = Loc.F("MemTest.FirstError", Loc.T((pattern % 4) switch { 0 => "MemTest.Pattern.Address", 1 => "MemTest.Pattern.Random", 2 => "MemTest.Pattern.Inverted", _ => "MemTest.Pattern.Checker" }), b, id);
                 Interlocked.Add(ref _verified, (long)a.Length * 8);
             }
             pattern++;

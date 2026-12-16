@@ -437,7 +437,7 @@ public sealed class Sensors : IDisposable
                 }
                 if (_clock?.Invoke(d.dev, 0, out var mhz) == 0 && mhz > 0) g.ClockMHz = mhz;
                 if (_reasons?.Invoke(d.dev, out var r) == 0)
-                    g.Throttle = (r & (0x20 | 0x40)) != 0 ? "chaleur" : (r & (0x4 | 0x80)) != 0 ? "limite de puissance" : (r & 0x8) != 0 ? "protection matérielle" : null;
+                    g.Throttle = (r & (0x20 | 0x40)) != 0 ? Loc.T("Sensors.Heat") : (r & (0x4 | 0x80)) != 0 ? Loc.T("Sensors.PowerLimit") : (r & 0x8) != 0 ? Loc.T("Sensors.HardwareProtection") : null;
             }
             catch { }
         }

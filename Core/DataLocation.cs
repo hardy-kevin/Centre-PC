@@ -106,7 +106,7 @@ public static class DataLocation
     private static string SafeName(string s)
     {
         var name = new string((s ?? "").Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c).ToArray()).Trim().TrimEnd('.');
-        return name.Length == 0 ? "Ce PC" : name;
+        return name.Length == 0 ? Loc.T("DataLocation.Pc") : name;
     }
 
     /// <summary>Mode d'emploi du dossier, pour qui l'ouvre sans connaître Centre PC (ou après sa désinstallation).</summary>
@@ -115,13 +115,13 @@ public static class DataLocation
         var f = Path.Combine(root, "Lisez-moi.txt");
         if (File.Exists(f)) return;
         File.WriteAllText(f,
-            "Dossier de Centre PC\r\n" +
+            Loc.T("DataLocation.CentrePcFolder") +
             "====================\r\n\r\n" +
-            "Chaque sous-dossier porte le nom d'un PC et contient les réglages de Centre PC pour ce PC.\r\n\r\n" +
-            "Le dossier « Bureau rangé » d'un PC contient les icônes que Centre PC a retirées du bureau.\r\n" +
-            "Si Centre PC n'est plus installé, vous pouvez les remettre sur le bureau en les faisant glisser.\r\n\r\n" +
-            "Le dossier « Bilans » contient les rapports de bilan du PC.\r\n\r\n" +
-            "Vous pouvez supprimer le dossier d'un PC que vous n'utilisez plus.\r\n",
+            Loc.T("DataLocation.EachSubfolderNamedPc") +
+            Loc.T("DataLocation.PcBureauRangFolder") +
+            Loc.T("DataLocation.IfCentrePcNo") +
+            Loc.T("DataLocation.BilansFolderContainsPc") +
+            Loc.T("DataLocation.DeleteFolderPcNo"),
             new UTF8Encoding(true));
     }
 }

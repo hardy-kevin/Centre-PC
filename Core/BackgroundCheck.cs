@@ -136,11 +136,11 @@ public static class BackgroundCheck
             if (total == 0 || (!isNew && !reminder)) { SaveState(new State { Signature = signature, Notified = state.Notified }); return; }
 
             var parts = new List<string>();
-            if (apps.Count > 0) parts.Add($"{apps.Count} application(s)");
-            if (system > 0) parts.Add($"{system} mise(s) à jour Windows");
-            if (drivers > 0) parts.Add($"{drivers} pilote(s)");
+            if (apps.Count > 0) parts.Add(Loc.Plural("BackgroundCheck.Apps", apps.Count));
+            if (system > 0) parts.Add(Loc.Plural("BackgroundCheck.WindowsUpdates", system));
+            if (drivers > 0) parts.Add(Loc.Plural("BackgroundCheck.Drivers", drivers));
             var names = string.Join(", ", apps.Take(3).Select(a => a.Name)) + (apps.Count > 3 ? "…" : "");
-            Notify(total == 1 ? "1 mise à jour disponible" : $"{total} mises à jour disponibles",
+            Notify(Loc.Plural("BackgroundCheck.Available", total),
                    string.Join(", ", parts) + (names.Length > 0 ? $"\n{names}" : ""));
             SaveState(new State { Signature = signature, Notified = DateTime.Now });
         }
@@ -153,7 +153,7 @@ public static class BackgroundCheck
         string X(string s) => SecurityElement.Escape(s ?? "");
         var toast = $"<toast activationType=\"protocol\" launch=\"{Protocol}:updates\">" +
                     $"<visual><binding template=\"ToastGeneric\"><text>{X(title)}</text><text>{X(text)}</text></binding></visual>" +
-                    $"<actions><action content=\"Voir les mises à jour\" activationType=\"protocol\" arguments=\"{Protocol}:updates\"/></actions></toast>";
+                    $"<actions><action content=\"{X(Loc.T("BackgroundCheck.SeeUpdates"))}\" activationType=\"protocol\" arguments=\"{Protocol}:updates\"/></actions></toast>";
         var ps = string.Join("\n",
             "[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null",
             "[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null",

@@ -27,18 +27,18 @@ public partial class MainWindow
     {
         _online = await Network.IsOnlineAsync();
         ApplyOnlineState();
-        if (!_online) { if (sender != this) ShowToast("Pas de connexion Internet : recherche impossible pour le moment."); return; }
+        if (!_online) { if (sender != this) ShowToast(Loc.T("Updates.NoInternetConnectionT")); return; }
         bool follow = ScanButton.IsKeyboardFocused;
         ScanButton.IsEnabled = false;
-        ScanButtonText.Text = "Recherche en cours…";
-        if (sender != this) Accessibility.Announce(ScanButton, "Recherche des mises à jour en cours. Cela peut prendre une minute.", interrupt: false);
+        ScanButtonText.Text = Loc.T("Updates.Searching");
+        if (sender != this) Accessibility.Announce(ScanButton, Loc.T("Updates.SearchingUpdatesMayTake"), interrupt: false);
         SumApps.Text = SumWu.Text = SumDrivers.Text = "…";
-        SumAppsSub.Text = SumWuSub.Text = SumDriversSub.Text = "recherche…";
-        DriversEmpty.Text = "Recherche des pilotes…";
+        SumAppsSub.Text = SumWuSub.Text = SumDriversSub.Text = Loc.T("Updates.Searching2");
+        DriversEmpty.Text = Loc.T("Updates.SearchingDrivers");
         DriversEmpty.Visibility = Visibility.Visible;
         _drivers.Clear();
-        WingetEmpty.Text = "Recherche des applications à mettre à jour…";
-        WuEmpty.Text = "Interrogation de Windows Update (peut prendre une minute)…";
+        WingetEmpty.Text = Loc.T("Updates.SearchingAppsUpdate");
+        WuEmpty.Text = Loc.T("Updates.QueryingWindowsUpdateMay");
         WingetEmpty.Visibility = WuEmpty.Visibility = Visibility.Visible;
         _winget.Clear(); _wu.Clear();
 
@@ -52,9 +52,9 @@ public partial class MainWindow
             foreach (var u in await tWinget) _winget.Add(u);
             _wingetScanned = true;
             ShowWingetSummary();
-            WingetEmpty.Text = "Toutes les applications sont à jour.";
+            WingetEmpty.Text = Loc.T("Updates.AllAppsUpDate");
         }
-        catch (Exception ex) { SumApps.Text = "!"; SumAppsSub.Text = "winget indisponible"; WingetEmpty.Text = ex.Message; }
+        catch (Exception ex) { SumApps.Text = "!"; SumAppsSub.Text = Loc.T("Updates.WingetUnavailable"); WingetEmpty.Text = ex.Message; }
         WingetEmpty.Visibility = _winget.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         AllAppsCheck.IsChecked = true;
 
@@ -63,22 +63,22 @@ public partial class MainWindow
             var scan = await tWu;
             foreach (var u in scan.System) _wu.Add(u);
             SumWu.Text = _wu.Count.ToString();
-            SumWuSub.Text = _wu.Count == 0 ? "Windows est à jour" : "mise(s) à jour système";
-            WuEmpty.Text = "Windows est à jour.";
+            SumWuSub.Text = _wu.Count == 0 ? Loc.T("Updates.WindowsUpDate") : Loc.T("Updates.SystemUpdate");
+            WuEmpty.Text = Loc.T("Updates.WindowsUpDate2");
 
             foreach (var d in scan.Drivers) _drivers.Add(d);
             int real = _drivers.Count(d => d.CanSelect);
             SumDrivers.Text = real.ToString();
             var managed = _drivers.FirstOrDefault(d => !d.CanSelect)?.ManagedBy;
-            SumDriversSub.Text = real == 0 ? (managed != null ? $"graphique : via {managed}" : "tout est à jour")
-                               : managed != null ? $"+ graphique via {managed}" : "mise(s) à jour disponible(s)";
-            DriversEmpty.Text = "Tous les pilotes proposés par Windows Update sont installés.";
+            SumDriversSub.Text = real == 0 ? (managed != null ? Loc.F("Updates.GraphicsVia2", managed) : Loc.T("Updates.EverythingUpDate"))
+                               : managed != null ? Loc.F("Updates.GraphicsVia", managed) : Loc.T("Updates.UpdateAvailable");
+            DriversEmpty.Text = Loc.T("Updates.AllDriversOfferedWindows");
             AllDriversCheck.IsChecked = true;
         }
         catch (Exception ex)
         {
-            SumWu.Text = SumDrivers.Text = "!"; SumWuSub.Text = SumDriversSub.Text = "erreur";
-            WuEmpty.Text = DriversEmpty.Text = "Windows Update : " + ex.Message;
+            SumWu.Text = SumDrivers.Text = "!"; SumWuSub.Text = SumDriversSub.Text = Loc.T("Updates.ErrorShort");
+            WuEmpty.Text = DriversEmpty.Text = Loc.T("Updates.WindowsUpdate2") + ex.Message;
         }
         WuEmpty.Visibility = _wu.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         DriversEmpty.Visibility = _drivers.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -88,17 +88,17 @@ public partial class MainWindow
         UpdateLastCheck();
         UpdateBadge();
         ScanButton.IsEnabled = true;
-        ScanButtonText.Text = "Rechercher à nouveau";
+        ScanButtonText.Text = Loc.T("Updates.SearchAgain");
         if (follow) ScanButton.Focus();
         if (sender != this)
-            Accessibility.Announce(ScanButton, $"Recherche terminée. Applications : {SumApps.Text}, {SumAppsSub.Text}. Windows Update : {SumWu.Text}, {SumWuSub.Text}. "
-                                               + $"Pilotes : {SumDrivers.Text}, {SumDriversSub.Text}.", interrupt: false);
+            Accessibility.Announce(ScanButton, Loc.F("Updates.SearchFinishedAppsWindows", SumApps.Text, SumAppsSub.Text, SumWu.Text, SumWuSub.Text)
+                                               + Loc.F("Updates.DriversSpoken", SumDrivers.Text, SumDriversSub.Text), interrupt: false);
     }
 
     private void ShowWingetSummary()
     {
         SumApps.Text = _winget.Count.ToString();
-        SumAppsSub.Text = _winget.Count == 0 ? "tout est à jour" : "mise(s) à jour disponible(s)";
+        SumAppsSub.Text = _winget.Count == 0 ? Loc.T("Updates.EverythingUpDate") : Loc.T("Updates.UpdateAvailable");
     }
 
     private void UpdateBadge()
@@ -106,13 +106,13 @@ public partial class MainWindow
         int n = _winget.Count + _wu.Count(u => !u.Ignored) + _drivers.Count(d => d.CanSelect);
         UpdatesBadge.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
         UpdatesBadgeText.Text = n.ToString();
-        AutomationProperties.SetName(UpdatesBadgeText, n == 1 ? "1 mise à jour disponible" : $"{n} mises à jour disponibles");
+        AutomationProperties.SetName(UpdatesBadgeText, n == 1 ? Loc.T("Updates.1UpdateAvailable") : Loc.F("Updates.UpdatesAvailable", n));
     }
 
     private void UpdateLastCheck()
     {
         var d = Settings.Current.LastUpdateCheck;
-        LastCheckText.Text = d == null ? "Cliquez sur « Rechercher » pour analyser votre PC." : $"Dernière vérification : {d:dddd d MMMM à HH:mm}";
+        LastCheckText.Text = d == null ? Loc.T("Updates.ClickSearchScanPc") : Loc.F("Updates.LastCheck", d);
     }
 
     private void AllApps_Changed(object sender, RoutedEventArgs e)
@@ -138,17 +138,17 @@ public partial class MainWindow
         DriversEmpty.Visibility = _drivers.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         UpdateBadge();
         RefreshExclusions();
-        ShowToast($"{d.Name} : pilote masqué (réversible dans Réglages).");
+        ShowToast(Loc.F("Updates.DriverHiddenUndoneSettings", d.Name));
     }
 
     /// <summary>Liste des applications et pilotes exclus des mises à jour (page Réglages).</summary>
     private void RefreshExclusions()
     {
         var cfg = Settings.Current;
-        var rows = cfg.WingetExclusions.Select(id => new ExclusionRow { Kind = "app", Key = id, Name = id, Label = "Application (winget)" })
+        var rows = cfg.WingetExclusions.Select(id => new ExclusionRow { Kind = "app", Key = id, Name = id, Label = Loc.T("Updates.AppWinget") })
             .Concat(cfg.DriverExclusions.Select(h => new ExclusionRow
             {
-                Kind = "driver", Key = h, Label = "Pilote · " + h,
+                Kind = "driver", Key = h, Label = Loc.T("Models.Driver") + " · " + h,
                 Name = cfg.DriverExclusionNames.TryGetValue(h, out var n) ? n : h
             }))
             .OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
@@ -164,7 +164,7 @@ public partial class MainWindow
         else { cfg.DriverExclusions.RemoveAll(x => x.Equals(r.Key, StringComparison.OrdinalIgnoreCase)); cfg.DriverExclusionNames.Remove(r.Key); }
         Settings.Save();
         RefreshExclusions();
-        ShowToast($"{r.Name} sera de nouveau proposé à la prochaine recherche.");
+        ShowToast(Loc.F("Updates.WillOfferedAgainNext", r.Name));
     }
 
     private void ShowHardware()
@@ -174,46 +174,46 @@ public partial class MainWindow
 
         // ---- Carte graphique
         int? gpuAge = _hw.GpuDriverDate is DateTime gd ? (int)(DateTime.Now - gd).TotalDays : null;
-        AddInfo(GpuInfo, _hw.GpuName ?? "Non détectée", true);
+        AddInfo(GpuInfo, _hw.GpuName ?? Loc.T("Updates.NotDetected"), true);
         if (_hw.GpuDriver != null)
-            AddInfo(GpuInfo, $"Pilote {_hw.GpuDriver}" + (_hw.GpuDriverDate is DateTime d1 ? $" du {d1:dd/MM/yyyy}" : ""));
+            AddInfo(GpuInfo, Loc.F("Updates.DriverN", _hw.GpuDriver) + (_hw.GpuDriverDate is DateTime d1 ? Loc.F("Updates.DatedOn", d1) : ""));
         if (_hw.GpuToolName != null)
-            AddInfo(GpuInfo, _hw.GpuToolVersion != null ? $"{_hw.GpuToolName} {_hw.GpuToolVersion}" : $"{_hw.GpuToolName} : non installé");
-        foreach (var g in _hw.OtherGpus) AddInfo(GpuInfo, "Aussi : " + g);
-        GpuToolButton.Content = _hw.GpuToolName == null ? "Pilotes graphiques"
-            : _hw.GpuToolPath != null ? $"Ouvrir {_hw.GpuToolName}" : $"Télécharger {_hw.GpuToolName}";
+            AddInfo(GpuInfo, _hw.GpuToolVersion != null ? $"{_hw.GpuToolName} {_hw.GpuToolVersion}" : Loc.F("Updates.NotInstalled", _hw.GpuToolName));
+        foreach (var g in _hw.OtherGpus) AddInfo(GpuInfo, Loc.T("Updates.Also") + g);
+        GpuToolButton.Content = _hw.GpuToolName == null ? Loc.T("Updates.GraphicsDrivers")
+            : _hw.GpuToolPath != null ? Loc.F("Common.OpenName", _hw.GpuToolName) : Loc.F("Updates.Download", _hw.GpuToolName);
         GpuToolButton.Visibility = _hw.GpuToolName == null && _hw.GpuName == null ? Visibility.Collapsed : Visibility.Visible;
-        SumGpu.Text = gpuAge == null ? "?" : gpuAge <= 90 ? "À jour" : "À vérifier";
-        SumGpuSub.Text = gpuAge == null ? (_hw.GpuName ?? "") : $"{_hw.GpuVendor} · pilote de {gpuAge} jours";
+        SumGpu.Text = gpuAge == null ? "?" : gpuAge <= 90 ? Loc.T("Updates.UpDate") : Loc.T("Updates.Check2");
+        SumGpuSub.Text = gpuAge == null ? (_hw.GpuName ?? "") : Loc.F("Updates.DriverDaysOld", _hw.GpuVendor switch { "Inconnu" => Loc.T("Checkup.Unknown"), "Autre" => Loc.T("Updates.OtherVendor"), var v => v }, gpuAge);
 
         // ---- PC / carte mère / BIOS / chipset
         int? biosAge = _hw.BiosDate is DateTime bd ? (int)(DateTime.Now - bd).TotalDays : null;
-        BoardTitle.Text = _hw.IsLaptop ? "PC PORTABLE ET BIOS" : "CARTE MÈRE ET BIOS";
+        BoardTitle.Text = _hw.IsLaptop ? Loc.T("Updates.LaptopBios") : Loc.T("Updates.MotherboardBios");
         bool branded = _hw.IsLaptop || (_hw.SystemMaker != null && !Regex.IsMatch(_hw.SystemMaker, "System manufacturer|To be filled|Default string|O.E.M", RegexOptions.IgnoreCase)
                                         && !string.Equals(_hw.SystemMaker, _hw.BoardMaker, StringComparison.OrdinalIgnoreCase));
         AddInfo(BoardInfo, (branded ? $"{_hw.SystemMaker} {_hw.SystemModel}" : $"{_hw.BoardMaker} {_hw.BoardModel}").Trim(), true);
-        if (branded && !string.IsNullOrEmpty(_hw.BoardModel)) AddInfo(BoardInfo, $"Carte mère {_hw.BoardMaker} {_hw.BoardModel}");
-        AddInfo(BoardInfo, $"BIOS {_hw.BiosVersion}" + (_hw.BiosDate is DateTime d2 ? $" du {d2:dd/MM/yyyy}" : ""));
+        if (branded && !string.IsNullOrEmpty(_hw.BoardModel)) AddInfo(BoardInfo, Loc.F("Updates.Motherboard", _hw.BoardMaker, _hw.BoardModel));
+        AddInfo(BoardInfo, $"BIOS {_hw.BiosVersion}" + (_hw.BiosDate is DateTime d2 ? Loc.F("Updates.DatedOn", d2) : ""));
         if (_hw.CpuName != null) AddInfo(BoardInfo, _hw.CpuName);
         // Microcode du processeur (livré par le BIOS) : défaut de dégradation des Intel 13e / 14e génération
         var micro = CpuMicrocode.Assess(_hw.CpuName);
         if (micro.text != null) AddInfo(BoardInfo, (micro.level >= DeviceStatus.Warning ? "⚠ " : "") + micro.text, micro.level >= DeviceStatus.Warning);
         if (_hw.ChipsetName != null)
-            AddInfo(BoardInfo, _hw.ChipsetVersion != null ? $"{_hw.ChipsetName} {_hw.ChipsetVersion}" : $"{_hw.ChipsetName} : non détecté");
+            AddInfo(BoardInfo, _hw.ChipsetVersion != null ? $"{_hw.ChipsetName} {_hw.ChipsetVersion}" : Loc.F("Updates.NotDetected2", _hw.ChipsetName));
         // Page du modèle exact quand elle est connue (carte mère d'un PC monté, numéro de série d'un PC de marque)
         var exact = Updates.ModelSupportUrl(_hw) != null;
         var board = System.Text.RegularExpressions.Regex.Replace(_hw.BoardModel ?? "", @"\s*\((MS|rev)[^)]*\)\s*$", "").Trim();
-        BiosButton.Content = exact && !_hw.IsLaptop && board.Length > 0 ? $"Page {_hw.SupportName} de la {board} (BIOS, pilotes)"
-                           : exact ? $"Page {_hw.SupportName} de ce PC (BIOS, pilotes)"
-                           : _hw.SupportName != null ? $"Support {_hw.SupportName} (BIOS, pilotes)" : "Chercher une mise à jour du BIOS";
-        SumBios.Text = micro.level == DeviceStatus.Problem ? "À mettre à jour" : biosAge == null ? "?" : biosAge <= 365 && micro.level == DeviceStatus.Ok ? "Récent" : "À vérifier";
-        SumBiosSub.Text = biosAge == null ? "" : $"{_hw.BiosVersion} · {biosAge / 30} mois";
+        BiosButton.Content = exact && !_hw.IsLaptop && board.Length > 0 ? Loc.F("Updates.PageBiosDrivers", _hw.SupportName, board)
+                           : exact ? Loc.F("Updates.PagePcBiosDrivers", _hw.SupportName)
+                           : _hw.SupportName != null ? Loc.F("Updates.SupportBios", _hw.SupportName) : Loc.T("Updates.LookBiosUpdate");
+        SumBios.Text = micro.level == DeviceStatus.Problem ? Loc.T("Updates.NeedsUpdating") : biosAge == null ? "?" : biosAge <= 365 && micro.level == DeviceStatus.Ok ? Loc.T("Updates.Recent") : Loc.T("Updates.Check2");
+        SumBiosSub.Text = biosAge == null ? "" : Loc.F("Updates.BiosAgeMonths", _hw.BiosVersion, biosAge / 30);
 
         // ---- Périphériques et outils du constructeur
-        foreach (var p in _hw.MakerTools) AddInfo(PeriphInfo, "• " + p + " (outil constructeur)");
+        foreach (var p in _hw.MakerTools) AddInfo(PeriphInfo, "• " + p + Loc.T("Updates.ManufacturerTool"));
         foreach (var p in _hw.PeripheralApps) AddInfo(PeriphInfo, "• " + p);
         if (_hw.PeripheralApps.Count == 0 && _hw.MakerTools.Count == 0)
-            AddInfo(PeriphInfo, "Aucun logiciel de périphérique détecté : les pilotes passent par Windows Update.");
+            AddInfo(PeriphInfo, Loc.T("Updates.NoDeviceSoftwareDetected"));
     }
 
     private static void AddInfo(Panel panel, string text, bool strong = false)
@@ -253,7 +253,7 @@ public partial class MainWindow
     {
         _online = await Network.IsOnlineAsync();
         ApplyOnlineState();
-        if (!_online) { ShowToast("Pas de connexion Internet : installation impossible pour le moment."); return; }
+        if (!_online) { ShowToast(Loc.T("Updates.NoInternetConnectionT2")); return; }
         var opt = new Updates.InstallOptions
         {
             GpuFilter = _hw?.GpuDriverFilter ?? "",
@@ -275,26 +275,26 @@ public partial class MainWindow
             IEnumerable<WingetUpdate> selected = _winget.Where(u => u.Selected);
             if (!_wingetScanned)
             {
-                ShowToast("Recherche des applications à mettre à jour…");
+                ShowToast(Loc.T("Updates.SearchingAppsUpdate"));
                 try { selected = await Updates.ScanWingetAsync(); } catch { selected = Enumerable.Empty<WingetUpdate>(); }
             }
             opt.Packages = selected.Select(u => new Updates.PackageRef { Id = u.Id, Name = u.Name }).ToList();
         }
 
         _steps.Clear();
-        if (opt.RestorePoint) _steps.Add(new StepItem { Key = "restore", Title = "Point de restauration" });
-        if (opt.Apps) _steps.Add(new StepItem { Key = "apps", Title = "Applications" });
-        if (opt.WindowsUpdate) _steps.Add(new StepItem { Key = "wu", Title = "Windows Update" });
-        if (opt.Drivers) _steps.Add(new StepItem { Key = "drivers", Title = "Pilotes" });
-        if (opt.Store) _steps.Add(new StepItem { Key = "store", Title = "Microsoft Store" });
-        if (opt.Defender) _steps.Add(new StepItem { Key = "defender", Title = "Antivirus Defender" });
-        if (_steps.Count == 0) { InstallButton.IsEnabled = true; ShowToast("Sélectionnez au moins une option."); return; }
+        if (opt.RestorePoint) _steps.Add(new StepItem { Key = "restore", Title = Loc.T("Updates.RestorePoint") });
+        if (opt.Apps) _steps.Add(new StepItem { Key = "apps", Title = Loc.T("Updates.Apps") });
+        if (opt.WindowsUpdate) _steps.Add(new StepItem { Key = "wu", Title = Loc.T("Updates.WindowsUpdate") });
+        if (opt.Drivers) _steps.Add(new StepItem { Key = "drivers", Title = Loc.T("Updates.Drivers") });
+        if (opt.Store) _steps.Add(new StepItem { Key = "store", Title = Loc.T("Updates.MicrosoftStore") });
+        if (opt.Defender) _steps.Add(new StepItem { Key = "defender", Title = Loc.T("Updates.DefenderAntivirus") });
+        if (_steps.Count == 0) { InstallButton.IsEnabled = true; ShowToast(Loc.T("Updates.SelectLeastOneOption")); return; }
 
         // Photo du bureau avant : les installateurs y remettent des icônes ou cassent les raccourcis rangés
         var snap = await Task.Run(() => ShortcutGuard.Take());
         opt.TidyPublicShortcuts = snap.StoredCount > 0;
         _logPath = Updates.StartInstall(opt, out _installProc);
-        if (_logPath == null) { InstallButton.IsEnabled = true; ShowToast("Installation annulée (autorisation administrateur refusée)."); return; }
+        if (_logPath == null) { InstallButton.IsEnabled = true; ShowToast(Loc.T("Updates.InstallationCanceledAdministratorPermission")); return; }
         snap.LogPath = _logPath;
         _snapshot = snap;
         ShortcutGuard.Save(snap);
@@ -318,7 +318,7 @@ public partial class MainWindow
         }
         DriversProgressBox.Visibility = _driverSteps.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         ReportCard.Visibility = Visibility.Collapsed;
-        InstallHeadline.Text = "Préparation…";
+        InstallHeadline.Text = Loc.T("Updates.Preparing");
         UpdateInstallProgress();
 
         LogBox.Clear(); _logPos = 0; _partial.Clear();
@@ -333,7 +333,7 @@ public partial class MainWindow
         InstallCard.BringIntoView();
         _spokenDone.Clear();
         _lastSpokenNow = InstallHeadline.Text;
-        Accessibility.FollowText(InstallHeadline, $"Mise à jour lancée : {string.Join(", ", _steps.Select(s => s.Title))}.");
+        Accessibility.FollowText(InstallHeadline, Loc.F("Updates.Started", string.Join(", ", _steps.Select(s => s.Title))));
     }
 
     // ------------------------------------------------------------------ suivi parlé
@@ -352,10 +352,10 @@ public partial class MainWindow
         {
             bool final = s is AppStep a ? a.IsDone : s.Status is not ("" or "En attente" or "En cours");
             if (!final || !_spokenDone.Add(s)) continue;
-            parts.Add($"{s.Title} : {s.Status.ToLowerInvariant()}");
+            parts.Add($"{s.Title} : {s.StatusText.ToLowerInvariant()}");
         }
-        var counter = InstallCounter.Text.Replace(" / ", " sur ");
-        var now = InstallHeadline.Text + (counter.Length == 0 ? "" : ", " + (char.IsDigit(counter[0]) ? "étape " + counter : counter));
+        var counter = InstallCounter.Text.Replace(" / ", " " + Loc.T("Common.Of") + " ");
+        var now = InstallHeadline.Text + (counter.Length == 0 ? "" : ", " + (char.IsDigit(counter[0]) ? Loc.T("Updates.Step") + counter : counter));
         if (InstallHeadline.Text != _lastSpokenNow) { _lastSpokenNow = InstallHeadline.Text; parts.Add(now); }
         if (parts.Count > 0) Accessibility.Announce(InstallPanel, string.Join(". ", parts), interrupt: false);
     }
@@ -461,11 +461,11 @@ public partial class MainWindow
         foreach (var a in _appSteps.Concat(_driverSteps).Where(a => !a.IsDone))
         {
             a.Status = interrupted ? "Échec" : "Reporté";
-            a.Detail = interrupted ? "interrompue" : "non traitée";
+            a.Detail = interrupted ? Loc.T("Updates.Interrupted") : Loc.T("Updates.NotProcessed");
         }
         UpdateInstallProgress();
         RebootBanner.Visibility = reboot ? Visibility.Visible : Visibility.Collapsed;
-        InstallHeadline.Text = "Remise en ordre du bureau…";
+        InstallHeadline.Text = Loc.T("Updates.PuttingDesktopBackOrder");
 
         // Bureau et raccourcis rangés : retour à l'état d'avant la mise à jour
         var snap = _snapshot; _snapshot = null;
@@ -473,7 +473,7 @@ public partial class MainWindow
         if (snap != null)
         {
             try { desktopText = await AfterUpdateShortcutsAsync(snap, reload: true); }
-            catch (Exception ex) { desktopText = $"Remise en ordre du bureau impossible : {ex.Message}"; Log.Error("Remise en ordre du bureau", ex); }
+            catch (Exception ex) { desktopText = Loc.F("Updates.DesktopRestoreFailed", ex.Message); Log.Error("Remise en ordre du bureau", ex); }
         }
         ShowReport(reboot, interrupted, desktopText);
         // Pilotes installés : retirés de la liste
@@ -490,7 +490,7 @@ public partial class MainWindow
                 var fresh = await Updates.ScanWingetAsync();
                 _winget.Clear(); foreach (var u in fresh) _winget.Add(u);
                 ShowWingetSummary();
-                WingetEmpty.Text = "Toutes les applications sont à jour.";
+                WingetEmpty.Text = Loc.T("Updates.AllAppsUpDate");
                 WingetEmpty.Visibility = _winget.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
                 UpdateBadge();
             }
@@ -510,11 +510,11 @@ public partial class MainWindow
         int replaced = r.Replaced + r.Repaired + d.Replaced + d.Repaired, removed = r.Removed + d.Removed, stored = r.Stored;
         if (replaced + removed + stored + orphans.Count == 0) return null;
         var parts = new List<string>();
-        if (orphans.Count > 0) parts.Add($"raccourci(s) d'application(s) désinstallée(s) retiré(s) : {string.Join(", ", orphans)}");
-        if (removed > 0) parts.Add($"{removed} icône(s) remise(s) sur le bureau par les installateurs retirée(s)");
-        if (replaced > 0) parts.Add($"{replaced} raccourci(s) rangé(s) mis à jour vers la nouvelle version");
-        if (stored > 0) parts.Add($"{stored} nouvelle(s) icône(s) rangée(s)");
-        var text = "Bureau remis comme avant : " + string.Join(", ", parts) + ".";
+        if (orphans.Count > 0) parts.Add(Loc.F("Updates.OrphansRemoved", string.Join(", ", orphans)));
+        if (removed > 0) parts.Add(Loc.F("Updates.IconPutBackDesktop", removed));
+        if (replaced > 0) parts.Add(Loc.F("Updates.PutAwayShortcutUpdated", replaced));
+        if (stored > 0) parts.Add(Loc.F("Updates.NewIconPutAway", stored));
+        var text = Loc.T("Updates.DesktopRestoredBefore") + string.Join(", ", parts) + ".";
         LogBox.AppendText(text + Environment.NewLine);
         if (reload) await AfterTidyAsync();
         return text;
@@ -540,23 +540,23 @@ public partial class MainWindow
         if (app != null)
         {
             int i = _appSteps.IndexOf(app) + 1;
-            InstallHeadline.Text = $"Mise à jour de {app.Title}…";
-            InstallCounter.Text = $"Application {i} sur {_appSteps.Count}";
+            InstallHeadline.Text = Loc.F("Updates.Updating", app.Title);
+            InstallCounter.Text = Loc.F("Updates.App", i, _appSteps.Count);
         }
         else if (drvNow != null)
         {
             int i = _driverSteps.IndexOf(drvNow) + 1;
-            InstallHeadline.Text = $"Pilote : {drvNow.Title} ({drvNow.Detail})";
-            InstallCounter.Text = $"Pilote {i} sur {_driverSteps.Count}";
+            InstallHeadline.Text = Loc.F("Updates.DriverNow", drvNow.Title, drvNow.Detail);
+            InstallCounter.Text = Loc.F("Updates.Driver", i, _driverSteps.Count);
         }
         else if (step != null)
         {
             InstallHeadline.Text = step.Key switch
             {
-                "restore" => "Création d'un point de restauration…",
-                "wu" => "Windows Update : recherche et installation (peut être long)…",
-                "store" => "Microsoft Store…",
-                "defender" => "Mise à jour de l'antivirus…",
+                "restore" => Loc.T("Updates.CreatingRestorePoint"),
+                "wu" => Loc.T("Updates.WindowsUpdateSearchingInstalling"),
+                "store" => Loc.T("Updates.MicrosoftStore2"),
+                "defender" => Loc.T("Updates.UpdatingAntivirus"),
                 _ => step.Title + "…"
             };
             InstallCounter.Text = $"{done} / {total}";
@@ -583,22 +583,22 @@ public partial class MainWindow
                 Installer = m.Installer != null && File.Exists(m.Installer) ? m.Installer : null
             });
         foreach (var a in _driverSteps.Where(a => a.Status == "Échec"))
-            _report.Add(new ReportAction { Id = null, Name = a.Title, Message = $"Le pilote n'a pas pu être installé ({a.Detail}). Le périphérique garde son pilote actuel et fonctionne. Si l'échec se répète, installez-le depuis le site du fabricant." });
+            _report.Add(new ReportAction { Id = null, Name = a.Title, Message = Loc.F("Updates.DriverCouldnTInstalled", a.Detail) });
         foreach (var a in _appSteps.Where(a => a.Status == "Échec" && !_report.Any(r => r.Id == a.Key)))
-            _report.Add(new ReportAction { Id = a.Key, Name = a.Title, Message = $"La mise à jour a échoué ({a.Detail}). Elle sera retentée la prochaine fois. Si l'échec se répète, mettez à jour depuis l'application elle-même." });
+            _report.Add(new ReportAction { Id = a.Key, Name = a.Title, Message = Loc.F("Updates.UpdateFailedWillRetried", a.Detail) });
 
         bool clean = !interrupted && todo + failed + stepErrors == 0;
         ReportGlyph.Text = clean ? "\uE73E" : interrupted || failed + stepErrors > 0 ? "\uE783" : "\uE7BA";
         ReportGlyph.Foreground = clean ? Brushes.MediumSeaGreen : interrupted || failed + stepErrors > 0 ? Brushes.IndianRed : Brushes.Goldenrod;
-        ReportTitle.Text = interrupted ? "Mise à jour interrompue"
-            : clean ? "Tout est à jour"
-            : _report.Count == 1 ? "Mises à jour terminées — 1 action requise"
-            : $"Mises à jour terminées — {_report.Count} actions requises";
+        ReportTitle.Text = interrupted ? Loc.T("Updates.UpdateInterrupted")
+            : clean ? Loc.T("Updates.EverythingUpDate2")
+            : _report.Count == 1 ? Loc.T("Updates.UpdatesFinished1Action")
+            : Loc.F("Updates.UpdatesFinishedActionsRequired", _report.Count);
         var when = DateTime.Now.ToString("HH:mm");
         ReportSummary.Text = interrupted
-            ? "La mise à jour s'est arrêtée avant la fin. Ce qui a été fait est conservé : relancez-la pour terminer."
-            : (clean ? $"Terminé à {when}. Aucune action requise." : $"Terminé à {when}. Les autres opérations se sont déroulées correctement.")
-              + (reboot ? " Un redémarrage est nécessaire pour finaliser." : "");
+            ? Loc.T("Updates.UpdateStoppedBeforeEnd")
+            : (clean ? Loc.F("Updates.FinishedNoActionRequired", when) : Loc.F("Updates.FinishedOtherOperationsWent", when))
+              + (reboot ? Loc.T("Updates.RestartNeededFinish") : "");
 
         ReportCounts.Children.Clear();
         void Chip(string text, Brush color)
@@ -610,32 +610,32 @@ public partial class MainWindow
         }
         if (_appSteps.Count > 0)
         {
-            Chip($"{ok} application(s) à jour", Brushes.MediumSeaGreen);
-            if (todo > 0) Chip($"{todo} action(s) requise(s)", Brushes.Goldenrod);
-            if (later > 0) Chip($"{later} reportée(s)", Brushes.Gray);
-            if (failed - dFailed > 0) Chip($"{failed - dFailed} application(s) en échec", Brushes.IndianRed);
+            Chip(Loc.F("Updates.AppUpDate", ok), Brushes.MediumSeaGreen);
+            if (todo > 0) Chip(Loc.Plural("Updates.ActionsNeeded", todo), Brushes.Goldenrod);
+            if (later > 0) Chip(Loc.F("Updates.Postponed", later), Brushes.Gray);
+            if (failed - dFailed > 0) Chip(Loc.F("Updates.AppFailed", failed - dFailed), Brushes.IndianRed);
         }
         if (_driverSteps.Count > 0)
         {
-            Chip($"{dOk} pilote(s) installé(s)", Brushes.MediumSeaGreen);
-            if (dLater > 0) Chip($"{dLater} pilote(s) reporté(s)", Brushes.Gray);
-            if (dFailed > 0) Chip($"{dFailed} pilote(s) en échec", Brushes.IndianRed);
+            Chip(Loc.F("Updates.DriverInstalled", dOk), Brushes.MediumSeaGreen);
+            if (dLater > 0) Chip(Loc.F("Updates.DriverPostponed", dLater), Brushes.Gray);
+            if (dFailed > 0) Chip(Loc.F("Updates.DriverFailed", dFailed), Brushes.IndianRed);
         }
         foreach (var s in _steps.Where(s => s.Key is not ("apps" or "drivers")))
-            Chip($"{s.Title} : {(s.Status == "OK" ? (string.IsNullOrEmpty(s.Detail) ? "OK" : s.Detail) : s.Status.ToLowerInvariant())}", s.StatusBrush);
+            Chip($"{s.Title} : {(s.Status == "OK" ? (string.IsNullOrEmpty(s.Detail) ? "OK" : s.Detail) : s.StatusText.ToLowerInvariant())}", s.StatusBrush);
 
         ReportActionsBox.Visibility = _report.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         ReportDesktop.Text = desktopText ?? "";
         ReportDesktop.Visibility = desktopText == null ? Visibility.Collapsed : Visibility.Visible;
         ShowRecommend(clean);
         ReportCard.Visibility = Visibility.Visible;
-        InstallHeadline.Text = interrupted ? "Mise à jour interrompue" : "Mises à jour terminées";
+        InstallHeadline.Text = interrupted ? Loc.T("Updates.UpdateInterrupted") : Loc.T("Updates.UpdatesFinished");
         InstallCounter.Text = "";
         InstallProgress.Value = InstallProgress.Maximum;
         InstallCard.BringIntoView();
         // Le bilan est lu en entier ; si l'on suivait l'avancement, le focus passe sur le bilan
         var counts = string.Join(", ", ReportCounts.Children.OfType<Border>().Select(b => (b.Child as TextBlock)?.Text).Where(t => !string.IsNullOrEmpty(t)));
-        var spoken = $"{ReportTitle.Text}. {ReportSummary.Text} {counts}." + (_report.Count > 0 ? " Les actions requises sont détaillées dessous." : "");
+        var spoken = $"{ReportTitle.Text}. {ReportSummary.Text} {counts}." + (_report.Count > 0 ? Loc.T("Updates.RequiredActionsDetailedBelow") : "");
         spoken = spoken.Replace("(s)", "");
         if (InstallHeadline.IsKeyboardFocused) Accessibility.FollowText(ReportTitle, spoken);
         else Accessibility.Announce(ReportCard, spoken, interrupt: false);
@@ -655,8 +655,8 @@ public partial class MainWindow
         bool store = Native.IsPackaged;
         RecommendRate.Visibility = store ? Visibility.Visible : Visibility.Collapsed;
         RecommendText.Text = store
-            ? "Une note sur le Microsoft Store aide d'autres personnes à le trouver. Si vous êtes satisfait, parlez-en aussi autour de vous ; s'il manque quelque chose, dites-le à l'auteur."
-            : "Si vous êtes satisfait, parlez-en autour de vous ; s'il manque quelque chose, dites-le à l'auteur.";
+            ? Loc.T("Updates.RatingMicrosoftStoreHelps")
+            : Loc.T("Updates.IfReHappyTell");
         RecommendBox.Visibility = Visibility.Visible;
     }
 
@@ -669,14 +669,14 @@ public partial class MainWindow
 
     private void RecommendShare_Click(object sender, RoutedEventArgs e)
     {
-        try { Clipboard.SetText(Recommend.ShareText()); ShowToast("Message copié : collez-le dans un e-mail ou une messagerie. Merci !"); }
-        catch { ShowToast("Copie impossible."); }
+        try { Clipboard.SetText(Recommend.ShareText()); ShowToast(Loc.T("Updates.MessageCopiedPasteInto")); }
+        catch { ShowToast(Loc.T("Updates.CouldnTCopy")); }
     }
 
     private void RecommendFeedback_Click(object sender, RoutedEventArgs e)
     {
         Updates.Open(Recommend.FeedbackUrl);
-        ShowToast("Merci : chaque avis aide à améliorer Centre PC.");
+        ShowToast(Loc.T("Updates.ThankEveryReviewHelps"));
     }
 
     private void RecommendClose_Click(object sender, RoutedEventArgs e)
@@ -688,7 +688,7 @@ public partial class MainWindow
     private void ReportLaunch_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.Tag is string path && File.Exists(path)) Updates.Open(path);
-        else ShowToast("L'installateur n'est plus disponible : relancez la mise à jour.");
+        else ShowToast(Loc.T("Updates.InstallerNoLongerAvailable"));
     }
 
     private void ReportExclude_Click(object sender, RoutedEventArgs e)
@@ -700,18 +700,18 @@ public partial class MainWindow
         if (item != null) _report.Remove(item);
         ReportActionsBox.Visibility = _report.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         foreach (var u in _winget.Where(u => u.Id.Equals(id, StringComparison.OrdinalIgnoreCase)).ToList()) _winget.Remove(u);
-        ShowToast($"{item?.Name ?? id} ne sera plus proposé (réversible dans Réglages).");
+        ShowToast(Loc.F("Updates.NoLongerOffered", item?.Name ?? id));
     }
 
     private void OpenLog_Click(object sender, RoutedEventArgs e)
     {
         if (File.Exists(Log.FilePath)) DocumentLibrary.ShowInExplorer(Log.FilePath);
-        else ShowToast("Aucune erreur enregistrée pour l'instant.");
+        else ShowToast(Loc.T("Updates.NoErrorsRecordedYet"));
     }
 
     private void Reboot_Click(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show("Redémarrer le PC maintenant ? Pensez à enregistrer votre travail.", "Centre PC",
+        if (MessageBox.Show(Loc.T("Updates.RestartPcNowRemember"), "Centre PC",
                 MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
             Process.Start(new ProcessStartInfo(Native.SystemTool("shutdown.exe"), "/r /t 5") { CreateNoWindow = true, UseShellExecute = false });
     }

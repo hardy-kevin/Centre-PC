@@ -13,12 +13,12 @@ public static class Terms
     /// <summary>Résumé des changements depuis la version précédente, montré aux utilisateurs qui avaient déjà accepté.</summary>
     public static readonly string[] Changes =
     {
-        "La recherche en ligne des applications inconnues devient un choix : Centre PC vous demande, juste après, si vous l'acceptez. "
-            + "Sans votre accord, aucun nom d'application ne part sans que vous le demandiez.",
-        "Retours anonymes : retirer votre accord efface aussi, automatiquement, ce qui avait déjà été envoyé. Les logiciels liés à la santé, "
-            + "à la religion ou à la vie privée ne sont jamais cités, et les identifiants techniques (adresses IP, identifiants du PC) sont retirés des erreurs.",
-        "La page Confidentialité précise qui est responsable des données, où elles sont gardées, combien de temps, et vos droits, dont celui de saisir la CNIL. "
-            + "Une adresse dédiée reçoit les demandes sur vos données : centrepc.confidentialite@gmail.com.",
+        Loc.T("Terms.OnlineSearchUnknownApps")
+            + Loc.T("Terms.WithoutConsentNoApp"),
+        Loc.T("Terms.AnonymousFeedbackWithdrawingConsent")
+            + Loc.T("Terms.ReligionPrivateLifeNever"),
+        Loc.T("Terms.PrivacyPageSpecifiesWho")
+            + Loc.T("Terms.DedicatedAddressReceivesRequests"),
     };
 
     /// <summary>Vrai si l'utilisateur doit (encore) accepter les conditions : jamais acceptées, ou version différente.</summary>

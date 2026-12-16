@@ -27,7 +27,7 @@ public partial class MainWindow
     private void BeginStabilityTest(int minutes, string mode)
     {
         DeviceTestHost.Children.Clear();
-        var phase = TestText("Réservation de la mémoire…", 14, subtle: false);
+        var phase = TestText(Loc.T("Stability.ReservingMemory"), 14, subtle: false);
         DeviceTestHost.Children.Add(phase);
         DeviceTestHost.Children.Add(Bar(out var progress, "#7C5CFF", 8));
         var tiles = new WrapPanel { Margin = new Thickness(0, 12, 0, 6) };
@@ -45,14 +45,14 @@ public partial class MainWindow
                                             Background = (Brush)FindResource("Surface2"), BorderBrush = (Brush)FindResource("Line"), BorderThickness = new Thickness(1), Child = sp });
             return v;
         }
-        var memTile = mode != "cpu" ? Tile("Mémoire vive", "") : null;
-        var cpuTile = Tile("Processeur", "");
-        var boardTile = Tile("Carte mère et disques", "");
-        var stableTile = Tile("Stabilité", "");
-        var temps = new LiveChart("Températures (°C)") { Height = 150, Margin = new Thickness(0, 4, 0, 10) };
+        var memTile = mode != "cpu" ? Tile(Loc.T("Stability.Ram"), "") : null;
+        var cpuTile = Tile(Loc.T("Common.Processor"), "");
+        var boardTile = Tile(Loc.T("Stability.MotherboardDrives"), "");
+        var stableTile = Tile(Loc.T("Stability.Stability"), "");
+        var temps = new LiveChart(Loc.T("Stability.TemperaturesC")) { Height = 150, Margin = new Thickness(0, 4, 0, 10) };
         DeviceTestHost.Children.Add(temps);
         Button stopButton = null;
-        stopButton = TestButton("", "Arrêter le test", () => _stabStop?.Invoke());
+        stopButton = TestButton("", Loc.T("Stability.StopTest"), () => _stabStop?.Invoke());
         DeviceTestHost.Children.Add(stopButton);
 
         // Mémoire d'abord (réservation), puis processeur sur les fils restants
@@ -87,35 +87,35 @@ public partial class MainWindow
             var elapsed = DateTime.Now - start;
             bool complete = reason == null;
             var points = new List<(DeviceStatus level, string text)>();
-            if (reason != null && reason != "Arrêté par vous") points.Add((DeviceStatus.Problem, reason + "."));
-            if (reason == "Arrêté par vous") points.Add((DeviceStatus.Info, $"Test arrêté après {elapsed.TotalMinutes:0} min sur {minutes} : la validation porte sur cette durée."));
+            if (reason != null && reason != Loc.T("Stability.Stopped")) points.Add((DeviceStatus.Problem, reason + "."));
+            if (reason == Loc.T("Stability.Stopped")) points.Add((DeviceStatus.Info, Loc.F("Stability.TestStoppedMinOut", elapsed.TotalMinutes, minutes)));
             if (mode != "cpu")
                 points.Add(memErr == 0
-                    ? (DeviceStatus.Ok, $"Mémoire : aucune erreur — {tested / 1073741824.0:0.#} Go testés, {verified / 1e12:0.##} To écrits et vérifiés, {passes} passage(s) complet(s).")
-                    : (DeviceStatus.Problem, $"Mémoire : {memErr} erreur(s) ({memFirst}). La mémoire n'est pas stable : désactivez le XMP / EXPO ou baissez sa fréquence ; si l'erreur persiste aux réglages d'usine, testez les barrettes une par une."));
+                    ? (DeviceStatus.Ok, Loc.F("Stability.MemoryNoErrorsGb", tested / 1073741824.0, verified / 1e12, passes))
+                    : (DeviceStatus.Problem, Loc.F("Stability.MemoryErrorMemoryNot", memErr, memFirst)));
             if (mode != "mem")
-                points.Add(cpuErr == 0 ? (DeviceStatus.Ok, "Processeur : aucune erreur de calcul.")
-                                       : (DeviceStatus.Problem, $"Processeur : {cpuErr} erreur(s) de calcul ({cpuFirst}) : réglages du BIOS (tensions, overclocking) à revoir."));
-            if (cpuMax is double c) points.Add((c >= 95 ? DeviceStatus.Warning : DeviceStatus.Ok, $"Processeur : {c:0} °C au maximum" + (powMax is double p ? $", {p:0} W" + (pl1 is double l1 ? $" (limites PL1 {l1:0} W / PL2 {pl2:0} W)" : "") : "") + "."));
-            if (vrmMax is double v) points.Add((v >= 110 ? DeviceStatus.Problem : v >= 95 ? DeviceStatus.Warning : DeviceStatus.Ok, $"Étage d'alimentation (VRM) de la carte mère : {v:0} °C au maximum" + (v >= 95 ? " : élevé, améliorer le flux d'air autour du processeur." : ".")));
-            if (chipMax is double ch) points.Add((ch >= 85 ? DeviceStatus.Warning : DeviceStatus.Ok, $"Chipset : {ch:0} °C au maximum."));
-            foreach (var (d, t) in driveMax) points.Add((t >= 80 ? DeviceStatus.Problem : t >= 70 ? DeviceStatus.Warning : DeviceStatus.Ok, $"Disque {d} : {t:0} °C au maximum."));
-            if (memErr == 0 && cpuErr == 0 && complete && minutes >= 60) points.Insert(0, (DeviceStatus.Ok, $"Installation stable : {minutes} minutes sans aucune erreur."));
+                points.Add(cpuErr == 0 ? (DeviceStatus.Ok, Loc.T("Stability.ProcessorNoCalculationErrors"))
+                                       : (DeviceStatus.Problem, Loc.F("Stability.ProcessorCalculationErrorBios", cpuErr, cpuFirst)));
+            if (cpuMax is double c) points.Add((c >= 95 ? DeviceStatus.Warning : DeviceStatus.Ok, Loc.F("Stability.ProcessorCMaximum", c) + (powMax is double p ? $", {p:0} W" + (pl1 is double l1 ? Loc.F("Stability.LimitsPl1WPl2", l1, pl2) : "") : "") + "."));
+            if (vrmMax is double v) points.Add((v >= 110 ? DeviceStatus.Problem : v >= 95 ? DeviceStatus.Warning : DeviceStatus.Ok, Loc.F("Stability.MotherboardPowerStageVrm", v) + (v >= 95 ? Loc.T("Stability.HighImproveAirflowAround") : ".")));
+            if (chipMax is double ch) points.Add((ch >= 85 ? DeviceStatus.Warning : DeviceStatus.Ok, Loc.F("Stability.ChipsetCMaximum", ch)));
+            foreach (var (d, t) in driveMax) points.Add((t >= 80 ? DeviceStatus.Problem : t >= 70 ? DeviceStatus.Warning : DeviceStatus.Ok, Loc.F("Stability.DriveCMaximum", d, t)));
+            if (memErr == 0 && cpuErr == 0 && complete && minutes >= 60) points.Insert(0, (DeviceStatus.Ok, Loc.F("Stability.StableSystemMinutesWithout", minutes)));
 
             var worst = points.Max(p => p.level);
             var history = Settings.Current.BenchHistory;
-            history.Add(new BenchResult { Date = DateTime.Now, Kind = $"Stabilité {minutes} min ({(mode == "both" ? "mémoire + processeur" : mode == "mem" ? "mémoire" : "processeur")})", Method = BenchResult.CurrentMethod,
+            history.Add(new BenchResult { Date = DateTime.Now, Kind = Loc.F("Stability.Kind", minutes, Loc.T(mode == "both" ? "Stability.Mode.Both" : mode == "mem" ? "Stability.Mode.Memory" : "Stability.Mode.Cpu")), Method = BenchResult.CurrentMethod,
                                           Cpu = Bench.CpuName(), Errors = memErr + cpuErr, CpuTempMax = cpuMax,
-                                          Verdict = worst == DeviceStatus.Problem ? "instable" : complete ? "stable" : "partiel" });
+                                          Verdict = worst == DeviceStatus.Problem ? Loc.T("Stability.Unstable") : complete ? Loc.T("Bench.Stable") : Loc.T("Bench.Partial") });
             while (history.Count > 30) history.RemoveAt(0);
             Settings.Save();
 
             DeviceTestHost.Children.Clear();
             var (title, color) = worst switch
             {
-                DeviceStatus.Problem => ("Installation instable", "#EF4444"),
-                DeviceStatus.Warning => ("Stable, avec des points à surveiller", "#F59E0B"),
-                _ => (complete ? "Installation stable" : "Aucune erreur (test partiel)", "#10B981")
+                DeviceStatus.Problem => (Loc.T("Stability.UnstableSystem"), "#EF4444"),
+                DeviceStatus.Warning => (Loc.T("Stability.StablePointsWatch"), "#F59E0B"),
+                _ => (complete ? Loc.T("Stability.StableSystem") : Loc.T("Stability.NoErrorsPartialTest"), "#10B981")
             };
             DeviceTestHost.Children.Add(new TextBlock { Text = title, FontSize = 20, FontWeight = FontWeights.SemiBold, Foreground = BrushOfStatic(color), Margin = new Thickness(0, 0, 0, 12) });
             foreach (var (level, text) in points)
@@ -128,10 +128,10 @@ public partial class MainWindow
                 row.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap });
                 DeviceTestHost.Children.Add(row);
             }
-            DeviceTestHost.Children.Add(TestButton("", "Refaire un test", () => OpenDeviceTest("bench"), accent: true));
+            DeviceTestHost.Children.Add(TestButton("", Loc.T("Stability.RunAnotherTest"), () => OpenDeviceTest("bench"), accent: true));
         }
 
-        _stabStop = () => Finish("Arrêté par vous");
+        _stabStop = () => Finish(Loc.T("Stability.Stopped"));
         _testCleanup = () => { if (!finished) { finished = true; timer.Stop(); mem?.Dispose(); cpu?.Dispose(); sensors?.Dispose(); SetThreadExecutionState(0x80000000); _hwinfo?.Stop(); _hwinfo = null; } };
 
         long lastVerified = 0;
@@ -146,7 +146,7 @@ public partial class MainWindow
                 var el = DateTime.Now - start;
                 progress.Width = Math.Min(1, el.TotalMinutes / minutes) * Math.Max(0, ((FrameworkElement)progress.Parent).ActualWidth);
                 var left = TimeSpan.FromMinutes(minutes) - el;
-                phase.Text = $"Test de stabilité · {(int)el.TotalMinutes} min {el.Seconds:00} s écoulées · encore {(int)Math.Max(0, left.TotalMinutes)} min";
+                phase.Text = Loc.F("Stability.StabilityTestMinElapsed", (int)el.TotalMinutes, el.Seconds, (int)Math.Max(0, left.TotalMinutes));
                 if (s?.CpuTemp is double t) cpuMax = Math.Max(cpuMax ?? 0, t);
                 if (s?.VrmTemp is double v) vrmMax = Math.Max(vrmMax ?? 0, v);
                 if (s?.ChipsetTemp is double ch) chipMax = Math.Max(chipMax ?? 0, ch);
@@ -156,26 +156,26 @@ public partial class MainWindow
                 if (mem != null && memTile != null)
                 {
                     var ver = mem.Verified;
-                    memTile.Text = $"{mem.BytesTested / 1073741824.0:0.#} Go en test ({mem.Threads} fils)\n{(ver - lastVerified) / 1e9:0.0} Go/s vérifiés · {ver / 1e12:0.##} To au total\n{mem.Passes} passage(s) complet(s)";
+                    memTile.Text = Loc.F("Stability.GbUnderTestThreads", mem.BytesTested / 1073741824.0, mem.Threads, (ver - lastVerified) / 1e9, ver / 1e12, mem.Passes);
                     lastVerified = ver;
                 }
                 cpuTile.Text = string.Join("\n", new[]
                 {
                     s?.CpuUsage is double u ? $"Charge {u:0} %" : null,
-                    s?.CpuMHz is double m ? $"Fréquence {m:0} MHz" : null,
-                    s?.CpuTemp is double t2 ? $"Température {t2:0} °C" : "Température : non disponible",
-                    s?.CpuPowerW is double p2 ? $"Consommation {p2:0} W" + (s.CpuPl1 is double l ? $" (PL1 {l:0} W)" : "") : null,
-                    s?.CpuLimit is double lim ? (lim < 99 ? $"Bridé à {lim:0} %" : "Aucun bridage") : null
+                    s?.CpuMHz is double m ? Loc.F("Stability.FrequencyMhz", m) : null,
+                    s?.CpuTemp is double t2 ? Loc.F("Stability.TemperatureC", t2) : Loc.T("Stability.TemperatureNotAvailable"),
+                    s?.CpuPowerW is double p2 ? Loc.F("Bench.PowerW", p2) + (s.CpuPl1 is double l ? $" (PL1 {l:0} W)" : "") : null,
+                    s?.CpuLimit is double lim ? (lim < 99 ? Loc.F("Stability.Throttled", lim) : Loc.T("Stability.NoThrottling")) : null
                 }.Where(x => x != null));
                 boardTile.Text = string.Join("\n", new[]
                 {
                     s?.VrmTemp is double v2 ? $"VRM {v2:0} °C" : null,
                     s?.ChipsetTemp is double c2 ? $"Chipset {c2:0} °C" : null
-                }.Concat(s?.DriveTemps.Select(d => $"{d.Key} {d.Value:0} °C") ?? Enumerable.Empty<string>()).Where(x => x != null).DefaultIfEmpty("Non disponibles (HWiNFO non utilisé)"));
+                }.Concat(s?.DriveTemps.Select(d => $"{d.Key} {d.Value:0} °C") ?? Enumerable.Empty<string>()).Where(x => x != null).DefaultIfEmpty(Loc.T("Stability.NotAvailableHwinfoNot")));
                 long errs = (mem?.Errors ?? 0) + (cpu?.Errors ?? 0);
-                stableTile.Text = errs == 0 ? "Aucune erreur" : $"{errs} erreur(s) !";
+                stableTile.Text = errs == 0 ? Loc.T("Stability.NoErrors") : Loc.Plural("Common.Errors", errs) + " !";
                 stableTile.Foreground = BrushOfStatic(errs == 0 ? "#10B981" : "#EF4444");
-                temps.Add("Processeur", "#F59E0B", s?.CpuTemp);
+                temps.Add(Loc.T("Common.Processor"), "#F59E0B", s?.CpuTemp);
                 if (s?.VrmTemp != null) temps.Add("VRM", "#EC4899", s.VrmTemp);
                 temps.Redraw();
 
@@ -183,17 +183,17 @@ public partial class MainWindow
                 if (cpuMax == null && el.TotalSeconds > 60 && minutes > 30)
                 {
                     minutes = 30;
-                    ShowToast("Température du processeur non mesurée : par sécurité, le test est limité à 30 minutes.");
+                    ShowToast(Loc.T("Stability.ProcessorTemperatureNotMeasured"));
                 }
-                if (errs > 0) { Finish("Erreur détectée : arrêt immédiat"); return; }
-                if (s?.CpuTemp >= 98) { Finish($"Arrêt de sécurité : processeur à {s.CpuTemp:0} °C"); return; }
-                if (s?.VrmTemp >= 120) { Finish($"Arrêt de sécurité : VRM à {s.VrmTemp:0} °C"); return; }
+                if (errs > 0) { Finish(Loc.T("Stability.ErrorDetectedStoppingImmediately")); return; }
+                if (s?.CpuTemp >= 98) { Finish(Loc.F("Stability.SafetyStopProcessorC", s.CpuTemp)); return; }
+                if (s?.VrmTemp >= 120) { Finish(Loc.F("Stability.SafetyStopVrmC", s.VrmTemp)); return; }
                 if (el.TotalMinutes >= minutes) Finish(null);
             }
             catch (Exception ex) { Log.Error("Test de stabilité", ex); }
             finally { busy = false; }
         };
-        phase.Text = mem != null ? $"Mémoire réservée : {mem.BytesTested / 1073741824.0:0.#} Go" : "Démarrage…";
+        phase.Text = mem != null ? Loc.F("Stability.MemoryReservedGb", mem.BytesTested / 1073741824.0) : Loc.T("Stability.Starting");
         timer.Start();
     }
 }

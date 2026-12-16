@@ -40,7 +40,7 @@ public partial class MainWindow
         if (update && !replay) { ShowTerms(update: true); return; }
         WelcomeTermsPanel.Visibility = Visibility.Collapsed;
         WelcomeIntroPanel.Visibility = Visibility.Visible;
-        WelcomeNextButton.Content = replay ? "Fermer" : "Continuer";
+        WelcomeNextButton.Content = Loc.T(replay ? "Common.Close" : "Common.Continue");
         WelcomeNextButton.Focus();
     }
 
@@ -64,10 +64,10 @@ public partial class MainWindow
     {
         WelcomeIntroPanel.Visibility = Visibility.Collapsed;
         WelcomeTermsPanel.Visibility = Visibility.Visible;
-        TermsTitle.Text = update ? "Les conditions d'utilisation évoluent" : "Conditions d'utilisation";
+        TermsTitle.Text = Loc.T(update ? "Welcome.Terms.TitleUpdate" : "Welcome.Terms.Title");
         TermsSubtitle.Text = update
-            ? "Merci d'utiliser Centre PC. Voici ce qui change ; le texte complet suit, confidentialité et usage professionnel compris."
-            : "Lisez-les jusqu'en bas pour pouvoir les accepter. La confidentialité et l'usage professionnel en font partie.";
+            ? Loc.T("Welcome.Terms.SubtitleUpdate")
+            : Loc.T("Welcome.Terms.Subtitle");
         WelcomeChanges.Children.Clear();
         WelcomeChanges.Visibility = update ? Visibility.Visible : Visibility.Collapsed;
         if (update)
@@ -88,7 +88,7 @@ public partial class MainWindow
         BuildTermsDocument();
         _termsRead = false;
         WelcomeAcceptButton.IsEnabled = false;
-        TermsHint.Text = "Faites défiler le texte jusqu'en bas pour pouvoir accepter.";
+        TermsHint.Text = Loc.T("Welcome.Terms.HintScroll");
         TermsScroll.ScrollToTop();
         // Lecteur d'écran : il lit le texte sans le faire défiler à l'écran, l'acceptation ne doit pas en dépendre
         if (Accessibility.ScreenReaderRunning) MarkTermsRead();
@@ -107,7 +107,7 @@ public partial class MainWindow
         if (_termsRead) return;
         _termsRead = true;
         WelcomeAcceptButton.IsEnabled = true;
-        TermsHint.Text = "Merci de les avoir lues. Gardez-les à portée de main : Réglages › Centre PC.";
+        TermsHint.Text = Loc.T("Welcome.Terms.HintRead");
     }
 
     /// <summary>
@@ -116,8 +116,8 @@ public partial class MainWindow
     /// </summary>
     private static readonly (string File, string Title, string Anchor)[] TermsAnnexes =
     {
-        ("CONFIDENTIALITE.md", "Confidentialité", "confidentialite"),
-        ("USAGE-PROFESSIONNEL.md", "Usage professionnel", "pro"),
+        ("CONFIDENTIALITE.md", "Terms.Annex.Privacy", "confidentialite"),
+        ("USAGE-PROFESSIONNEL.md", "Terms.Annex.Pro", "pro"),
     };
 
     private void BuildTermsDocument() => BuildTermsDocument(TermsDoc);
@@ -135,7 +135,7 @@ public partial class MainWindow
         if (conditions == null)
         {
             // Ne devrait pas arriver (fichiers intégrés à la compilation)
-            target.Children.Add(new TextBlock { Text = "Le texte des conditions n'a pas pu être chargé. Réinstallez Centre PC pour le retrouver.", TextWrapping = TextWrapping.Wrap, FontSize = 13.5 });
+            target.Children.Add(new TextBlock { Text = Loc.T("Welcome.Terms.LoadError"), TextWrapping = TextWrapping.Wrap, FontSize = 13.5 });
             if (target == TermsDoc) MarkTermsRead();
             return anchors;
         }
@@ -149,7 +149,7 @@ public partial class MainWindow
             var box = new StackPanel();
             foreach (var b in MarkdownLite.Parse(text))
             {
-                if (b.Kind == MdKind.Heading && b.Level == 1) { box.Children.Add(MdHeading(annex.Title, 2)); continue; }
+                if (b.Kind == MdKind.Heading && b.Level == 1) { box.Children.Add(MdHeading(Loc.T(annex.Title), 2)); continue; }
                 box.Children.Add(b.Kind == MdKind.Heading ? MdHeading(b.Text, Math.Min(3, b.Level + 1)) : MdElement(b));
             }
             var border = new Border
@@ -189,9 +189,10 @@ public partial class MainWindow
     {
         _viewerAnchors = BuildTermsDocument(TermsViewerDoc);
         var cfg = Settings.Current;
-        TermsViewerSubtitle.Text = $"Version du {DateTime.ParseExact(Terms.Version, "yyyy-MM-dd", null):d MMMM yyyy}"
-            + (cfg.TermsAcceptedOn is DateTime d && cfg.TermsAccepted == Terms.Version ? $", acceptée le {d:d MMMM yyyy}" : "")
-            + ". Confidentialité et usage professionnel en font partie.";
+        var version = DateTime.ParseExact(Terms.Version, "yyyy-MM-dd", null);
+        TermsViewerSubtitle.Text = cfg.TermsAcceptedOn is DateTime d && cfg.TermsAccepted == Terms.Version
+            ? Loc.F("TermsViewer.VersionAccepted", version, d)
+            : Loc.F("TermsViewer.VersionNotAccepted", version);
         TermsViewerOverlay.Visibility = Visibility.Visible;
         _viewerInit = true;
         (anchor switch { "confidentialite" => TermsTabPrivacy, "pro" => TermsTabPro, _ => TermsTabConditions }).IsChecked = true;
@@ -255,7 +256,7 @@ public partial class MainWindow
                     for (int c = 1; c < cells.Length; c++)
                     {
                         if (string.IsNullOrWhiteSpace(cells[c]) || cells[c] == "—") continue;
-                        var line = MdText((c < header.Length ? header[c] + " : " : "") + cells[c]);
+                        var line = MdText((c < header.Length ? Loc.F("Welcome.Terms.TableLabel", header[c]) : "") + cells[c]);
                         line.Margin = new Thickness(0, 3, 0, 0);
                         card.Children.Add(line);
                     }
@@ -302,8 +303,8 @@ public partial class MainWindow
     /// <summary>Conditions refusées : Centre PC se ferme, rien n'est modifié.</summary>
     private void TermsDecline_Click(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show("Centre PC ne peut pas être utilisé sans accepter ses conditions d'utilisation.\n\nQuitter Centre PC ?",
-                            "Centre PC", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        if (MessageBox.Show(Loc.T("Welcome.Terms.DeclineConfirm"),
+                            Loc.T("App.Name"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         Log.Info("Conditions d'utilisation refusées : fermeture");
         QuitApp();
         Application.Current.Shutdown();
@@ -347,7 +348,7 @@ public partial class MainWindow
             if (check.State is HotkeyState.Note or HotkeyState.Freeable or HotkeyState.LikelyUsed) note = check.Text;
         }
         catch (Exception ex) { Log.Error("Raccourci proposé", ex); }
-        SetupKeysNote.Text = (note != null ? note + ". " : "") + "Un autre raccourci : Réglages › Accès rapide.";
+        SetupKeysNote.Text = (note != null ? note + ". " : "") + Loc.T("Setup.Launcher.Other");
     }
 
     /// <summary>Touches d'un raccourci dessinées comme des touches de clavier (« Alt » + « Espace »).</summary>
@@ -385,10 +386,10 @@ public partial class MainWindow
         bool feedback = !Feedback.Available || SetupFeedbackYes.IsChecked == true || SetupFeedbackNo.IsChecked == true;
         bool online = SetupOnlineYes?.IsChecked == true || SetupOnlineNo?.IsChecked == true;
         SetupDoneButton.IsEnabled = feedback && online;
-        SetupHint.Text = feedback && online ? "Modifiable à tout moment dans Réglages."
-                         : !online && !feedback ? "Répondez aux deux questions : refuser ne retire aucune fonction."
-                         : !online ? "Choisissez une réponse pour la recherche en ligne : refuser ne retire aucune fonction."
-                         : "Choisissez une réponse pour les retours anonymes : refuser ne retire aucune fonction.";
+        SetupHint.Text = Loc.T(feedback && online ? "Setup.Hint.Done"
+                         : !online && !feedback ? "Setup.Hint.Both"
+                         : !online ? "Setup.Hint.Online"
+                         : "Setup.Hint.Feedback");
     }
 
     private void SetupDone_Click(object sender, RoutedEventArgs e)
@@ -419,10 +420,10 @@ public partial class MainWindow
         var hk = _launcher?.HotkeyLabel;
         if (launcher)
         {
-            ShowToast("C'est prêt" + (hk != null ? $" : essayez {hk} pour ouvrir vos applications." : " : cliquez sur l'icône près de l'horloge pour ouvrir vos applications."));
-            _tray?.ShowBalloon("Centre PC est ici", (hk != null ? $"{hk} ouvre le lanceur. " : "") + "Clic sur cette icône : lanceur ; clic droit : ouvrir Centre PC ou quitter.");
+            ShowToast(hk != null ? Loc.F("Setup.Ready.Hotkey", hk) : Loc.T("Setup.Ready.Tray"));
+            _tray?.ShowBalloon(Loc.T("Setup.Balloon.Title"), hk != null ? Loc.F("Setup.Balloon.TextHotkey", hk) : Loc.T("Setup.Balloon.Text"));
         }
-        else ShowToast("C'est prêt. Le lanceur s'active à tout moment dans Réglages › Accès rapide.");
+        else ShowToast(Loc.T("Setup.Ready.NoLauncher"));
     }
 
     /// <summary>

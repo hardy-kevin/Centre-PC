@@ -50,7 +50,7 @@ public sealed class HwinfoSession
         {
             if (RemoteCatalog.IsDisabled("capteurs-hwinfo") && RemoteCatalog.IsDisabled("capteurs-lhm"))
             {
-                error = "La mesure de la température du processeur est suspendue pour l'instant (un correctif est en préparation).";
+                error = Loc.T("Hwinfo.ProcessorTemperatureMeasurementSuspended");
                 return null;
             }
             foreach (var old in Directory.EnumerateFiles(s._dir, "arret*")) try { File.Delete(old); } catch { }
@@ -62,8 +62,8 @@ public sealed class HwinfoSession
             s.Started = true;
             return s;
         }
-        catch (System.ComponentModel.Win32Exception) { error = "Autorisation refusée : le test se fera sans HWiNFO."; return null; }
-        catch (Exception ex) { error = "Impossible de lancer HWiNFO : " + ex.Message; Log.Error("HWiNFO géré", ex); return null; }
+        catch (System.ComponentModel.Win32Exception) { error = Loc.T("Hwinfo.PermissionDeniedTestWill"); return null; }
+        catch (Exception ex) { error = Loc.F("Hwinfo.CouldNotStart", ex.Message); Log.Error("HWiNFO géré", ex); return null; }
     }
 
     /// <summary>Étape actuelle (« install », « run », « error »…) et message à afficher.</summary>
@@ -75,7 +75,7 @@ public sealed class HwinfoSession
             var i = t.IndexOf('|');
             return i < 0 ? (t, "") : (t[..i], t[(i + 1)..]);
         }
-        catch { return ("start", "Préparation…"); }
+        catch { return ("start", Loc.T("Hwinfo.Preparing")); }
     }
 
     /// <summary>Santé SMART des disques relevée par le script (administrateur) : température, usure, heures, erreurs.</summary>
@@ -93,7 +93,7 @@ public sealed class HwinfoSession
             static double? N(System.Text.Json.JsonElement e, string p) =>
                 e.TryGetProperty(p, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.Number ? v.GetDouble() : null;
             foreach (var e in items)
-                res.Add(new DiskHealthInfo(e.TryGetProperty("Name", out var n) ? n.GetString() : "Disque", e.TryGetProperty("Health", out var h) ? h.GetString() : null,
+                res.Add(new DiskHealthInfo(e.TryGetProperty("Name", out var n) ? n.GetString() : Loc.T("Checkup.Drive"), e.TryGetProperty("Health", out var h) ? h.GetString() : null,
                                            N(e, "Temp"), N(e, "TempMax"), N(e, "Wear"), N(e, "Hours"), N(e, "ReadErrors"), N(e, "WriteErrors")));
         }
         catch (Exception ex) { Log.Error("Santé des disques", ex); }

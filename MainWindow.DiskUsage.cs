@@ -17,12 +17,12 @@ public partial class MainWindow
 
     private void BuildDiskUsageTool()
     {
-        DeviceTestHost.Children.Add(TestText("Voyez ce qui occupe vos disques. Centre PC ne supprime rien : il vous montre l'endroit, "
-            + "et vous faites le ménage dans l'Explorateur (la Corbeille permet de revenir en arrière)."));
+        DeviceTestHost.Children.Add(TestText(Loc.T("DiskUsage.SeeWhatTakesUp")
+            + Loc.T("DiskUsage.CleanUpFileExplorer")));
         var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        var roots = new List<(string, object)> { ("Mes fichiers", profile) };
+        var roots = new List<(string, object)> { (Loc.T("DiskUsage.MyFiles"), profile) };
         foreach (var d in DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady))
-            roots.Add(($"{d.Name.TrimEnd('\\')}  ·  {DiskUsage.Size(d.TotalSize - d.TotalFreeSpace)} utilisés sur {DiskUsage.Size(d.TotalSize)}", d.Name));
+            roots.Add((Loc.F("DiskUsage.Used", d.Name.TrimEnd('\\'), DiskUsage.Size(d.TotalSize - d.TotalFreeSpace), DiskUsage.Size(d.TotalSize)), d.Name));
         _usageRoot ??= profile;
         var status = TestText("", 13);
         var host = new StackPanel();
@@ -39,15 +39,15 @@ public partial class MainWindow
         var cts = _usageCts = new CancellationTokenSource();
         var root = _usageRoot;
         host.Children.Clear();
-        status.Text = "Analyse en cours…";
-        var progress = new Progress<string>(p => { if (_usageCts == cts) status.Text = "Analyse en cours… " + Shorten(p, 90); });
+        status.Text = Loc.T("DiskUsage.Analyzing");
+        var progress = new Progress<string>(p => { if (_usageCts == cts) status.Text = Loc.T("DiskUsage.Analyzing2") + Shorten(p, 90); });
         UsageResult result;
         try { result = await Task.Run(() => DiskUsage.Scan(root, progress, cts.Token), cts.Token); }
         catch (OperationCanceledException) { return; }
-        catch (Exception ex) { Log.Error("Espace disque", ex); if (_usageCts == cts) status.Text = "L'analyse n'a pas pu se faire : " + ex.Message; return; }
+        catch (Exception ex) { Log.Error("Espace disque", ex); if (_usageCts == cts) status.Text = Loc.F("DiskUsage.AnalysisFailed", ex.Message); return; }
         if (_usageCts != cts || _testKind != "space") return;
-        status.Text = $"{DiskUsage.Size(result.Root.Size)} dans {result.Root.Files:N0} fichiers et {result.Folders:N0} dossiers."
-            + (result.Root.Partial ? " Certains dossiers du système ne sont pas lisibles sans droits administrateur : ils ne sont pas comptés." : "");
+        status.Text = Loc.F("DiskUsage.FilesFolders", DiskUsage.Size(result.Root.Size), result.Root.Files, result.Folders)
+            + (result.Root.Partial ? Loc.T("DiskUsage.SomeSystemFoldersT") : "");
         ShowUsageNode(host, result, result.Root);
     }
 
@@ -74,14 +74,14 @@ public partial class MainWindow
                 crumbs.Children.Add(b);
             }
         }
-        var open = SmallButton("", "Ouvrir dans l'Explorateur", (_, _) => DocumentLibrary.ShowInExplorer(node.Path));
+        var open = SmallButton("", Loc.T("DiskUsage.OpenFileExplorer"), (_, _) => DocumentLibrary.ShowInExplorer(node.Path));
         open.Margin = new Thickness(14, 0, 0, 0);
         crumbs.Children.Add(open);
         host.Children.Add(crumbs);
 
         // Sous-dossiers, du plus gros au plus petit ; les fichiers placés directement dans le dossier forment une ligne à part
         var rows = node.Children.Select(c => (name: c.Name, size: c.Size, child: c)).ToList();
-        if (node.OwnSize > 0) rows.Add(("Fichiers de ce dossier", node.OwnSize, null));
+        if (node.OwnSize > 0) rows.Add((Loc.T("DiskUsage.FilesFolder"), node.OwnSize, null));
         long max = rows.Count == 0 ? 1 : Math.Max(1, rows.Max(r => r.size));
         int shown = 0;
         long rest = 0; int restCount = 0;
@@ -94,15 +94,15 @@ public partial class MainWindow
                 child == null ? null : () => { if (child.Children.Count > 0 || child.OwnSize > 0) ShowUsageNode(host, result, child); else DocumentLibrary.ShowInExplorer(child.Path); },
                 child == null ? null : child.Path));
         }
-        if (restCount > 0) host.Children.Add(TestText($"… et {restCount} autre(s) élément(s) plus petits : {DiskUsage.Size(rest)}.", 12));
-        if (rows.Count == 0) host.Children.Add(TestText("Ce dossier est vide.", 12.5));
+        if (restCount > 0) host.Children.Add(TestText(Loc.F("DiskUsage.OtherSmallerItem", restCount, DiskUsage.Size(rest)), 12));
+        if (rows.Count == 0) host.Children.Add(TestText(Loc.T("DiskUsage.FolderEmpty"), 12.5));
 
         // Plus gros fichiers (de tout ce qui a été analysé, limités au dossier affiché)
         var prefix = node.Path.EndsWith('\\') ? node.Path : node.Path + "\\";
         var big = result.BiggestFiles.Where(f => f.Path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).Take(10).ToList();
         if (big.Count > 0)
         {
-            host.Children.Add(Section("Plus gros fichiers"));
+            host.Children.Add(Section(Loc.T("DiskUsage.LargestFiles")));
             long bmax = Math.Max(1, big[0].Size);
             foreach (var (path, size) in big)
             {
@@ -110,7 +110,7 @@ public partial class MainWindow
                 var row = UsageRow(System.IO.Path.GetFileName(p), size, node.Size, bmax, false, () => DocumentLibrary.ShowInExplorer(p), p);
                 host.Children.Add(row);
             }
-            host.Children.Add(TestText("Un clic affiche le fichier dans l'Explorateur. Ne supprimez que ce que vous reconnaissez.\nLes fichiers de Windows et des programmes sont nécessaires au bon fonctionnement du PC.", 12));
+            host.Children.Add(TestText(Loc.T("DiskUsage.ClickShowsFile"), 12));
         }
     }
 
@@ -122,7 +122,7 @@ public partial class MainWindow
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(86) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(48) });
-        grid.Children.Add(new TextBlock { Text = name + (partial ? "  (partiel)" : ""), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
+        grid.Children.Add(new TextBlock { Text = name + (partial ? "  " + Loc.T("DiskUsage.PartialTag") : ""), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
                                           FontWeight = click != null ? FontWeights.SemiBold : FontWeights.Normal });
         var track = new Border { Height = 8, CornerRadius = new CornerRadius(4), Background = (Brush)FindResource("Surface2"), Margin = new Thickness(12, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
         var barGrid = new Grid();

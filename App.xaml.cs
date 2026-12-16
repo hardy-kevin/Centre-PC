@@ -16,6 +16,7 @@ public partial class App : Application
         var args = e.Args.Any(a => a.StartsWith(BackgroundCheck.Protocol + ":", StringComparison.OrdinalIgnoreCase))
             ? e.Args.Where(a => a.StartsWith(BackgroundCheck.Protocol + ":", StringComparison.OrdinalIgnoreCase)).Take(1).ToArray()
             : e.Args;
+        Loc.Init(null);   // langue de Windows d'abord (installation, vérification quotidienne) ; réglage de l'utilisateur appliqué plus bas
         // Garde de la lecture à la souris du Narrateur : attend la fin de Centre PC, même forcée, et remet l'option
         if (args.Length >= 2 && args[0] == NarratorMouse.GuardArg)
         {
@@ -33,6 +34,7 @@ public partial class App : Application
                 // et les données d'une version précédente sont déplacées à la prochaine ouverture de Centre PC)
                 Settings.ReadOnly = true;
                 Settings.Load();
+                Loc.Init(Settings.Current.Language);
                 Task.Run(() => BackgroundCheck.RunAsync()).GetAwaiter().GetResult();
             }
             else running.Dispose();
@@ -94,6 +96,16 @@ public partial class App : Application
         base.OnStartup(e);
         Accessibility.Install();   // noms lisibles par les lecteurs d'écran, pour toute l'application
         Settings.Load();
+        AgeSignal.RequestAtLaunch();   // tranche d'âge indiquée par Windows, gardée en mémoire pour la session seulement
+        // Langue de l'interface, avant la création des fenêtres ; la photographie des écrans peut en imposer une pour la séance
+        string captureLanguage = null;
+        try
+        {
+            var flag = Path.Combine(DataLocation.CacheDir, "capture-ecrans");
+            if (File.Exists(flag)) captureLanguage = File.ReadAllText(flag).Split(' ', StringSplitOptions.RemoveEmptyEntries).Skip(1).FirstOrDefault();
+        }
+        catch { }
+        Loc.Init(Settings.Current.Language, captureLanguage);
         // Installation précédente (autre version, réinstallation) : raccourcis rangés, dossiers et choix repris
         PreviousInstall.RunAtStartup();
         RemoteCatalog.LoadCached();   // copie locale du catalogue signé, revérifiée à chaque lancement
@@ -147,7 +159,7 @@ public partial class App : Application
     private void OnError(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         Log.Crash("Erreur dans l'interface", e.Exception);
-        MessageBox.Show("Une erreur est survenue :\n\n" + e.Exception.Message, "Centre PC", MessageBoxButton.OK, MessageBoxImage.Warning);
+        MessageBox.Show(Loc.F("App.Error", e.Exception.Message), "Centre PC", MessageBoxButton.OK, MessageBoxImage.Warning);
         e.Handled = true;
     }
 }

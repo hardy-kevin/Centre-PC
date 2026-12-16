@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:core="clr-namespace:CentrePC.Core"
         xmlns:local="clr-namespace:CentrePC"
-        Title="Centre PC" Width="1300" Height="840" MinWidth="1000" MinHeight="640"
+        Title="{local:Tr App.Name}" Width="1300" Height="840" MinWidth="1000" MinHeight="640"
         WindowStartupLocation="CenterScreen" Background="{StaticResource Bg}"
         FontFamily="{StaticResource UiFont}" Foreground="{StaticResource Text}"
         Icon="app.ico" TextOptions.TextFormattingMode="Ideal">
@@ -18,7 +18,7 @@
 
         <!-- Tuile commune à toutes les pages -->
         <DataTemplate x:Key="TileTemplate">
-            <Button Style="{StaticResource TileButton}" Tag="{Binding}" ToolTip="{Binding Label}" AutomationProperties.HelpText="{Binding Theme}"
+            <Button Style="{StaticResource TileButton}" Tag="{Binding}" ToolTip="{Binding Label}" AutomationProperties.HelpText="{Binding ThemeLabel}"
                     Click="Tile_Click" MouseRightButtonUp="Tile_RightClick" KeyDown="Tile_KeyDown" AllowDrop="True"
                     PreviewMouseLeftButtonDown="Tile_MouseDown" PreviewMouseMove="Tile_MouseMove"
                     DragEnter="Tile_DragEnter" DragOver="Tile_DragOver" DragLeave="Tile_DragLeave" Drop="Tile_Drop">
@@ -34,14 +34,14 @@
                     </Border>
                     <Image Source="{Binding Icon}" Width="46" Height="46" RenderOptions.BitmapScalingMode="HighQuality"/>
                     <Border Width="20" Height="20" CornerRadius="10" Background="{StaticResource Accent}" HorizontalAlignment="Right"
-                            VerticalAlignment="Top" Margin="0,-6,10,0" ToolTip="Toujours conservé sur le bureau"
+                            VerticalAlignment="Top" Margin="0,-6,10,0" ToolTip="{local:Tr Shell.AlwaysKeptDesktop}"
                             Visibility="{Binding Keep, Converter={StaticResource BoolToVis}}">
                         <TextBlock Text="&#xE718;" Style="{StaticResource Glyph}" FontSize="10" Foreground="White"/>
                     </Border>
                     <!-- Suite d'applications : nombre d'applications regroupées -->
                     <Border MinWidth="20" Height="20" CornerRadius="10" Background="{StaticResource Surface2}" BorderBrush="{StaticResource Line}" BorderThickness="1"
                             HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,10,-2" Padding="5,0"
-                            ToolTip="Suite : cliquez pour choisir l'application" Visibility="{Binding IsSuite, Converter={StaticResource BoolToVis}}">
+                            ToolTip="{local:Tr Shell.SuiteClickChooseApp}" Visibility="{Binding IsSuite, Converter={StaticResource BoolToVis}}">
                         <TextBlock Text="{Binding SuiteCount}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Text}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
@@ -55,7 +55,7 @@
                                FontSize="12.5" MaxHeight="34" Margin="0,7,0,0" Foreground="{StaticResource Text}"/>
                     <!-- Au survol : mêmes actions que le clic droit (invisible pour qui ne pense pas au clic droit) -->
                     <Button Tag="{Binding}" Click="TileMore_Click" Width="24" Height="24" HorizontalAlignment="Right" VerticalAlignment="Top"
-                            Margin="0,-10,-4,0" Cursor="Hand" ToolTip="Options (comme le clic droit)" Focusable="False">
+                            Margin="0,-10,-4,0" Cursor="Hand" ToolTip="{local:Tr Shell.OptionsSameRightClick}" Focusable="False">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
                                 <Border x:Name="b" CornerRadius="12" Background="{StaticResource Surface2}" BorderBrush="{StaticResource Line}" BorderThickness="1">
@@ -94,7 +94,7 @@
                     <Border Width="30" Height="30" CornerRadius="9" Background="{Binding Brush}">
                         <TextBlock Text="{Binding Glyph}" Style="{StaticResource Glyph}" FontSize="14" Foreground="White"/>
                     </Border>
-                    <TextBlock Text="{Binding Name}" Style="{StaticResource SectionTitle}" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding Label}" Style="{StaticResource SectionTitle}" Margin="12,0,0,0" VerticalAlignment="Center"/>
                     <Border Background="{StaticResource Surface2}" CornerRadius="9" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
                         <TextBlock Text="{Binding Count}" Foreground="{StaticResource Text2}" FontSize="12"/>
                     </Border>
@@ -113,27 +113,27 @@
                 </Grid.ColumnDefinitions>
 
                 <!-- ============================ Barre latérale ============================ -->
-                <Border x:Name="Sidebar" AutomationProperties.Name="Menu principal" Background="{StaticResource Sidebar}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0">
+                <Border x:Name="Sidebar" AutomationProperties.Name="{local:Tr Nav.MainMenu}" Background="{StaticResource Sidebar}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0">
                     <DockPanel Margin="16,0,16,18">
                         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="6,22,0,34">
                             <Border Width="40" Height="40" CornerRadius="12" Background="{StaticResource AccentGradient}">
                                 <Image Source="app.ico" Width="26" Height="26" RenderOptions.BitmapScalingMode="HighQuality"/>
                             </Border>
                             <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="Centre PC" FontFamily="{StaticResource DisplayFont}" FontSize="18" FontWeight="SemiBold"/>
-                                <TextBlock Text="Votre PC, centralisé" FontSize="11.5" Foreground="{StaticResource Text2}"/>
+                                <TextBlock Text="{local:Tr App.Name}" FontFamily="{StaticResource DisplayFont}" FontSize="18" FontWeight="SemiBold"/>
+                                <TextBlock Text="{local:Tr Nav.PcAllOnePlace}" FontSize="11.5" Foreground="{StaticResource Text2}"/>
                             </StackPanel>
                         </StackPanel>
 
                         <StackPanel DockPanel.Dock="Bottom" Margin="8,0,0,0" Cursor="Hand" MouseLeftButtonUp="Footer_Click" Background="Transparent"
-                                    ToolTip="Version et mises à jour de Centre PC">
+                                    ToolTip="{local:Tr Nav.CentrePcVersionUpdates}">
                             <Border x:Name="AppUpdateBadge" Visibility="Collapsed" Background="{StaticResource AccentGradient}" CornerRadius="8"
                                     Padding="10,5" Margin="0,0,8,10" HorizontalAlignment="Left">
-                                <TextBlock x:Name="AppUpdateBadgeText" Text="Nouvelle version disponible" FontSize="11.5" FontWeight="SemiBold" Foreground="White"/>
+                                <TextBlock x:Name="AppUpdateBadgeText" Text="{local:Tr Nav.NewVersionAvailable}" FontSize="11.5" FontWeight="SemiBold" Foreground="White"/>
                             </Border>
                             <StackPanel Orientation="Horizontal">
                                 <Ellipse x:Name="OnlineDot" Width="7" Height="7" Fill="MediumSeaGreen" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                <TextBlock x:Name="FooterText" Text="Centre PC" FontSize="11.5" Foreground="{StaticResource Text2}"/>
+                                <TextBlock x:Name="FooterText" Text="{local:Tr App.Name}" FontSize="11.5" Foreground="{StaticResource Text2}"/>
                             </StackPanel>
                         </StackPanel>
 
@@ -141,23 +141,23 @@
                             <local:NavRadio x:Name="NavApps" Style="{StaticResource NavButton}" IsChecked="True" Checked="Nav_Checked" Tag="apps">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE71D;" Style="{StaticResource Glyph}" FontSize="17" Width="22"/>
-                                    <TextBlock Text="Applications" Margin="14,0,0,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{local:Tr Nav.Apps}" Margin="14,0,0,0" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </local:NavRadio>
                             <local:NavRadio x:Name="NavDesktop" Style="{StaticResource NavButton}" Checked="Nav_Checked" Tag="desktop">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE7F4;" Style="{StaticResource Glyph}" FontSize="17" Width="22"/>
-                                    <TextBlock Text="Bureau" Margin="14,0,0,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{local:Tr Nav.Desktop}" Margin="14,0,0,0" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </local:NavRadio>
                             <local:NavRadio x:Name="NavDocuments" Style="{StaticResource NavButton}" Checked="Nav_Checked" Tag="documents">
                                 <Grid Width="170">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="&#xE8B7;" Style="{StaticResource Glyph}" FontSize="17" Width="22"/>
-                                        <TextBlock Text="Documents" Margin="14,0,0,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{local:Tr Nav.Documents}" Margin="14,0,0,0" VerticalAlignment="Center"/>
                                     </StackPanel>
                                     <Border x:Name="DocsBadge" HorizontalAlignment="Right" Background="#F59E0B" CornerRadius="9"
-                                            Padding="7,1" Visibility="Collapsed" VerticalAlignment="Center" ToolTip="Fichiers à ranger">
+                                            Padding="7,1" Visibility="Collapsed" VerticalAlignment="Center" ToolTip="{local:Tr Nav.FilesTidyUp}">
                                         <TextBlock x:Name="DocsBadgeText" Text="0" FontSize="11.5" FontWeight="SemiBold" Foreground="White"/>
                                     </Border>
                                 </Grid>
@@ -166,7 +166,7 @@
                                 <Grid Width="170">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="&#xE895;" Style="{StaticResource Glyph}" FontSize="17" Width="22"/>
-                                        <TextBlock Text="Mises à jour" Margin="14,0,0,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{local:Tr Nav.Updates}" Margin="14,0,0,0" VerticalAlignment="Center"/>
                                     </StackPanel>
                                     <Border x:Name="UpdatesBadge" HorizontalAlignment="Right" Background="{StaticResource AccentGradient}" CornerRadius="9"
                                             Padding="7,1" Visibility="Collapsed" VerticalAlignment="Center">
@@ -178,10 +178,10 @@
                                 <Grid Width="170">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="&#xE772;" Style="{StaticResource Glyph}" FontSize="17" Width="22"/>
-                                        <TextBlock Text="Périphériques" Margin="14,0,0,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{local:Tr Nav.Devices}" Margin="14,0,0,0" VerticalAlignment="Center"/>
                                     </StackPanel>
                                     <Border x:Name="DevicesBadge" HorizontalAlignment="Right" Background="#F59E0B" CornerRadius="9"
-                                            Padding="7,1" Visibility="Collapsed" VerticalAlignment="Center" ToolTip="Points à vérifier sur vos périphériques">
+                                            Padding="7,1" Visibility="Collapsed" VerticalAlignment="Center" ToolTip="{local:Tr Nav.ThingsCheckDevices}">
                                         <TextBlock x:Name="DevicesBadgeText" Text="0" FontSize="11.5" FontWeight="SemiBold" Foreground="White"/>
                                     </Border>
                                 </Grid>
@@ -189,16 +189,16 @@
                             <local:NavRadio x:Name="NavSettings" Style="{StaticResource NavButton}" Checked="Nav_Checked" Tag="settings">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE713;" Style="{StaticResource Glyph}" FontSize="17" Width="22"/>
-                                    <TextBlock Text="Réglages" Margin="14,0,0,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{local:Tr Nav.Settings}" Margin="14,0,0,0" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </local:NavRadio>
                             <!-- Outils rapides : actions immédiates (pas des pages) -->
                             <Border Height="1" Background="{StaticResource Line}" Margin="12,10,12,10"/>
                             <Button x:Name="NavScreenshot" Style="{StaticResource NavAction}" Click="Screenshot_Click"
-                                    ToolTip="Capturer une zone de l'écran. Clic droit : écran entier, retardateur, dossier des captures">
+                                    ToolTip="{local:Tr Nav.CaptureAreaScreenRight}">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE722;" Style="{StaticResource Glyph}" FontSize="17" Width="22"/>
-                                    <TextBlock Text="Capture d'écran" Margin="14,0,0,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{local:Tr Nav.Screenshot}" Margin="14,0,0,0" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
                         </StackPanel>
@@ -212,9 +212,9 @@
                         <Border Width="40" Height="40" CornerRadius="12" Background="#24242E" HorizontalAlignment="Left">
                             <TextBlock Text="&#xE72E;" Style="{StaticResource Glyph}" FontSize="17" Foreground="{StaticResource Text2}"/>
                         </Border>
-                        <TextBlock Text="Menu en pause" FontWeight="SemiBold" FontSize="14" Margin="0,12,0,0"/>
+                        <TextBlock Text="{local:Tr Nav.MenuPaused}" FontWeight="SemiBold" FontSize="14" Margin="0,12,0,0"/>
                         <TextBlock x:Name="SidebarShieldText" Foreground="{StaticResource Text2}" TextWrapping="Wrap" FontSize="12.5" Margin="0,4,0,0"
-                                   Text="Fermez la fenêtre ouverte (Échap) pour revenir au menu."/>
+                                   Text="{local:Tr Nav.CloseOpenWindowEsc}"/>
                     </StackPanel>
                 </Border>
 
@@ -228,13 +228,13 @@
                     <!-- Boutons de la fenêtre -->
                     <!-- Toujours accessibles, même avec une fenêtre ouverte par-dessus (réduire, agrandir, fermer) -->
                     <StackPanel x:Name="WindowButtons" Panel.ZIndex="30" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" WindowChrome.IsHitTestVisibleInChrome="True">
-                        <Button Style="{StaticResource IconButton}" Content="&#xE921;" Click="Min_Click" ToolTip="Réduire"/>
-                        <Button x:Name="MaxButton" Style="{StaticResource IconButton}" Content="&#xE922;" Click="Max_Click" ToolTip="Agrandir"/>
-                        <Button Style="{StaticResource CloseButton}" Content="&#xE8BB;" Click="Close_Click" ToolTip="Fermer"/>
+                        <Button Style="{StaticResource IconButton}" Content="&#xE921;" Click="Min_Click" ToolTip="{local:Tr Nav.Minimize}"/>
+                        <Button x:Name="MaxButton" Style="{StaticResource IconButton}" Content="&#xE922;" Click="Max_Click" ToolTip="{local:Tr Nav.Maximize}"/>
+                        <Button Style="{StaticResource CloseButton}" Content="&#xE8BB;" Click="Close_Click" ToolTip="{local:Tr Nav.Close}"/>
                     </StackPanel>
 
                     <!-- ======================= Page Applications ======================= -->
-                    <Grid x:Name="PageApps" AutomationProperties.Name="Page Applications" Grid.Row="1" Margin="40,0,28,0">
+                    <Grid x:Name="PageApps" AutomationProperties.Name="{local:Tr Apps.AppsPage}" Grid.Row="1" Margin="40,0,28,0">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
@@ -246,32 +246,32 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <StackPanel>
-                                <TextBlock Text="Applications" Style="{StaticResource PageTitle}"/>
-                                <TextBlock x:Name="AppsSubtitle" Text="Chargement des applications…" Style="{StaticResource Subtle}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                                <TextBlock Text="{local:Tr Apps.Apps}" Style="{StaticResource PageTitle}"/>
+                                <TextBlock x:Name="AppsSubtitle" Text="{local:Tr Apps.LoadingApps}" Style="{StaticResource Subtle}" Margin="0,4,0,0" TextWrapping="Wrap"/>
                                 <!-- Astuce sur sa propre ligne (elle était coupée par les boutons de droite) -->
                                 <StackPanel x:Name="AppsTip" Orientation="Horizontal" Margin="0,4,0,0" Visibility="Collapsed">
                                     <TextBlock Text="&#xE82F;" Style="{StaticResource Glyph}" FontSize="12" Foreground="#F5B83D" VerticalAlignment="Center"/>
-                                    <TextBlock Text="Astuce : glissez une tuile sur une autre pour les regrouper" Style="{StaticResource Subtle}" FontSize="12.5"
+                                    <TextBlock Text="{local:Tr Apps.TipDragTileOnto}" Style="{StaticResource Subtle}" FontSize="12.5"
                                                Margin="6,0,0,0" TextWrapping="Wrap" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </StackPanel>
                             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                 <Button x:Name="OnlineButton" Style="{StaticResource BaseButton}" Click="Online_Click" Margin="0,0,12,0" Height="46" Visibility="Collapsed"
-                                        AutomationProperties.Name="Identifier les applications inconnues en ligne" ToolTip="Classe les applications « Autres » à l'aide de catalogues publics. Seul le nom de l'application est envoyé.">
+                                        AutomationProperties.Name="{local:Tr Apps.IdentifyUnknownAppsOnline}" ToolTip="{local:Tr Apps.SortsAppsOtherUsing}">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="&#xE774;" Style="{StaticResource Glyph}" FontSize="14"/>
-                                        <TextBlock x:Name="OnlineButtonText" Text="Affiner le classement en ligne" Margin="10,0,0,0"/>
+                                        <TextBlock x:Name="OnlineButtonText" Text="{local:Tr Apps.RefineSortingOnline}" Margin="10,0,0,0"/>
                                     </StackPanel>
                                 </Button>
                                 <Button Style="{StaticResource BaseButton}" Click="OpenManager_Click" Margin="0,0,12,0" Height="46"
-                                        ToolTip="Désinstaller des applications et repérer celles qui sont obsolètes">
+                                        ToolTip="{local:Tr Apps.UninstallAppsSpotOutdated}">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="&#xE912;" Style="{StaticResource Glyph}" FontSize="14"/>
-                                        <TextBlock Text="Gérer les applications" Margin="10,0,0,0"/>
+                                        <TextBlock Text="{local:Tr Apps.ManageApps}" Margin="10,0,0,0"/>
                                     </StackPanel>
                                 </Button>
                                 <TextBox x:Name="SearchBox" Width="380" VerticalAlignment="Center" Style="{StaticResource SearchBox}"
-                                         Tag="Rechercher une application" TextChanged="Search_TextChanged" PreviewKeyDown="Search_KeyDown"/>
+                                         Tag="{local:Tr Common.SearchApp}" TextChanged="Search_TextChanged" PreviewKeyDown="Search_KeyDown"/>
                             </StackPanel>
                         </Grid>
                         <WrapPanel x:Name="ChipsHost" Grid.Row="1" Margin="0,0,12,4"/>
@@ -292,7 +292,7 @@
                                             <TextBlock x:Name="SortBannerTitle" FontWeight="SemiBold" FontSize="14"/>
                                             <TextBlock x:Name="SortBannerText" Style="{StaticResource Subtle}" Margin="0,2,0,0" TextWrapping="Wrap"/>
                                         </StackPanel>
-                                        <Button x:Name="SortBannerButton" Grid.Column="2" Style="{StaticResource AccentButton}" Content="Trier maintenant" Click="OpenSorter_Click"/>
+                                        <Button x:Name="SortBannerButton" Grid.Column="2" Style="{StaticResource AccentButton}" Content="{local:Tr Apps.SortNow}" Click="OpenSorter_Click"/>
                                     </Grid>
                                 </Border>
                                 <Border x:Name="ObsoleteBanner" Visibility="Collapsed" Background="{StaticResource Surface}" CornerRadius="14"
@@ -311,8 +311,8 @@
                                             <TextBlock x:Name="ObsoleteBannerText" Style="{StaticResource Subtle}" Margin="0,2,0,0" TextWrapping="Wrap"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <Button Style="{StaticResource BaseButton}" Content="Plus tard" Click="ObsoleteLater_Click" Margin="0,0,10,0"/>
-                                            <Button Style="{StaticResource AccentButton}" Content="Voir" Click="OpenObsolete_Click"/>
+                                            <Button Style="{StaticResource BaseButton}" Content="{local:Tr Apps.Later}" Click="ObsoleteLater_Click" Margin="0,0,10,0"/>
+                                            <Button Style="{StaticResource AccentButton}" Content="{local:Tr Apps.View}" Click="OpenObsolete_Click"/>
                                         </StackPanel>
                                     </Grid>
                                 </Border>
@@ -321,24 +321,24 @@
                                         <Border Width="30" Height="30" CornerRadius="9" Background="#F5B83D">
                                             <TextBlock Text="&#xE734;" Style="{StaticResource Glyph}" FontSize="14" Foreground="White"/>
                                         </Border>
-                                        <TextBlock Text="Favoris" Style="{StaticResource SectionTitle}" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{local:Tr Apps.Favorites}" Style="{StaticResource SectionTitle}" Margin="12,0,0,0" VerticalAlignment="Center"/>
                                     </StackPanel>
-                                    <ItemsControl KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Contained" x:Name="FavList" AutomationProperties.Name="Favoris" ItemTemplate="{StaticResource TileTemplate}" ItemsPanel="{StaticResource WrapPanelTemplate}"/>
+                                    <ItemsControl KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Contained" x:Name="FavList" AutomationProperties.Name="{local:Tr Apps.Favorites}" ItemTemplate="{StaticResource TileTemplate}" ItemsPanel="{StaticResource WrapPanelTemplate}"/>
                                 </StackPanel>
-                                <ItemsControl x:Name="AppsList" AutomationProperties.Name="Applications par catégorie" ItemTemplate="{StaticResource GroupTemplate}"/>
+                                <ItemsControl x:Name="AppsList" AutomationProperties.Name="{local:Tr Apps.AppsCategory}" ItemTemplate="{StaticResource GroupTemplate}"/>
                                 <StackPanel x:Name="AppsEmpty" Visibility="Collapsed" Margin="0,60,0,0" HorizontalAlignment="Center">
                                     <TextBlock Text="&#xE721;" Style="{StaticResource Glyph}" FontSize="40" Foreground="{StaticResource Text2}"/>
-                                    <TextBlock Text="Aucune application ne correspond à votre recherche" Style="{StaticResource Subtle}" FontSize="15" Margin="0,14,0,0"/>
+                                    <TextBlock Text="{local:Tr Apps.NoAppMatchesSearch}" Style="{StaticResource Subtle}" FontSize="15" Margin="0,14,0,0"/>
                                 </StackPanel>
                             </StackPanel>
                         </ScrollViewer>
                     </Grid>
 
                     <!-- ======================= Page Bureau ======================= -->
-                    <ScrollViewer x:Name="PageDesktop" AutomationProperties.Name="Page Bureau" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="40,0,40,28">
+                    <ScrollViewer x:Name="PageDesktop" AutomationProperties.Name="{local:Tr Desktop.DesktopPage}" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="40,0,40,28">
                         <StackPanel>
-                            <TextBlock Text="Bureau" Style="{StaticResource PageTitle}"/>
-                            <TextBlock x:Name="DeskHint" Text="Vos icônes ne sont pas supprimées : rangées, elles restent accessibles dans Applications et reviennent en un clic." Style="{StaticResource Subtle}" Margin="0,4,0,20"/>
+                            <TextBlock Text="{local:Tr Desktop.Desktop}" Style="{StaticResource PageTitle}"/>
+                            <TextBlock x:Name="DeskHint" Text="{local:Tr Desktop.IconsNotDeletedOnce}" Style="{StaticResource Subtle}" Margin="0,4,0,20"/>
 
                             <Border Background="{StaticResource HeroGradient}" CornerRadius="18" Padding="30,26" BorderBrush="#3A2F7A" BorderThickness="1">
                                 <Grid>
@@ -350,12 +350,12 @@
                                         <StackPanel Orientation="Horizontal">
                                             <StackPanel>
                                                 <TextBlock x:Name="DeskCount" Text="–" FontFamily="{StaticResource DisplayFont}" FontSize="44" FontWeight="SemiBold"/>
-                                                <TextBlock Text="sur le bureau" Style="{StaticResource Subtle}"/>
+                                                <TextBlock Text="{local:Tr Desktop.Desktop2}" Style="{StaticResource Subtle}"/>
                                             </StackPanel>
                                             <Border Width="1" Background="#33FFFFFF" Margin="32,6"/>
                                             <StackPanel>
                                                 <TextBlock x:Name="StoredCount" Text="–" FontFamily="{StaticResource DisplayFont}" FontSize="44" FontWeight="SemiBold"/>
-                                                <TextBlock x:Name="StoredLabel" Text="rangées (visibles dans Applications)" Style="{StaticResource Subtle}"/>
+                                                <TextBlock x:Name="StoredLabel" Text="{local:Tr Desktop.PutAwayVisibleApps}" Style="{StaticResource Subtle}"/>
                                             </StackPanel>
                                         </StackPanel>
                                     </StackPanel>
@@ -363,13 +363,13 @@
                                         <Button Style="{StaticResource AccentButton}" Click="Tidy_Click" Padding="18,12">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="&#xE8B7;" Style="{StaticResource Glyph}" FontSize="15"/>
-                                                <TextBlock Text="Ranger le bureau" Margin="10,0,0,0"/>
+                                                <TextBlock Text="{local:Tr Desktop.TidyUpDesktop}" Margin="10,0,0,0"/>
                                             </StackPanel>
                                         </Button>
                                         <Button Style="{StaticResource BaseButton}" Click="RestoreAll_Click" Margin="0,10,0,0">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="&#xE7A7;" Style="{StaticResource Glyph}" FontSize="14"/>
-                                                <TextBlock Text="Tout remettre" Margin="10,0,0,0"/>
+                                                <TextBlock Text="{local:Tr Desktop.PutEverythingBack}" Margin="10,0,0,0"/>
                                             </StackPanel>
                                         </Button>
                                     </StackPanel>
@@ -383,56 +383,56 @@
                                     <Grid>
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                             <TextBlock Text="&#xE713;" Style="{StaticResource Glyph}" FontSize="15"/>
-                                            <TextBlock Text="Organisation du bureau" FontWeight="SemiBold" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{local:Tr Desktop.DesktopLayout}" FontWeight="SemiBold" Margin="12,0,0,0" VerticalAlignment="Center"/>
                                             <TextBlock x:Name="DeskOptionsSummary" Style="{StaticResource Subtle}" Margin="14,0,0,0" VerticalAlignment="Center"/>
                                         </StackPanel>
-                                        <Button x:Name="DeskOptionsToggle" Style="{StaticResource BaseButton}" Content="Personnaliser" Padding="14,7"
+                                        <Button x:Name="DeskOptionsToggle" Style="{StaticResource BaseButton}" Content="{local:Tr Desktop.Customize}" Padding="14,7"
                                                 HorizontalAlignment="Right" Click="DeskOptionsToggle_Click"/>
                                     </Grid>
                                     <StackPanel x:Name="DeskOptionsPanel" Visibility="Collapsed" Margin="0,18,0,4">
-                                        <TextBlock Text="OÙ RANGER ?" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                                        <TextBlock Text="{local:Tr Desktop.WherePutThem}" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,10"/>
                                         <WrapPanel>
                                             <RadioButton x:Name="ModeAppRadio" Style="{StaticResource Chip}" GroupName="tidymode" Checked="TidyMode_Checked" Tag="app">
                                                 <StackPanel Orientation="Horizontal">
                                                     <TextBlock Text="&#xE71D;" Style="{StaticResource Glyph}" FontSize="12"/>
-                                                    <TextBlock Text="Dans Centre PC : le bureau reste vide (recommandé)" Margin="8,0,0,0"/>
+                                                    <TextBlock Text="{local:Tr Desktop.CentrePcDesktopStays}" Margin="8,0,0,0"/>
                                                 </StackPanel>
                                             </RadioButton>
                                             <RadioButton x:Name="ModeFoldersRadio" Style="{StaticResource Chip}" GroupName="tidymode" Checked="TidyMode_Checked" Tag="folders">
                                                 <StackPanel Orientation="Horizontal">
                                                     <TextBlock Text="&#xE8B7;" Style="{StaticResource Glyph}" FontSize="12"/>
-                                                    <TextBlock Text="Dans des dossiers par catégorie, sur le bureau" Margin="8,0,0,0"/>
+                                                    <TextBlock Text="{local:Tr Desktop.FoldersCategoryDesktop}" Margin="8,0,0,0"/>
                                                 </StackPanel>
                                             </RadioButton>
                                         </WrapPanel>
-                                        <CheckBox x:Name="TidyFilesCheck" Content="Proposer de ranger les fichiers du bureau dans Documents, Images…" Margin="0,12,0,0"
+                                        <CheckBox x:Name="TidyFilesCheck" Content="{local:Tr Desktop.OfferMoveDesktopFiles}" Margin="0,12,0,0"
                                                   Checked="TidyFiles_Changed" Unchecked="TidyFiles_Changed"/>
-                                        <CheckBox x:Name="TidyPublicCheck" Content="Proposer de ranger aussi les raccourcis communs à tous les comptes du PC (autorisation de Windows)" Margin="0,8,0,0"
+                                        <CheckBox x:Name="TidyPublicCheck" Content="{local:Tr Desktop.AlsoOfferPutAway}" Margin="0,8,0,0"
                                                   Checked="TidyPublic_Changed" Unchecked="TidyPublic_Changed"/>
 
                                         <!-- Apparence : utile surtout avec les dossiers de catégorie sur le bureau -->
                                         <StackPanel x:Name="StyleSection" Margin="0,22,0,0">
-                                            <TextBlock Text="APPARENCE DES ICÔNES" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                            <TextBlock Text="{local:Tr Desktop.IconAppearance}" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,8"/>
                                             <TextBlock x:Name="StyleIntro" Style="{StaticResource Subtle}" TextWrapping="Wrap"/>
-                                            <CheckBox x:Name="StyleFoldersCheck" Content="Colorer aussi les dossiers du bureau" Margin="0,10,0,0"
+                                            <CheckBox x:Name="StyleFoldersCheck" Content="{local:Tr Desktop.AlsoColorDesktopFolders}" Margin="0,10,0,0"
                                                       Checked="StyleFolders_Changed" Unchecked="StyleFolders_Changed"/>
                                             <WrapPanel Margin="0,14,0,0">
                                                 <Button x:Name="PreviewButton" Style="{StaticResource BaseButton}" Click="Preview_Click" Margin="0,0,10,0">
                                                     <StackPanel Orientation="Horizontal">
                                                         <TextBlock Text="&#xE890;" Style="{StaticResource Glyph}" FontSize="14"/>
-                                                        <TextBlock Text="Aperçu" Margin="10,0,0,0"/>
+                                                        <TextBlock Text="{local:Tr Desktop.Preview}" Margin="10,0,0,0"/>
                                                     </StackPanel>
                                                 </Button>
                                                 <Button x:Name="ApplyStyleButton" Style="{StaticResource AccentButton}" Click="ApplyStyle_Click" Margin="0,0,10,0">
                                                     <StackPanel Orientation="Horizontal">
                                                         <TextBlock Text="&#xE73E;" Style="{StaticResource Glyph}" FontSize="14"/>
-                                                        <TextBlock Text="Icônes aux couleurs des catégories" Margin="10,0,0,0"/>
+                                                        <TextBlock Text="{local:Tr Desktop.IconsCategoryColors}" Margin="10,0,0,0"/>
                                                     </StackPanel>
                                                 </Button>
                                                 <Button x:Name="RevertStyleButton" Style="{StaticResource BaseButton}" Click="RevertStyle_Click">
                                                     <StackPanel Orientation="Horizontal">
                                                         <TextBlock Text="&#xE7A7;" Style="{StaticResource Glyph}" FontSize="14"/>
-                                                        <TextBlock Text="Revenir aux icônes d'origine" Margin="10,0,0,0"/>
+                                                        <TextBlock Text="{local:Tr Desktop.RestoreOriginalIcons}" Margin="10,0,0,0"/>
                                                     </StackPanel>
                                                 </Button>
                                             </WrapPanel>
@@ -440,7 +440,7 @@
                                             <Border x:Name="PreviewPanel" Visibility="Collapsed" Background="{StaticResource DesktopGradient}" CornerRadius="14"
                                                     Padding="20,18,10,8" Margin="0,18,0,0" BorderBrush="{StaticResource Line}" BorderThickness="1">
                                                 <StackPanel>
-                                                    <TextBlock Text="APERÇU DU BUREAU" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,14"/>
+                                                    <TextBlock Text="{local:Tr Desktop.DesktopPreview}" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,14"/>
                                                     <ItemsControl x:Name="PreviewList" ItemsPanel="{StaticResource WrapPanelTemplate}">
                                                         <ItemsControl.ItemTemplate>
                                                             <DataTemplate>
@@ -461,10 +461,10 @@
                                         </StackPanel>
 
                                         <Button x:Name="OpenStoreButton" Style="{StaticResource BaseButton}" Click="OpenStore_Click" Margin="0,20,0,0" HorizontalAlignment="Left" Padding="12,6"
-                                                ToolTip="Dossier où Centre PC conserve les raccourcis rangés">
+                                                ToolTip="{local:Tr Desktop.FolderWhereCentrePc}">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="&#xE838;" Style="{StaticResource Glyph}" FontSize="13"/>
-                                                <TextBlock Text="Voir où sont conservées les icônes rangées" Margin="8,0,0,0"/>
+                                                <TextBlock Text="{local:Tr Desktop.SeeWherePutAway}" Margin="8,0,0,0"/>
                                             </StackPanel>
                                         </Button>
                                     </StackPanel>
@@ -476,30 +476,30 @@
                                 <Border Width="30" Height="30" CornerRadius="9" Background="{StaticResource AccentGradient}">
                                     <TextBlock Text="&#xE7F4;" Style="{StaticResource Glyph}" FontSize="14" Foreground="White"/>
                                 </Border>
-                                <TextBlock Text="Sur le bureau" Style="{StaticResource SectionTitle}" Margin="12,0,0,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="Clic droit sur une icône : la garder sur le bureau ou la ranger" Style="{StaticResource Subtle}" Margin="14,0,0,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="{local:Tr Desktop.Desktop3}" Style="{StaticResource SectionTitle}" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="{local:Tr Desktop.RightClickIconKeep}" Style="{StaticResource Subtle}" Margin="14,0,0,0" VerticalAlignment="Center"/>
                             </StackPanel>
                             <Border Background="{StaticResource DesktopGradient}" CornerRadius="16" Padding="16,16,8,8" MinHeight="130" BorderBrush="{StaticResource Line}" BorderThickness="1">
                                 <Grid>
-                                    <ItemsControl KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Contained" x:Name="DeskList" AutomationProperties.Name="Icônes sur le bureau" ItemTemplate="{StaticResource TileTemplate}" ItemsPanel="{StaticResource WrapPanelTemplate}"/>
-                                    <TextBlock x:Name="DeskEmpty" Text="Votre bureau est net." Style="{StaticResource Subtle}" FontSize="14"
+                                    <ItemsControl KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Contained" x:Name="DeskList" AutomationProperties.Name="{local:Tr Desktop.IconsDesktop}" ItemTemplate="{StaticResource TileTemplate}" ItemsPanel="{StaticResource WrapPanelTemplate}"/>
+                                    <TextBlock x:Name="DeskEmpty" Text="{local:Tr Desktop.DesktopTidy}" Style="{StaticResource Subtle}" FontSize="14"
                                                HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
                                 </Grid>
                             </Border>
 
-                            <ItemsControl x:Name="StoredList" AutomationProperties.Name="Icônes rangées, par catégorie" ItemTemplate="{StaticResource GroupTemplate}" Margin="0,6,0,0"/>
+                            <ItemsControl x:Name="StoredList" AutomationProperties.Name="{local:Tr Desktop.PutAwayIconsCategory}" ItemTemplate="{StaticResource GroupTemplate}" Margin="0,6,0,0"/>
 
                             <!-- Historique : chaque déplacement peut être annulé pendant 30 jours -->
                             <StackPanel x:Name="HistoryBox" Visibility="Collapsed" Margin="0,22,0,0">
                                 <Grid Margin="2,0,0,10">
                                     <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="Historique" Style="{StaticResource SectionTitle}"/>
-                                        <TextBlock Text="30 derniers jours. « Annuler » remet l'élément à sa place." Style="{StaticResource Subtle}" Margin="14,0,0,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{local:Tr Desktop.History}" Style="{StaticResource SectionTitle}"/>
+                                        <TextBlock Text="{local:Tr Desktop.Last30DaysUndo}" Style="{StaticResource Subtle}" Margin="14,0,0,0" VerticalAlignment="Center"/>
                                     </StackPanel>
-                                    <Button x:Name="HistoryMoreButton" Style="{StaticResource BaseButton}" Content="Tout afficher" Padding="12,6" HorizontalAlignment="Right" Click="HistoryMore_Click"/>
+                                    <Button x:Name="HistoryMoreButton" Style="{StaticResource BaseButton}" Content="{local:Tr Desktop.ShowAll}" Padding="12,6" HorizontalAlignment="Right" Click="HistoryMore_Click"/>
                                 </Grid>
                                 <Border Style="{StaticResource Card}" Padding="10,4">
-                                    <ItemsControl x:Name="HistoryList" AutomationProperties.Name="Historique">
+                                    <ItemsControl x:Name="HistoryList" AutomationProperties.Name="{local:Tr Desktop.History}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
                                                 <Border BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="6,8">
@@ -516,7 +516,7 @@
                                                                 <TextBlock Text="{Binding When}" Style="{StaticResource Subtle}" FontSize="12"/>
                                                             </StackPanel>
                                                         </StackPanel>
-                                                        <Button Grid.Column="1" Style="{StaticResource BaseButton}" Content="Annuler" Padding="12,5" Tag="{Binding}"
+                                                        <Button Grid.Column="1" Style="{StaticResource BaseButton}" Content="{local:Tr Desktop.Cancel}" Padding="12,5" Tag="{Binding}"
                                                                 IsEnabled="{Binding CanUndo, Mode=OneTime}" Click="HistoryUndo_Click" VerticalAlignment="Center"/>
                                                     </Grid>
                                                 </Border>
@@ -529,11 +529,11 @@
                     </ScrollViewer>
 
                     <!-- ======================= Page Documents ======================= -->
-                    <ScrollViewer x:Name="PageDocuments" AutomationProperties.Name="Page Documents" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="40,0,40,28">
+                    <ScrollViewer x:Name="PageDocuments" AutomationProperties.Name="{local:Tr Documents.DocumentsPage}" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="40,0,40,28">
                         <StackPanel>
-                            <TextBlock Text="Documents" Style="{StaticResource PageTitle}"/>
+                            <TextBlock Text="{local:Tr Documents.Documents}" Style="{StaticResource PageTitle}"/>
                             <TextBlock 
-                                       Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,4,0,20">Rangez vos fichiers dans Documents, Images, Musique et Vidéos.<InlineUIContainer BaselineAlignment="Center"><local:InfoTip Text="Rien n'est supprimé. Chaque rangement peut être annulé."/></InlineUIContainer></TextBlock>
+                                       Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,4,0,20"><Run Text="{local:Tr Documents.OrganizeFilesDocumentsPictures}"/><InlineUIContainer BaselineAlignment="Center"><local:InfoTip Text="{local:Tr Documents.NothingDeletedEveryMove}"/></InlineUIContainer></TextBlock>
 
                             <Border Background="{StaticResource HeroGradient}" CornerRadius="18" Padding="26,18" BorderBrush="#3A2F7A" BorderThickness="1">
                                 <Grid>
@@ -545,28 +545,28 @@
                                         <!-- Chiffre et libellé sur une ligne : « 12 éléments à ranger » -->
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock x:Name="DocPendingCount" Text="–" FontFamily="{StaticResource DisplayFont}" FontSize="34" FontWeight="SemiBold" VerticalAlignment="Bottom"/>
-                                            <TextBlock x:Name="DocPendingLabel" Text="éléments à ranger" FontSize="17" FontWeight="SemiBold" Margin="10,0,0,6" VerticalAlignment="Bottom"/>
+                                            <TextBlock x:Name="DocPendingLabel" Text="{local:Tr Documents.ItemsTidyUp}" FontSize="17" FontWeight="SemiBold" Margin="10,0,0,6" VerticalAlignment="Bottom"/>
                                         </StackPanel>
                                         <TextBlock x:Name="DocPendingDetail" Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0"/>
                                         <!-- Derniers rangements : annulables, sans validation à donner -->
                                         <StackPanel x:Name="DocReviewLine" Orientation="Horizontal" Margin="0,10,0,0" Visibility="Collapsed">
                                             <TextBlock Text="&#xE73E;" Style="{StaticResource Glyph}" FontSize="12" Foreground="MediumSeaGreen" VerticalAlignment="Center"/>
                                             <TextBlock x:Name="DocReviewTitle" FontSize="12.5" Margin="8,0,12,0" VerticalAlignment="Center"/>
-                                            <Button Style="{StaticResource BaseButton}" Content="Revoir ou annuler" Click="DocReviewOpen_Click" Padding="10,4" FontSize="12"/>
+                                            <Button Style="{StaticResource BaseButton}" Content="{local:Tr Documents.ReviewUndo}" Click="DocReviewOpen_Click" Padding="10,4" FontSize="12"/>
                                         </StackPanel>
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Width="270">
                                         <Button x:Name="DocSortButton" Style="{StaticResource AccentButton}" Click="DocSort_Click" Padding="18,12">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="&#xE8B7;" Style="{StaticResource Glyph}" FontSize="15"/>
-                                                <TextBlock x:Name="DocSortText" Text="Voir la proposition" Margin="10,0,0,0"/>
+                                                <TextBlock x:Name="DocSortText" Text="{local:Tr Documents.SeeProposal}" Margin="10,0,0,0"/>
                                             </StackPanel>
                                         </Button>
                                         <Button Style="{StaticResource BaseButton}" Click="DocAddExisting_Click" Margin="0,10,0,0"
-                                                ToolTip="Ajouter à l'arborescence un dossier existant de votre PC">
+                                                ToolTip="{local:Tr Documents.AddExistingFolderPc}">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="&#xE838;" Style="{StaticResource Glyph}" FontSize="14"/>
-                                                <TextBlock Text="Ajouter un dossier existant" Margin="10,0,0,0"/>
+                                                <TextBlock Text="{local:Tr Documents.AddExistingFolder}" Margin="10,0,0,0"/>
                                             </StackPanel>
                                         </Button>
                                     </StackPanel>
@@ -576,16 +576,16 @@
                             <!-- Arborescence proposée quand rien n'est à ranger -->
                             <Border x:Name="DocPlanCard" Style="{StaticResource Card}" Margin="0,16,0,0" Visibility="Collapsed">
                                 <StackPanel>
-                                    <TextBlock x:Name="DocPlanTitle" Text="Préparez votre arborescence" Style="{StaticResource SectionTitle}"/>
+                                    <TextBlock x:Name="DocPlanTitle" Text="{local:Tr Documents.PrepareFolderPlan}" Style="{StaticResource SectionTitle}"/>
                                     <TextBlock x:Name="DocPlanText" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,6,0,8"/>
                                     <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
                                         <TextBlock Text="&#xE72E;" Style="{StaticResource Glyph}" FontSize="13" Foreground="MediumSeaGreen" VerticalAlignment="Top" Margin="0,2,8,0"/>
                                         <TextBlock Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap" MaxWidth="820"
-                                                   Text="Rien n'est supprimé ni renommé. Vos dossiers existants sont conservés."/>
+                                                   Text="{local:Tr Documents.NothingDeletedRenamedExisting}"/>
                                     </StackPanel>
                                     <WrapPanel>
-                                        <Button x:Name="DocPlanButton" Style="{StaticResource AccentButton}" Click="DocPlanOpen_Click" Margin="0,0,10,0" Content="Choisir mes dossiers"/>
-                                        <Button Style="{StaticResource BaseButton}" Click="DocPlanLater_Click" Content="Plus tard"/>
+                                        <Button x:Name="DocPlanButton" Style="{StaticResource AccentButton}" Click="DocPlanOpen_Click" Margin="0,0,10,0" Content="{local:Tr Documents.ChooseMyFolders}"/>
+                                        <Button Style="{StaticResource BaseButton}" Click="DocPlanLater_Click" Content="{local:Tr Documents.Later}"/>
                                     </WrapPanel>
                                 </StackPanel>
                             </Border>
@@ -593,7 +593,7 @@
                             <StackPanel x:Name="DocTreePanel" Margin="0,6,0,0"/>
 
                             <StackPanel x:Name="DocRecentBox" Visibility="Collapsed" Margin="0,22,0,0">
-                                <TextBlock Text="Rangé récemment" Style="{StaticResource SectionTitle}" Margin="2,0,0,10"/>
+                                <TextBlock Text="{local:Tr Documents.RecentlyTidied}" Style="{StaticResource SectionTitle}" Margin="2,0,0,10"/>
                                 <Border Style="{StaticResource Card}" Padding="8">
                                     <StackPanel x:Name="DocRecentPanel"/>
                                 </Border>
@@ -602,7 +602,7 @@
                     </ScrollViewer>
 
                     <!-- ======================= Page Mises à jour ======================= -->
-                    <ScrollViewer x:Name="PageUpdates" AutomationProperties.Name="Page Mises à jour" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="40,0,40,28">
+                    <ScrollViewer x:Name="PageUpdates" AutomationProperties.Name="{local:Tr Updates.UpdatesPage}" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="40,0,40,28">
                         <StackPanel>
                             <Grid Margin="0,0,0,20">
                                 <Grid.ColumnDefinitions>
@@ -610,13 +610,13 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <StackPanel>
-                                    <TextBlock Text="Mises à jour" Style="{StaticResource PageTitle}"/>
-                                    <TextBlock x:Name="LastCheckText" Text="Jamais vérifié" Style="{StaticResource Subtle}" Margin="0,4,0,0"/>
+                                    <TextBlock Text="{local:Tr Updates.Updates}" Style="{StaticResource PageTitle}"/>
+                                    <TextBlock x:Name="LastCheckText" Text="{local:Tr Updates.NeverChecked}" Style="{StaticResource Subtle}" Margin="0,4,0,0"/>
                                 </StackPanel>
                                 <Button x:Name="ScanButton" Grid.Column="1" Style="{StaticResource AccentButton}" Click="Scan_Click" Padding="18,12" VerticalAlignment="Center">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="&#xE72C;" Style="{StaticResource Glyph}" FontSize="14"/>
-                                        <TextBlock x:Name="ScanButtonText" Text="Rechercher les mises à jour" Margin="10,0,0,0"/>
+                                        <TextBlock x:Name="ScanButtonText" Text="{local:Tr Updates.CheckUpdates}" Margin="10,0,0,0"/>
                                     </StackPanel>
                                 </Button>
                             </Grid>
@@ -625,8 +625,8 @@
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE7BA;" Style="{StaticResource Glyph}" FontSize="18" Foreground="#F5B83D"/>
                                     <StackPanel Margin="14,0,0,0">
-                                        <TextBlock Text="Pas de connexion internet" FontWeight="SemiBold"/>
-                                        <TextBlock Text="Les mises à jour reprendront au retour de la connexion. Le reste de Centre PC fonctionne normalement."
+                                        <TextBlock Text="{local:Tr Updates.NoInternetConnection}" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{local:Tr Updates.UpdatesWillResumeWhen}"
                                                    Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                                     </StackPanel>
                                 </StackPanel>
@@ -639,9 +639,9 @@
                                         <Border Width="34" Height="34" CornerRadius="10" Background="#3B82F6" HorizontalAlignment="Left">
                                             <TextBlock Text="&#xE71D;" Style="{StaticResource Glyph}" FontSize="15" Foreground="White"/>
                                         </Border>
-                                        <TextBlock Text="Applications" Style="{StaticResource Subtle}" Margin="0,14,0,0"/>
+                                        <TextBlock Text="{local:Tr Updates.Apps}" Style="{StaticResource Subtle}" Margin="0,14,0,0"/>
                                         <TextBlock x:Name="SumApps" Text="–" FontFamily="{StaticResource DisplayFont}" FontSize="28" FontWeight="SemiBold"/>
-                                        <TextBlock x:Name="SumAppsSub" Text="à vérifier" Style="{StaticResource Subtle}" FontSize="12"/>
+                                        <TextBlock x:Name="SumAppsSub" Text="{local:Tr Updates.Check}" Style="{StaticResource Subtle}" FontSize="12"/>
                                     </StackPanel>
                                 </Border>
                                 <Border Style="{StaticResource Card}" Margin="6">
@@ -649,9 +649,9 @@
                                         <Border Width="34" Height="34" CornerRadius="10" Background="#10B981" HorizontalAlignment="Left">
                                             <TextBlock Text="&#xE895;" Style="{StaticResource Glyph}" FontSize="15" Foreground="White"/>
                                         </Border>
-                                        <TextBlock Text="Windows Update" Style="{StaticResource Subtle}" Margin="0,14,0,0"/>
+                                        <TextBlock Text="{local:Tr Updates.WindowsUpdate}" Style="{StaticResource Subtle}" Margin="0,14,0,0"/>
                                         <TextBlock x:Name="SumWu" Text="–" FontFamily="{StaticResource DisplayFont}" FontSize="28" FontWeight="SemiBold"/>
-                                        <TextBlock x:Name="SumWuSub" Text="à vérifier" Style="{StaticResource Subtle}" FontSize="12"/>
+                                        <TextBlock x:Name="SumWuSub" Text="{local:Tr Updates.Check}" Style="{StaticResource Subtle}" FontSize="12"/>
                                     </StackPanel>
                                 </Border>
                                 <Border Style="{StaticResource Card}" Margin="6">
@@ -659,9 +659,9 @@
                                         <Border Width="34" Height="34" CornerRadius="10" Background="#8B5CF6" HorizontalAlignment="Left">
                                             <TextBlock Text="&#xE772;" Style="{StaticResource Glyph}" FontSize="15" Foreground="White"/>
                                         </Border>
-                                        <TextBlock Text="Pilotes" Style="{StaticResource Subtle}" Margin="0,14,0,0"/>
+                                        <TextBlock Text="{local:Tr Updates.Drivers}" Style="{StaticResource Subtle}" Margin="0,14,0,0"/>
                                         <TextBlock x:Name="SumDrivers" Text="–" FontFamily="{StaticResource DisplayFont}" FontSize="28" FontWeight="SemiBold"/>
-                                        <TextBlock x:Name="SumDriversSub" Text="à vérifier" Style="{StaticResource Subtle}" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock x:Name="SumDriversSub" Text="{local:Tr Updates.Check}" Style="{StaticResource Subtle}" FontSize="12" TextTrimming="CharacterEllipsis"/>
                                     </StackPanel>
                                 </Border>
                                 <Border Style="{StaticResource Card}" Margin="6" Visibility="Collapsed">
@@ -669,7 +669,7 @@
                                         <Border Width="34" Height="34" CornerRadius="10" Background="#EF4444" HorizontalAlignment="Left">
                                             <TextBlock Text="&#xE7F4;" Style="{StaticResource Glyph}" FontSize="15" Foreground="White"/>
                                         </Border>
-                                        <TextBlock Text="Pilote graphique" Style="{StaticResource Subtle}" Margin="0,14,0,0"/>
+                                        <TextBlock Text="{local:Tr Updates.GraphicsDriver}" Style="{StaticResource Subtle}" Margin="0,14,0,0"/>
                                         <TextBlock x:Name="SumGpu" Text="–" FontFamily="{StaticResource DisplayFont}" FontSize="28" FontWeight="SemiBold"/>
                                         <TextBlock x:Name="SumGpuSub" Text="" Style="{StaticResource Subtle}" FontSize="12" TextTrimming="CharacterEllipsis"/>
                                     </StackPanel>
@@ -679,7 +679,7 @@
                                         <Border Width="34" Height="34" CornerRadius="10" Background="#F59E0B" HorizontalAlignment="Left">
                                             <TextBlock Text="&#xE964;" Style="{StaticResource Glyph}" FontSize="15" Foreground="White"/>
                                         </Border>
-                                        <TextBlock Text="BIOS" Style="{StaticResource Subtle}" Margin="0,14,0,0"/>
+                                        <TextBlock Text="{local:Tr Updates.Bios}" Style="{StaticResource Subtle}" Margin="0,14,0,0"/>
                                         <TextBlock x:Name="SumBios" Text="–" FontFamily="{StaticResource DisplayFont}" FontSize="28" FontWeight="SemiBold"/>
                                         <TextBlock x:Name="SumBiosSub" Text="" Style="{StaticResource Subtle}" FontSize="12" TextTrimming="CharacterEllipsis"/>
                                     </StackPanel>
@@ -695,24 +695,24 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel>
-                                            <TextBlock Text="Tout mettre à jour" Style="{StaticResource SectionTitle}"/>
-                                            <TextBlock Text="Décochez ce que vous ne voulez pas inclure :" Style="{StaticResource Subtle}" Margin="0,4,0,0"/>
+                                            <TextBlock Text="{local:Tr Updates.UpdateEverything}" Style="{StaticResource SectionTitle}"/>
+                                            <TextBlock Text="{local:Tr Updates.UncheckWhatDonT}" Style="{StaticResource Subtle}" Margin="0,4,0,0"/>
                                         </StackPanel>
                                         <Button x:Name="InstallButton" Grid.Column="1" Style="{StaticResource AccentButton}" Click="Install_Click" Padding="22,13" VerticalAlignment="Top">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="&#xE896;" Style="{StaticResource Glyph}" FontSize="15"/>
-                                                <TextBlock Text="Tout mettre à jour" Margin="10,0,0,0"/>
+                                                <TextBlock Text="{local:Tr Updates.UpdateEverything}" Margin="10,0,0,0"/>
                                             </StackPanel>
                                         </Button>
                                     </Grid>
                                     <!-- Contenu de « Tout mettre à jour » : choisi ici, à côté du bouton -->
                                     <WrapPanel Margin="0,10,0,-4">
-                                        <CheckBox x:Name="OptApps" Content="Applications cochées" IsChecked="True" Margin="0,0,22,8"/>
-                                        <CheckBox x:Name="OptWu" Content="Windows Update (système)" IsChecked="True" Margin="0,0,22,8"/>
-                                        <CheckBox x:Name="OptDrivers" Content="Pilotes cochés" IsChecked="True" Margin="0,0,22,8"/>
-                                        <CheckBox x:Name="OptStore" Content="Microsoft Store" IsChecked="True" Margin="0,0,22,8"/>
-                                        <CheckBox x:Name="OptDefender" Content="Antivirus Defender" IsChecked="True" Margin="0,0,22,8"/>
-                                        <CheckBox x:Name="OptRestore" Content="Point de restauration avant de commencer" ToolTip="Permet de revenir en arrière si une mise à jour pose problème." IsChecked="True" Margin="0,0,22,8"/>
+                                        <CheckBox x:Name="OptApps" Content="{local:Tr Updates.CheckedApps}" IsChecked="True" Margin="0,0,22,8"/>
+                                        <CheckBox x:Name="OptWu" Content="{local:Tr Updates.WindowsUpdateSystem}" IsChecked="True" Margin="0,0,22,8"/>
+                                        <CheckBox x:Name="OptDrivers" Content="{local:Tr Updates.CheckedDrivers}" IsChecked="True" Margin="0,0,22,8"/>
+                                        <CheckBox x:Name="OptStore" Content="{local:Tr Updates.MicrosoftStore}" IsChecked="True" Margin="0,0,22,8"/>
+                                        <CheckBox x:Name="OptDefender" Content="{local:Tr Updates.DefenderAntivirus}" IsChecked="True" Margin="0,0,22,8"/>
+                                        <CheckBox x:Name="OptRestore" Content="{local:Tr Updates.RestorePointBeforeStarting}" ToolTip="{local:Tr Updates.LetsGoBackIf}" IsChecked="True" Margin="0,0,22,8"/>
                                     </WrapPanel>
 
                                     <StackPanel x:Name="InstallPanel" Visibility="Collapsed" Margin="0,18,0,0">
@@ -722,7 +722,7 @@
                                                 <ColumnDefinition Width="*"/>
                                                 <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
-                                            <TextBlock x:Name="InstallHeadline" Text="Préparation…" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock x:Name="InstallHeadline" Text="{local:Tr Updates.Preparing}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                                             <TextBlock x:Name="InstallCounter" Grid.Column="1" Text="" Style="{StaticResource Subtle}" VerticalAlignment="Center" Margin="12,0,0,0"/>
                                         </Grid>
                                         <ProgressBar x:Name="InstallProgress" Height="6" Minimum="0" Maximum="1" Value="0" Foreground="{StaticResource Accent}"
@@ -733,12 +733,12 @@
                                             <StackPanel>
                                                 <StackPanel Orientation="Horizontal">
                                                     <TextBlock x:Name="ReportGlyph" Text="&#xE73E;" Style="{StaticResource Glyph}" FontSize="18" Foreground="MediumSeaGreen" VerticalAlignment="Center"/>
-                                                    <TextBlock x:Name="ReportTitle" Text="Rapport" FontSize="16" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                                                    <TextBlock x:Name="ReportTitle" Text="{local:Tr Updates.Report}" FontSize="16" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center"/>
                                                 </StackPanel>
                                                 <TextBlock x:Name="ReportSummary" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,6,0,0"/>
                                                 <WrapPanel x:Name="ReportCounts" Margin="0,12,0,0"/>
                                                 <StackPanel x:Name="ReportActionsBox" Visibility="Collapsed" Margin="0,16,0,0">
-                                                    <TextBlock Text="Actions requises" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                                    <TextBlock Text="{local:Tr Updates.ActionRequired}" FontWeight="SemiBold" Margin="0,0,0,4"/>
                                                     <ItemsControl x:Name="ReportActionsList">
                                                         <ItemsControl.ItemTemplate>
                                                             <DataTemplate>
@@ -755,10 +755,10 @@
                                                                             <TextBlock Text="{Binding Message}" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                                                                         </StackPanel>
                                                                         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
-                                                                            <Button Style="{StaticResource AccentButton}" Content="Lancer l'installateur" Padding="12,6" Tag="{Binding Installer}"
+                                                                            <Button Style="{StaticResource AccentButton}" Content="{local:Tr Updates.RunInstaller}" Padding="12,6" Tag="{Binding Installer}"
                                                                                     Visibility="{Binding InstallerVisibility}" Click="ReportLaunch_Click" Margin="0,0,8,0"/>
-                                                                            <Button Style="{StaticResource BaseButton}" Content="Ne plus proposer" Padding="12,6" Tag="{Binding Id}" Visibility="{Binding ExcludeVisibility}"
-                                                                                    ToolTip="Exclure cette application des mises à jour (réversible dans Réglages)" Click="ReportExclude_Click"/>
+                                                                            <Button Style="{StaticResource BaseButton}" Content="{local:Tr Updates.DonTOfferAgain}" Padding="12,6" Tag="{Binding Id}" Visibility="{Binding ExcludeVisibility}"
+                                                                                    ToolTip="{local:Tr Updates.ExcludeAppUpdatesUndone}" Click="ReportExclude_Click"/>
                                                                         </StackPanel>
                                                                     </Grid>
                                                                 </Border>
@@ -770,23 +770,23 @@
                                                 <!-- Invitation à noter ou recommander : une seule fois, après une mise à jour réussie -->
                                                 <Border x:Name="RecommendBox" Visibility="Collapsed" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,14,0,0" Margin="0,14,0,0">
                                                     <StackPanel>
-                                                        <TextBlock Text="Centre PC vous est utile ?" FontWeight="SemiBold"/>
+                                                        <TextBlock Text="{local:Tr Updates.CentrePcUseful}" FontWeight="SemiBold"/>
                                                         <TextBlock x:Name="RecommendText" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,2,0,10"/>
                                                         <WrapPanel>
-                                                            <Button x:Name="RecommendRate" Style="{StaticResource AccentButton}" Content="Noter Centre PC" Padding="12,6" Margin="0,0,8,6"
-                                                                    ToolTip="Ouvre la fenêtre de notation du Microsoft Store" Click="RecommendRate_Click"/>
-                                                            <Button Style="{StaticResource BaseButton}" Content="Copier un message à partager" Padding="12,6" Margin="0,0,8,6"
-                                                                    ToolTip="Copie une courte présentation de Centre PC et son lien, à coller dans un e-mail ou une messagerie" Click="RecommendShare_Click"/>
-                                                            <Button Style="{StaticResource BaseButton}" Content="Donner mon avis à l'auteur" Padding="12,6" Margin="0,0,8,6"
-                                                                    ToolTip="Ouvre la page des suggestions du projet sur GitHub (compte GitHub gratuit nécessaire)" Click="RecommendFeedback_Click"/>
-                                                            <Button Style="{StaticResource BaseButton}" Content="Non merci" Padding="12,6" Margin="0,0,0,6" Click="RecommendClose_Click"/>
+                                                            <Button x:Name="RecommendRate" Style="{StaticResource AccentButton}" Content="{local:Tr Updates.RateCentrePc}" Padding="12,6" Margin="0,0,8,6"
+                                                                    ToolTip="{local:Tr Updates.OpensMicrosoftStoreRating}" Click="RecommendRate_Click"/>
+                                                            <Button Style="{StaticResource BaseButton}" Content="{local:Tr Updates.CopyMessageShare}" Padding="12,6" Margin="0,0,8,6"
+                                                                    ToolTip="{local:Tr Updates.CopiesShortIntroductionCentre}" Click="RecommendShare_Click"/>
+                                                            <Button Style="{StaticResource BaseButton}" Content="{local:Tr Updates.SendFeedbackAuthor}" Padding="12,6" Margin="0,0,8,6"
+                                                                    ToolTip="{local:Tr Updates.OpensProjectSSuggestions}" Click="RecommendFeedback_Click"/>
+                                                            <Button Style="{StaticResource BaseButton}" Content="{local:Tr Updates.NoThanks}" Padding="12,6" Margin="0,0,0,6" Click="RecommendClose_Click"/>
                                                         </WrapPanel>
                                                     </StackPanel>
                                                 </Border>
                                             </StackPanel>
                                         </Border>
 
-                                        <TextBlock Text="ÉTAPES" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                        <TextBlock Text="{local:Tr Updates.Steps}" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,4"/>
                                         <ItemsControl x:Name="StepsList">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
@@ -800,13 +800,13 @@
                                                         <TextBlock Text="{Binding Glyph}" Style="{StaticResource Glyph}" FontSize="15" Foreground="{Binding StatusBrush}" HorizontalAlignment="Left"/>
                                                         <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center"/>
                                                         <TextBlock Grid.Column="2" Text="{Binding Detail}" Style="{StaticResource Subtle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                                        <TextBlock Grid.Column="3" Text="{Binding Status}" Foreground="{Binding StatusBrush}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                        <TextBlock Grid.Column="3" Text="{Binding StatusText}" Foreground="{Binding StatusBrush}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                                     </Grid>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
                                         <StackPanel x:Name="AppsProgressBox" Visibility="Collapsed" Margin="0,14,0,0">
-                                            <TextBlock Text="APPLICATIONS" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                            <TextBlock Text="{local:Tr Updates.Apps2}" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,4"/>
                                             <ItemsControl x:Name="AppsProgressList">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate>
@@ -820,14 +820,14 @@
                                                             <TextBlock Text="{Binding Glyph}" Style="{StaticResource Glyph}" FontSize="15" Foreground="{Binding StatusBrush}" HorizontalAlignment="Left"/>
                                                             <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center"/>
                                                             <TextBlock Grid.Column="2" Text="{Binding Detail}" ToolTip="{Binding Detail}" Style="{StaticResource Subtle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
-                                                            <TextBlock Grid.Column="3" Text="{Binding Status}" Foreground="{Binding StatusBrush}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                            <TextBlock Grid.Column="3" Text="{Binding StatusText}" Foreground="{Binding StatusBrush}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                                         </Grid>
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>
                                         </StackPanel>
                                         <StackPanel x:Name="DriversProgressBox" Visibility="Collapsed" Margin="0,14,0,0">
-                                            <TextBlock Text="PILOTES" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                            <TextBlock Text="{local:Tr Updates.Drivers2}" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,4"/>
                                             <ItemsControl x:Name="DriversProgressList">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate>
@@ -841,7 +841,7 @@
                                                             <TextBlock Text="{Binding Glyph}" Style="{StaticResource Glyph}" FontSize="15" Foreground="{Binding StatusBrush}" HorizontalAlignment="Left"/>
                                                             <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center"/>
                                                             <TextBlock Grid.Column="2" Text="{Binding Detail}" ToolTip="{Binding Detail}" Style="{StaticResource Subtle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
-                                                            <TextBlock Grid.Column="3" Text="{Binding Status}" Foreground="{Binding StatusBrush}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                            <TextBlock Grid.Column="3" Text="{Binding StatusText}" Foreground="{Binding StatusBrush}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                                         </Grid>
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
@@ -849,12 +849,12 @@
                                         </StackPanel>
                                         <Border x:Name="RebootBanner" Visibility="Collapsed" Background="#2D2650" CornerRadius="10" Padding="16,12" Margin="0,14,0,0">
                                             <Grid>
-                                                <TextBlock Text="Un redémarrage est nécessaire pour terminer l'installation." VerticalAlignment="Center"/>
-                                                <Button Style="{StaticResource AccentButton}" Content="Redémarrer maintenant" HorizontalAlignment="Right" Click="Reboot_Click"/>
+                                                <TextBlock Text="{local:Tr Updates.RestartNeededFinishInstallation}" VerticalAlignment="Center"/>
+                                                <Button Style="{StaticResource AccentButton}" Content="{local:Tr Updates.RestartNow}" HorizontalAlignment="Right" Click="Reboot_Click"/>
                                             </Grid>
                                         </Border>
-                                        <Button x:Name="LogToggle" Style="{StaticResource BaseButton}" Content="Afficher les détails" HorizontalAlignment="Left" Margin="0,14,0,0" Padding="12,6" Click="LogToggle_Click"/>
-                                        <TextBox x:Name="LogBox" AutomationProperties.Name="Journal de l'opération" Visibility="Collapsed" IsReadOnly="True" Height="220" Margin="0,10,0,0" Padding="12" FontFamily="Cascadia Mono, Consolas"
+                                        <Button x:Name="LogToggle" Style="{StaticResource BaseButton}" Content="{local:Tr Updates.ShowDetails}" HorizontalAlignment="Left" Margin="0,14,0,0" Padding="12,6" Click="LogToggle_Click"/>
+                                        <TextBox x:Name="LogBox" AutomationProperties.Name="{local:Tr Updates.OperationLog}" Visibility="Collapsed" IsReadOnly="True" Height="220" Margin="0,10,0,0" Padding="12" FontFamily="Cascadia Mono, Consolas"
                                                  FontSize="12" Background="#0E0E13" Foreground="#B9B9C9" BorderBrush="{StaticResource Line}"
                                                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" TextWrapping="NoWrap"/>
                                     </StackPanel>
@@ -871,8 +871,8 @@
                                 <Border Style="{StaticResource Card}">
                                     <StackPanel>
                                         <Grid Margin="0,0,0,12">
-                                            <TextBlock Text="Applications" Style="{StaticResource SectionTitle}"/>
-                                            <CheckBox x:Name="AllAppsCheck" Content="Tout cocher" HorizontalAlignment="Right" IsChecked="True"
+                                            <TextBlock Text="{local:Tr Updates.Apps}" Style="{StaticResource SectionTitle}"/>
+                                            <CheckBox x:Name="AllAppsCheck" Content="{local:Tr Updates.CheckAll}" HorizontalAlignment="Right" IsChecked="True"
                                                       Checked="AllApps_Changed" Unchecked="AllApps_Changed" Foreground="{StaticResource Text2}"/>
                                         </Grid>
                                         <ItemsControl x:Name="WingetList">
@@ -893,12 +893,12 @@
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
-                                        <TextBlock x:Name="WingetEmpty" Text="Lancez une recherche pour afficher les applications à mettre à jour." Style="{StaticResource Subtle}" TextWrapping="Wrap"/>
+                                        <TextBlock x:Name="WingetEmpty" Text="{local:Tr Updates.RunCheckSeeWhich}" Style="{StaticResource Subtle}" TextWrapping="Wrap"/>
                                     </StackPanel>
                                 </Border>
                                 <Border Grid.Column="2" Style="{StaticResource Card}">
                                     <StackPanel>
-                                        <TextBlock Text="Windows Update" Style="{StaticResource SectionTitle}" Margin="0,0,0,12"/>
+                                        <TextBlock Text="{local:Tr Updates.WindowsUpdate}" Style="{StaticResource SectionTitle}" Margin="0,0,0,12"/>
                                         <ItemsControl x:Name="WuList">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
@@ -917,7 +917,7 @@
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
-                                        <TextBlock x:Name="WuEmpty" Text="Lancez une recherche pour afficher les mises à jour Windows." Style="{StaticResource Subtle}" TextWrapping="Wrap"/>
+                                        <TextBlock x:Name="WuEmpty" Text="{local:Tr Updates.RunCheckSeeWindows}" Style="{StaticResource Subtle}" TextWrapping="Wrap"/>
                                     </StackPanel>
                                 </Border>
                             </Grid>
@@ -926,11 +926,11 @@
                             <Border Style="{StaticResource Card}" Margin="0,16,0,0">
                                 <StackPanel>
                                     <Grid Margin="0,0,0,4">
-                                        <TextBlock Text="Pilotes" Style="{StaticResource SectionTitle}"/>
-                                        <CheckBox x:Name="AllDriversCheck" Content="Tout cocher" HorizontalAlignment="Right" IsChecked="True"
+                                        <TextBlock Text="{local:Tr Updates.Drivers}" Style="{StaticResource SectionTitle}"/>
+                                        <CheckBox x:Name="AllDriversCheck" Content="{local:Tr Updates.CheckAll}" HorizontalAlignment="Right" IsChecked="True"
                                                   Checked="AllDrivers_Changed" Unchecked="AllDrivers_Changed" Foreground="{StaticResource Text2}"/>
                                     </Grid>
-                                    <TextBlock Text="Proposés par Windows Update. Un point de restauration est créé avant l'installation."
+                                    <TextBlock Text="{local:Tr Updates.OfferedWindowsUpdateRestore}"
                                                Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,10"/>
                                     <ItemsControl x:Name="DriverList">
                                         <ItemsControl.ItemTemplate>
@@ -956,20 +956,20 @@
                                                             <TextBlock Text="{Binding Size}" Style="{StaticResource Subtle}" FontSize="11" HorizontalAlignment="Right" Opacity="0.7"/>
                                                         </StackPanel>
                                                         <Button Grid.Column="2" Style="{StaticResource IconButton}" Content="&#xE711;" Tag="{Binding}" Click="ExcludeDriver_Click"
-                                                                ToolTip="Ne plus proposer ce pilote (réversible dans Réglages)" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                                                ToolTip="{local:Tr Updates.DonTOfferDriver}" Margin="8,0,0,0" VerticalAlignment="Center"/>
                                                     </Grid>
                                                 </Border>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
-                                    <TextBlock x:Name="DriversEmpty" Text="Lancez une recherche pour afficher les pilotes à mettre à jour." Style="{StaticResource Subtle}" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="DriversEmpty" Text="{local:Tr Updates.RunCheckSeeWhich2}" Style="{StaticResource Subtle}" TextWrapping="Wrap"/>
                                 </StackPanel>
                             </Border>
 
                             <!-- Matériel -->
                             <Border Style="{StaticResource Card}" Margin="0,16,0,0">
                                 <StackPanel>
-                                    <TextBlock Text="Matériel" Style="{StaticResource SectionTitle}" Margin="0,0,0,14"/>
+                                    <TextBlock Text="{local:Tr Updates.Hardware}" Style="{StaticResource SectionTitle}" Margin="0,0,0,14"/>
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
@@ -979,22 +979,22 @@
                                             <ColumnDefinition Width="*"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel>
-                                            <TextBlock Text="CARTE GRAPHIQUE" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{local:Tr Updates.GraphicsCard}" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold"/>
                                             <StackPanel x:Name="GpuInfo" Margin="0,8,0,12"/>
-                                            <Button x:Name="GpuToolButton" Style="{StaticResource BaseButton}" Content="Logiciel de la carte graphique" Click="OpenGpuTool_Click" HorizontalAlignment="Left"/>
+                                            <Button x:Name="GpuToolButton" Style="{StaticResource BaseButton}" Content="{local:Tr Updates.GraphicsCardSoftware}" Click="OpenGpuTool_Click" HorizontalAlignment="Left"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="2">
-                                            <TextBlock x:Name="BoardTitle" Text="CARTE MÈRE ET BIOS" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold"/>
+                                            <TextBlock x:Name="BoardTitle" Text="{local:Tr Updates.MotherboardBios}" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold"/>
                                             <StackPanel x:Name="BoardInfo" Margin="0,8,0,12"/>
-                                            <Button x:Name="BiosButton" Style="{StaticResource BaseButton}" Content="Chercher une mise à jour du BIOS" Click="Bios_Click" HorizontalAlignment="Left"/>
+                                            <Button x:Name="BiosButton" Style="{StaticResource BaseButton}" Content="{local:Tr Updates.LookBiosUpdate}" Click="Bios_Click" HorizontalAlignment="Left"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="4">
-                                            <TextBlock Text="PÉRIPHÉRIQUES ET OUTILS" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{local:Tr Updates.DevicesTools}" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold"/>
                                             <StackPanel x:Name="PeriphInfo" Margin="0,8,0,0"/>
                                         </StackPanel>
                                     </Grid>
                                     <TextBlock 
-                                               Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap" Margin="0,16,0,0">Le BIOS n'est jamais mis à jour automatiquement, par sécurité.<InlineUIContainer BaselineAlignment="Center"><local:InfoTip Text="Une erreur pendant sa mise à jour peut rendre le PC inutilisable. Souris, claviers et casques se mettent à jour depuis le logiciel de leur fabricant."/></InlineUIContainer></TextBlock>
+                                               Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap" Margin="0,16,0,0"><Run Text="{local:Tr Updates.BiosNeverUpdatedAutomatically}"/><InlineUIContainer BaselineAlignment="Center"><local:InfoTip Text="{local:Tr Updates.ErrorDuringUpdateMake}"/></InlineUIContainer></TextBlock>
                                 </StackPanel>
                             </Border>
 
@@ -1003,7 +1003,7 @@
 
                     <!-- ======================= Page Réglages ======================= -->
                     <!-- ======================= Page Périphériques ======================= -->
-                    <ScrollViewer x:Name="PageDevices" AutomationProperties.Name="Page Périphériques" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="40,0,40,28">
+                    <ScrollViewer x:Name="PageDevices" AutomationProperties.Name="{local:Tr Devices.DevicesPage}" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="40,0,40,28">
                         <StackPanel>
                             <Grid Margin="0,0,0,18">
                                 <Grid.ColumnDefinitions>
@@ -1011,13 +1011,13 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <StackPanel>
-                                    <TextBlock Text="Périphériques" Style="{StaticResource PageTitle}"/>
-                                    <TextBlock Style="{StaticResource Subtle}" Margin="0,4,0,0" TextWrapping="Wrap">État et diagnostic de vos périphériques.<InlineUIContainer BaselineAlignment="Center"><local:InfoTip Text="Pour aller plus loin : les paramètres de Windows ou le logiciel du fabricant."/></InlineUIContainer></TextBlock>
+                                    <TextBlock Text="{local:Tr Devices.Devices}" Style="{StaticResource PageTitle}"/>
+                                    <TextBlock Style="{StaticResource Subtle}" Margin="0,4,0,0" TextWrapping="Wrap"><Run Text="{local:Tr Devices.StatusDiagnosticsDevices}"/><InlineUIContainer BaselineAlignment="Center"><local:InfoTip Text="{local:Tr Devices.GoFurtherWindowsSettings}"/></InlineUIContainer></TextBlock>
                                 </StackPanel>
                                 <Button x:Name="DevicesScanButton" Grid.Column="1" Style="{StaticResource BaseButton}" Click="DevicesScan_Click" Padding="16,10" VerticalAlignment="Center" Margin="16,0,0,0">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="&#xE72C;" Style="{StaticResource Glyph}" FontSize="13"/>
-                                        <TextBlock Text="Analyser à nouveau" Margin="8,0,0,0"/>
+                                        <TextBlock Text="{local:Tr Devices.ScanAgain}" Margin="8,0,0,0"/>
                                     </StackPanel>
                                 </Button>
                             </Grid>
@@ -1027,56 +1027,56 @@
                                         <TextBlock x:Name="DevicesSummaryGlyph" Text="&#xE72C;" Style="{StaticResource Glyph}" FontSize="20" Foreground="White"/>
                                     </Border>
                                     <StackPanel Margin="16,0,0,0" VerticalAlignment="Center">
-                                        <TextBlock x:Name="DevicesSummaryTitle" Text="Analyse des périphériques…" FontSize="18" FontWeight="SemiBold"/>
+                                        <TextBlock x:Name="DevicesSummaryTitle" Text="{local:Tr Devices.ScanningDevices}" FontSize="18" FontWeight="SemiBold"/>
                                         <TextBlock x:Name="DevicesSummaryText" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                                     </StackPanel>
                                 </StackPanel>
                             </Border>
                             <!-- Outils de test : on vérifie soi-même, en direct -->
-                            <TextBlock Text="VÉRIFIER LE PC" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold" Margin="2,0,0,10"/>
+                            <TextBlock Text="{local:Tr Devices.CheckPc}" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold" Margin="2,0,0,10"/>
                             <StackPanel x:Name="DeviceTestTiles" Margin="0,0,0,14"/>
-                            <TextBlock Text="ÉTAT DES PÉRIPHÉRIQUES" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold" Margin="2,0,0,10"/>
+                            <TextBlock Text="{local:Tr Devices.DeviceStatus}" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold" Margin="2,0,0,10"/>
                             <StackPanel x:Name="DevicesPanel"/>
                         </StackPanel>
                     </ScrollViewer>
 
-                    <ScrollViewer x:Name="PageSettings" AutomationProperties.Name="Page Réglages" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="40,0,40,28">
+                    <ScrollViewer x:Name="PageSettings" AutomationProperties.Name="{local:Tr Settings.SettingsPage}" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="40,0,40,28">
                         <StackPanel MaxWidth="1100" HorizontalAlignment="Left">
-                            <TextBlock Text="Réglages" Style="{StaticResource PageTitle}"/>
-                            <TextBlock Text="Tous les paramètres de Centre PC." Style="{StaticResource Subtle}" Margin="0,4,0,20"/>
+                            <TextBlock Text="{local:Tr Settings.Settings}" Style="{StaticResource PageTitle}"/>
+                            <TextBlock Text="{local:Tr Settings.AllCentrePcSettings}" Style="{StaticResource Subtle}" Margin="0,4,0,20"/>
 
 
-                            <TextBlock Text="CLASSEMENT DES APPLICATIONS" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold" Margin="2,8,0,0"/>
+                            <TextBlock Text="{local:Tr Settings.AppSorting}" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold" Margin="2,8,0,0"/>
                             <Border Style="{StaticResource Card}" Margin="0,10,0,0">
                                 <StackPanel>
-                                    <TextBlock Text="Tri automatique" Style="{StaticResource SectionTitle}"/>
-                                    <CheckBox x:Name="AutoOnlineCheck" Margin="0,14,0,0" ToolTip="Seul le nom de l'application est envoyé à des catalogues publics (winget, Flathub, Steam, Google Play, Wikidata, GitHub) et au site de l'application. Jamais un nom de personne, un document ni une application liée à la santé, à la religion ou à la vie privée." Checked="AutoOnline_Changed" Unchecked="AutoOnline_Changed">
-                                        <TextBlock TextWrapping="Wrap" Text="Identifier en ligne les applications inconnues"/>
+                                    <TextBlock Text="{local:Tr Settings.AutomaticSorting}" Style="{StaticResource SectionTitle}"/>
+                                    <CheckBox x:Name="AutoOnlineCheck" Margin="0,14,0,0" ToolTip="{local:Tr Settings.OnlyAppSName}" Checked="AutoOnline_Changed" Unchecked="AutoOnline_Changed">
+                                        <TextBlock TextWrapping="Wrap" Text="{local:Tr Settings.IdentifyUnknownAppsOnline}"/>
                                     </CheckBox>
                                     <TextBlock x:Name="OnlineSummary" Style="{StaticResource Subtle}" Margin="30,6,0,0" TextWrapping="Wrap"/>
-                                    <CheckBox x:Name="RemoteCatalogCheck" Margin="0,12,0,0" ToolTip="Centre PC télécharge un fichier public et signé. Rien n'est envoyé." Checked="RemoteCatalog_Changed" Unchecked="RemoteCatalog_Changed">
-                                        <TextBlock TextWrapping="Wrap" Text="Recevoir les corrections de classement de Centre PC"/>
+                                    <CheckBox x:Name="RemoteCatalogCheck" Margin="0,12,0,0" ToolTip="{local:Tr Settings.CentrePcDownloadsPublic}" Checked="RemoteCatalog_Changed" Unchecked="RemoteCatalog_Changed">
+                                        <TextBlock TextWrapping="Wrap" Text="{local:Tr Settings.ReceiveSortingCorrectionsCentre}"/>
                                     </CheckBox>
                                     <TextBlock x:Name="RemoteCatalogStatus" Style="{StaticResource Subtle}" FontSize="12" Margin="30,4,0,0" TextWrapping="Wrap"/>
                                     <WrapPanel Margin="0,16,0,0">
                                         <Button x:Name="SortUnsortedButton" Style="{StaticResource AccentButton}" Click="OpenSorterAll_Click" Margin="0,0,10,10">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="&#xE8CB;" Style="{StaticResource Glyph}" FontSize="14"/>
-                                                <TextBlock x:Name="SortUnsortedText" Text="Trier les applications non classées" Margin="10,0,0,0"/>
+                                                <TextBlock x:Name="SortUnsortedText" Text="{local:Tr Settings.SortUnsortedApps}" Margin="10,0,0,0"/>
                                             </StackPanel>
                                         </Button>
                                         <Button x:Name="RetryOnlineButton" Style="{StaticResource BaseButton}" Click="RetryOnline_Click" Margin="0,0,10,10"
-                                                ToolTip="Interroger à nouveau les catalogues publics pour les applications « Autres »">
+                                                ToolTip="{local:Tr Settings.QueryPublicCatalogsAgain}">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="&#xE72C;" Style="{StaticResource Glyph}" FontSize="14"/>
-                                                <TextBlock Text="Relancer la recherche en ligne" Margin="10,0,0,0"/>
+                                                <TextBlock Text="{local:Tr Settings.RunOnlineSearchAgain}" Margin="10,0,0,0"/>
                                             </StackPanel>
                                         </Button>
                                         <Button Style="{StaticResource BaseButton}" Click="ReviewSort_Click" Margin="0,0,10,10"
-                                                ToolTip="Vérifier et corriger la catégorie des applications classées automatiquement">
+                                                ToolTip="{local:Tr Settings.CheckCorrectCategoryAutomatically}">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="&#xE73E;" Style="{StaticResource Glyph}" FontSize="14"/>
-                                                <TextBlock Text="Vérifier le tri automatique" Margin="10,0,0,0"/>
+                                                <TextBlock Text="{local:Tr Settings.ReviewAutomaticSorting}" Margin="10,0,0,0"/>
                                             </StackPanel>
                                         </Button>
                                     </WrapPanel>
@@ -1087,13 +1087,13 @@
                                 <StackPanel>
                                     <Grid>
                                         <StackPanel>
-                                            <TextBlock Text="Catégories" Style="{StaticResource SectionTitle}"/>
-                                            <TextBlock Text="Ajoutez ou modifiez les catégories et leurs mots-clés. Le classement se met à jour aussitôt." Style="{StaticResource Subtle}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{local:Tr Settings.Categories}" Style="{StaticResource SectionTitle}"/>
+                                            <TextBlock Text="{local:Tr Settings.AddEditCategoriesTheir}" Style="{StaticResource Subtle}" Margin="0,4,0,0" TextWrapping="Wrap"/>
                                         </StackPanel>
                                         <Button Style="{StaticResource AccentButton}" HorizontalAlignment="Right" VerticalAlignment="Top" Click="AddTheme_Click">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="&#xE710;" Style="{StaticResource Glyph}" FontSize="13"/>
-                                                <TextBlock Text="Ajouter une catégorie" Margin="8,0,0,0"/>
+                                                <TextBlock Text="{local:Tr Settings.AddCategory}" Margin="8,0,0,0"/>
                                             </StackPanel>
                                         </Button>
                                     </Grid>
@@ -1114,10 +1114,10 @@
                                                             <TextBlock Text="{Binding Glyph}" Style="{StaticResource Glyph}" FontSize="13" Foreground="White"/>
                                                         </Border>
                                                         <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center">
-                                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                                                            <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis"/>
                                                             <TextBlock Text="{Binding Detail}" Style="{StaticResource Subtle}" FontSize="11.5"/>
                                                         </StackPanel>
-                                                        <Button Grid.Column="2" Style="{StaticResource BaseButton}" Padding="12,5" Content="Modifier" Tag="{Binding Name}" Click="EditTheme_Click"/>
+                                                        <Button Grid.Column="2" Style="{StaticResource BaseButton}" Padding="12,5" Content="{local:Tr Settings.Edit}" Tag="{Binding Name}" Click="EditTheme_Click"/>
                                                     </Grid>
                                                 </Border>
                                             </DataTemplate>
@@ -1127,23 +1127,23 @@
                                         <Button Style="{StaticResource BaseButton}" Click="ExportConfig_Click" Margin="0,0,10,0">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="&#xEDE1;" Style="{StaticResource Glyph}" FontSize="13"/>
-                                                <TextBlock Text="Exporter la configuration" Margin="8,0,0,0"/>
+                                                <TextBlock Text="{local:Tr Settings.ExportSettings}" Margin="8,0,0,0"/>
                                             </StackPanel>
                                         </Button>
                                         <Button Style="{StaticResource BaseButton}" Click="ImportConfig_Click" Margin="0,0,10,0">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="&#xE8B5;" Style="{StaticResource Glyph}" FontSize="13"/>
-                                                <TextBlock Text="Importer une configuration" Margin="8,0,0,0"/>
+                                                <TextBlock Text="{local:Tr Settings.ImportSettings}" Margin="8,0,0,0"/>
                                             </StackPanel>
                                         </Button>
                                         <Button Style="{StaticResource BaseButton}" Click="ResetThemes_Click">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="&#xE777;" Style="{StaticResource Glyph}" FontSize="13"/>
-                                                <TextBlock Text="Catégories par défaut" Margin="8,0,0,0"/>
+                                                <TextBlock Text="{local:Tr Settings.DefaultCategories}" Margin="8,0,0,0"/>
                                             </StackPanel>
                                         </Button>
                                     </WrapPanel>
-                                    <TextBlock Style="{StaticResource Subtle}" FontSize="12" Margin="0,10,0,0" TextWrapping="Wrap">Déployer sur plusieurs PC<InlineUIContainer BaselineAlignment="Center"><local:InfoTip Text="Renommez le fichier exporté en « CentrePC.config.json » et placez-le à côté de CentrePC.exe. Il sera appliqué au premier lancement sur chaque PC."/></InlineUIContainer></TextBlock>
+                                    <TextBlock Style="{StaticResource Subtle}" FontSize="12" Margin="0,10,0,0" TextWrapping="Wrap"><Run Text="{local:Tr Settings.DeploySeveralPcs}"/><InlineUIContainer BaselineAlignment="Center"><local:InfoTip Text="{local:Tr Settings.RenameExportedFileCentrepc}"/></InlineUIContainer></TextBlock>
                                 </StackPanel>
                             </Border>
 
@@ -1151,13 +1151,13 @@
                                 <StackPanel>
                                     <Grid>
                                         <StackPanel>
-                                            <TextBlock Text="Mes choix enregistrés" Style="{StaticResource SectionTitle}"/>
+                                            <TextBlock Text="{local:Tr Settings.MySavedChoices}" Style="{StaticResource SectionTitle}"/>
                                             <TextBlock x:Name="ChoicesSummary" Style="{StaticResource Subtle}" Margin="0,4,0,0"/>
                                         </StackPanel>
                                         <Button x:Name="ResetChoicesButton" Style="{StaticResource BaseButton}" HorizontalAlignment="Right" VerticalAlignment="Top" Click="ResetChoices_Click">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="&#xE777;" Style="{StaticResource Glyph}" FontSize="14"/>
-                                                <TextBlock Text="Tout réinitialiser" Margin="10,0,0,0"/>
+                                                <TextBlock Text="{local:Tr Settings.ResetAll}" Margin="10,0,0,0"/>
                                             </StackPanel>
                                         </Button>
                                     </Grid>
@@ -1176,28 +1176,28 @@
                                                             <Ellipse Width="8" Height="8" Fill="{Binding Brush}" Margin="0,0,8,0"/>
                                                             <TextBlock Text="{Binding Label}" Foreground="{StaticResource Text2}"/>
                                                         </StackPanel>
-                                                        <Button Grid.Column="2" Style="{StaticResource BaseButton}" Padding="12,5" Content="Annuler" Tag="{Binding}" Click="UndoChoice_Click"/>
+                                                        <Button Grid.Column="2" Style="{StaticResource BaseButton}" Padding="12,5" Content="{local:Tr Settings.Cancel}" Tag="{Binding}" Click="UndoChoice_Click"/>
                                                     </Grid>
                                                 </Border>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
-                                    <TextBlock x:Name="ChoicesEmpty" Text="Aucun choix manuel : le classement est entièrement automatique." Style="{StaticResource Subtle}" Margin="0,8,0,0"/>
+                                    <TextBlock x:Name="ChoicesEmpty" Text="{local:Tr Settings.NoManualChoicesSorting}" Style="{StaticResource Subtle}" Margin="0,8,0,0"/>
                                 </StackPanel>
                             </Border>
 
-                            <TextBlock Text="MISES À JOUR" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold" Margin="2,26,0,0"/>
+                            <TextBlock Text="{local:Tr Settings.Updates}" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold" Margin="2,26,0,0"/>
                             <Border Style="{StaticResource Card}" Margin="0,10,0,0">
                                 <StackPanel>
-                                    <TextBlock Text="Vérification automatique" Style="{StaticResource SectionTitle}"/>
+                                    <TextBlock Text="{local:Tr Settings.AutomaticCheck}" Style="{StaticResource SectionTitle}"/>
                                     <Grid Margin="0,12,0,0">
-                                        <CheckBox x:Name="DailyCheckBox" VerticalAlignment="Center" ToolTip="Fonctionne même lorsque Centre PC est fermé. Rien n'est installé sans votre accord." Checked="DailyCheck_Changed" Unchecked="DailyCheck_Changed">
-                                            <TextBlock TextWrapping="Wrap" Text="Vérifier chaque jour et m'avertir par une notification"/>
+                                        <CheckBox x:Name="DailyCheckBox" VerticalAlignment="Center" ToolTip="{local:Tr Settings.WorksEvenWhenCentre}" Checked="DailyCheck_Changed" Unchecked="DailyCheck_Changed">
+                                            <TextBlock TextWrapping="Wrap" Text="{local:Tr Settings.CheckEveryDayNotify}"/>
                                         </CheckBox>
-                                        <Button x:Name="TestNotifButton" Style="{StaticResource BaseButton}" Content="Tester la notification" Padding="12,6"
+                                        <Button x:Name="TestNotifButton" Style="{StaticResource BaseButton}" Content="{local:Tr Settings.TestNotification}" Padding="12,6"
                                                 HorizontalAlignment="Right" Click="TestNotif_Click"/>
                                     </Grid>
-                                    <TextBlock Text="Mises à jour exclues" FontWeight="SemiBold" Margin="0,12,0,4"/>
+                                    <TextBlock Text="{local:Tr Settings.ExcludedUpdates}" FontWeight="SemiBold" Margin="0,12,0,4"/>
                                     <ItemsControl x:Name="ExclusionsList">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
@@ -1211,113 +1211,124 @@
                                                             <TextBlock Text="{Binding Name}"/>
                                                             <TextBlock Text="{Binding Label}" Style="{StaticResource Subtle}" FontSize="12"/>
                                                         </StackPanel>
-                                                        <Button Grid.Column="1" Style="{StaticResource BaseButton}" Content="Proposer à nouveau" Padding="12,6"
+                                                        <Button Grid.Column="1" Style="{StaticResource BaseButton}" Content="{local:Tr Settings.OfferAgain}" Padding="12,6"
                                                                 Tag="{Binding}" Click="RestoreExclusion_Click"/>
                                                     </Grid>
                                                 </Border>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
-                                    <TextBlock x:Name="ExclusionsEmpty" Text="Aucune : toutes les mises à jour sont proposées." Style="{StaticResource Subtle}"/>
+                                    <TextBlock x:Name="ExclusionsEmpty" Text="{local:Tr Settings.NoneAllUpdatesOffered}" Style="{StaticResource Subtle}"/>
                                 </StackPanel>
                             </Border>
-                            <TextBlock Text="ACCÈS RAPIDE" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold" Margin="2,26,0,0"/>
+                            <TextBlock Text="{local:Tr Settings.QuickAccess}" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold" Margin="2,26,0,0"/>
                             <Border Style="{StaticResource Card}" Margin="0,10,0,0">
                                 <StackPanel>
                                     <Grid>
                                         <StackPanel Margin="0,0,170,0">
-                                            <TextBlock Text="Lanceur d'applications" Style="{StaticResource SectionTitle}"/>
-                                            <TextBlock Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,4,0,0">Ouvrez une application en tapant son nom, depuis l'icône près de l'horloge ou un raccourci clavier.<InlineUIContainer BaselineAlignment="Center"><local:InfoTip Text="Fermer la fenêtre de Centre PC garde le lanceur disponible. Pour l'arrêter : clic droit sur l'icône près de l'horloge, puis Quitter."/></InlineUIContainer></TextBlock>
+                                            <TextBlock Text="{local:Tr Settings.AppLauncher}" Style="{StaticResource SectionTitle}"/>
+                                            <TextBlock Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,4,0,0"><Run Text="{local:Tr Settings.OpenAppTypingName}"/><InlineUIContainer BaselineAlignment="Center"><local:InfoTip Text="{local:Tr Settings.ClosingCentrePcWindow}"/></InlineUIContainer></TextBlock>
                                         </StackPanel>
-                                        <Button Style="{StaticResource BaseButton}" Content="Essayer" Click="QuickTry_Click" Padding="14,6"
+                                        <Button Style="{StaticResource BaseButton}" Content="{local:Tr Settings.Try}" Click="QuickTry_Click" Padding="14,6"
                                                 HorizontalAlignment="Right" VerticalAlignment="Top" IsEnabled="{Binding IsChecked, ElementName=QuickAccessCheck}"/>
                                     </Grid>
                                     <CheckBox x:Name="QuickAccessCheck" Margin="0,14,0,0" Checked="QuickAccess_Changed" Unchecked="QuickAccess_Changed"
-                                              Content="Activer l'accès rapide"/>
+                                              Content="{local:Tr Settings.TurnQuickAccess}"/>
                                     <StackPanel x:Name="QuickOptions" Margin="30,12,0,0">
-                                        <TextBlock Text="Raccourci clavier" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                        <TextBlock Text="{local:Tr Settings.KeyboardShortcut}" FontWeight="SemiBold" Margin="0,0,0,8"/>
                                         <StackPanel x:Name="QuickHotkeys"/>
                                         <CheckBox x:Name="StartWithWindowsCheck" Margin="0,6,0,0" Checked="StartWithWindows_Changed" Unchecked="StartWithWindows_Changed">
-                                            <TextBlock TextWrapping="Wrap" Text="Disponible dès l'ouverture de session, sans ouvrir de fenêtre"/>
+                                            <TextBlock TextWrapping="Wrap" Text="{local:Tr Settings.AvailableSoonSignWithout}"/>
                                         </CheckBox>
                                     </StackPanel>
                                 </StackPanel>
                             </Border>
-                            <TextBlock Text="CENTRE PC" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold" Margin="2,26,0,0"/>
+                            <TextBlock Text="{local:Tr Settings.CentrePc}" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold" Margin="2,26,0,0"/>
                             <Border Style="{StaticResource Card}" Margin="0,10,0,0">
                                 <StackPanel>
-                                    <TextBlock Text="Version et assistance" Style="{StaticResource SectionTitle}"/>
+                                    <TextBlock Text="{local:Tr Settings.Language}" Style="{StaticResource SectionTitle}"/>
+                                    <TextBlock Text="{local:Tr Settings.LanguageHint}" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                    <WrapPanel x:Name="LanguageChips" Margin="0,12,0,0" AutomationProperties.Name="{local:Tr Settings.Language}"/>
+                                    <StackPanel x:Name="LanguageRestartPanel" Orientation="Horizontal" Margin="0,10,0,0" Visibility="Collapsed">
+                                        <TextBlock Text="{local:Tr Settings.LanguageRestartNeeded}" Style="{StaticResource Subtle}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                        <Button Style="{StaticResource AccentButton}" Content="{local:Tr Settings.RestartNow}" Click="LanguageRestart_Click" Margin="12,0,0,0" Padding="14,6"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Card}" Margin="0,10,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="{local:Tr Settings.VersionSupport}" Style="{StaticResource SectionTitle}"/>
                                     <TextBlock x:Name="AppVersionText" FontSize="14" Margin="0,8,0,2"/>
                                     <TextBlock x:Name="AppUpdateStatus" Style="{StaticResource Subtle}" TextWrapping="Wrap"/>
                                     <WrapPanel Margin="0,12,0,0">
                                         <Button x:Name="AppUpdateButton" Style="{StaticResource AccentButton}" Click="AppUpdate_Click" Margin="0,0,10,0">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="&#xE895;" Style="{StaticResource Glyph}" FontSize="13"/>
-                                                <TextBlock x:Name="AppUpdateButtonText" Text="Rechercher une mise à jour" Margin="8,0,0,0"/>
+                                                <TextBlock x:Name="AppUpdateButtonText" Text="{local:Tr Settings.CheckUpdate}" Margin="8,0,0,0"/>
                                             </StackPanel>
                                         </Button>
-                                        <Button Style="{StaticResource BaseButton}" Content="Voir les versions" Click="OpenRepo_Click"/>
+                                        <Button Style="{StaticResource BaseButton}" Content="{local:Tr Settings.SeeAllVersions}" Click="OpenRepo_Click"/>
                                     </WrapPanel>
-                                    <CheckBox x:Name="AutoAppUpdateCheck" Content="Vérifier et installer automatiquement les nouvelles versions (quand Centre PC est réduit près de l'horloge)" Margin="0,12,0,0"
+                                    <CheckBox x:Name="AutoAppUpdateCheck" Content="{local:Tr Settings.CheckInstallNewVersions}" Margin="0,12,0,0"
                                               Checked="AutoAppUpdate_Changed" Unchecked="AutoAppUpdate_Changed"/>
                                     <Border Height="1" Background="{StaticResource Line}" Margin="0,16"/>
                                     <TextBlock x:Name="AboutText" Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,12"/>
                                     <Button Style="{StaticResource BaseButton}" Click="OpenLog_Click" HorizontalAlignment="Left" Margin="0,10,0,0" Padding="12,6"
-                                            ToolTip="Journal local des erreurs (aucune donnée n'est transmise), utile pour diagnostiquer un problème">
+                                            ToolTip="{local:Tr Settings.LocalErrorLogNo}">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="&#xE9F9;" Style="{StaticResource Glyph}" FontSize="13"/>
-                                            <TextBlock Text="Ouvrir le journal" Margin="8,0,0,0"/>
+                                            <TextBlock Text="{local:Tr Settings.OpenLog}" Margin="8,0,0,0"/>
                                         </StackPanel>
                                     </Button>
                                     <Button Style="{StaticResource BaseButton}" Click="ExportDiagnostic_Click" HorizontalAlignment="Left" Margin="0,10,0,0" Padding="12,6"
-                                            ToolTip="Fichier listant chaque application, sa catégorie et ce qui a permis de la classer (rien n'est transmis)">
+                                            ToolTip="{local:Tr Settings.FileListingEachApp}">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="&#xE9D9;" Style="{StaticResource Glyph}" FontSize="13"/>
-                                            <TextBlock Text="Exporter le diagnostic du classement" Margin="8,0,0,0"/>
+                                            <TextBlock Text="{local:Tr Settings.ExportSortingDiagnostics}" Margin="8,0,0,0"/>
                                         </StackPanel>
                                     </Button>
                                     <WrapPanel Margin="0,10,0,0">
-                                        <Button Style="{StaticResource BaseButton}" Content="Revoir la présentation" Click="ShowWelcome_Click" Margin="0,0,10,0"/>
-                                        <Button Style="{StaticResource BaseButton}" Content="Ouvrir le dossier des réglages" Click="OpenDataDir_Click" Margin="0,0,10,0"/>
-                                        <Button Style="{StaticResource BaseButton}" Content="Réafficher les informations masquées" Click="ResetHiddenNotes_Click"
-                                                ToolTip="Périphériques : revoir les informations « à connaître » que vous avez masquées"/>
+                                        <Button Style="{StaticResource BaseButton}" Content="{local:Tr Settings.ReplayIntroduction}" Click="ShowWelcome_Click" Margin="0,0,10,0"/>
+                                        <Button Style="{StaticResource BaseButton}" Content="{local:Tr Settings.OpenSettingsFolder}" Click="OpenDataDir_Click" Margin="0,0,10,0"/>
+                                        <Button Style="{StaticResource BaseButton}" Content="{local:Tr Settings.ShowHiddenInformationAgain}" Click="ResetHiddenNotes_Click"
+                                                ToolTip="{local:Tr Settings.DevicesShowAgainGood}"/>
                                     </WrapPanel>
                                     <WrapPanel Margin="0,10,0,0">
-                                        <Button Style="{StaticResource BaseButton}" Content="Conditions d'utilisation" Click="Terms_Click" Margin="0,0,10,0"/>
-                                        <Button Style="{StaticResource BaseButton}" Content="Confidentialité" Click="Privacy_Click" Margin="0,0,10,0"/>
-                                        <Button Style="{StaticResource BaseButton}" Content="Usage professionnel" Click="ProNotice_Click"
-                                                ToolTip="Ce qu'un professionnel doit avoir en règle pour utiliser Centre PC dans son activité"/>
+                                        <Button Style="{StaticResource BaseButton}" Content="{local:Tr Settings.TermsUse}" Click="Terms_Click" Margin="0,0,10,0"/>
+                                        <Button Style="{StaticResource BaseButton}" Content="{local:Tr Settings.Privacy}" Click="Privacy_Click" Margin="0,0,10,0"/>
+                                        <Button Style="{StaticResource BaseButton}" Content="{local:Tr Settings.ProfessionalUse}" Click="ProNotice_Click"
+                                                ToolTip="{local:Tr Settings.WhatProfessionalMustHave}"/>
                                     </WrapPanel>
                                     <TextBlock x:Name="TermsStatusText" Style="{StaticResource Subtle}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"/>
                                 </StackPanel>
                             </Border>
 
                             <!-- Retours d'expérience : sur accord explicite, file visible, tout s'efface -->
-                            <TextBlock Text="ACCESSIBILITÉ" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold" Margin="2,26,0,0"
+                            <TextBlock Text="{local:Tr Settings.Accessibility}" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold" Margin="2,26,0,0"
                                        AutomationProperties.HeadingLevel="Level2"/>
                             <Border Style="{StaticResource Card}" Margin="0,10,0,0">
                                 <StackPanel>
-                                    <CheckBox x:Name="HoverSpeechCheck" Click="HoverSpeech_Click" ToolTip="Pendant que la souris survole Centre PC, cette lecture remplace celle du Narrateur, remise ensuite telle quelle.">
-                                        <TextBlock TextWrapping="Wrap" Text="Lire à voix haute l'élément survolé par la souris (avec un lecteur d'écran)"/>
+                                    <CheckBox x:Name="HoverSpeechCheck" Click="HoverSpeech_Click" ToolTip="{local:Tr Settings.WhileMouseOverCentre}">
+                                        <TextBlock TextWrapping="Wrap" Text="{local:Tr Settings.ReadAloudItemUnder}"/>
                                     </CheckBox>
-                                    <TextBlock Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap" Margin="30,8,0,0">Au clavier : flèches ou Tab pour se déplacer, Entrée pour entrer ou activer, Échap pour revenir.<InlineUIContainer BaselineAlignment="Center"><local:InfoTip Text="Les déplacements se font dans le niveau où vous êtes : menu, catégories et parties d'une page, puis éléments. Maj+Tab revient en arrière. Touche Menu : options de l'élément. Ctrl+1 à Ctrl+6 : aller à une page. La souris ne reprend la main que si elle bouge."/></InlineUIContainer></TextBlock>
-                                    <Button x:Name="NavGuideReplay" Style="{StaticResource BaseButton}" Content="Réécouter l'explication du clavier" Click="NavGuideReplay_Click"
+                                    <TextBlock Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap" Margin="30,8,0,0"><Run Text="{local:Tr Settings.KeyboardArrowsTabMove}"/><InlineUIContainer BaselineAlignment="Center"><local:InfoTip Text="{local:Tr Settings.MoveWithinLevelMenu}"/></InlineUIContainer></TextBlock>
+                                    <Button x:Name="NavGuideReplay" Style="{StaticResource BaseButton}" Content="{local:Tr Settings.HearKeyboardExplanationAgain}" Click="NavGuideReplay_Click"
                                             HorizontalAlignment="Left" Padding="14,8" Margin="30,12,0,0"/>
                                 </StackPanel>
                             </Border>
 
-                            <TextBlock Text="AIDER À AMÉLIORER CENTRE PC" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold" Margin="2,26,0,0"/>
+                            <TextBlock Text="{local:Tr Settings.HelpImproveCentrePc}" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold" Margin="2,26,0,0"/>
                             <Border Style="{StaticResource Card}" Margin="0,10,0,0">
                                 <StackPanel>
                                     <CheckBox x:Name="FeedbackCheck" Click="Feedback_Click">
-                                        <TextBlock TextWrapping="Wrap" Text="Envoyer des retours anonymes : erreurs rencontrées et ce que vous corrigez (catégories, groupes, noms de documents, dossiers)"/>
+                                        <TextBlock TextWrapping="Wrap" Text="{local:Tr Settings.SendAnonymousFeedbackErrors}"/>
                                     </CheckBox>
-                                    <TextBlock Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap" Margin="30,6,0,0">Désactivé par défaut. Aucun fichier, contenu ni information personnelle n'est envoyé.<InlineUIContainer BaselineAlignment="Center"><local:InfoTip Text="Refuser ne retire aucune fonction. Ce qui peut partir : les erreurs (sans chemin ni nom de fichier) ; le nom et l'éditeur des logiciels installés, avec leur catégorie et vos corrections ; les groupes d'applications et les mots-clés qui désignent un logiciel installé ; pour un document renommé, seulement son type (facture, billet…) et si le nom proposé vous a convenu ; pour un dossier créé ou ajouté, seulement les noms courants (« Jeux », « Factures ») et les types de fichiers qu'il contient ; le raccourci clavier choisi. Jamais : un nom de fichier, le contenu d'un document, un nom de dossier, de catégorie ou de groupe que vous avez inventé, votre nom ou celui du PC. Dans le doute, rien n'est envoyé. Le bouton « Voir ce qui serait envoyé » montre tout."/></InlineUIContainer></TextBlock>
+                                    <TextBlock Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap" Margin="30,6,0,0"><Run Text="{local:Tr Settings.OffDefaultNoFiles}"/><InlineUIContainer BaselineAlignment="Center"><local:InfoTip Text="{local:Tr Settings.SayingNoDoesnT}"/></InlineUIContainer></TextBlock>
                                     <TextBlock x:Name="FeedbackStatus" Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap" Margin="30,6,0,0"/>
                                     <WrapPanel Margin="30,12,0,0">
-                                        <Button Style="{StaticResource BaseButton}" Content="Voir ce qui serait envoyé" Click="FeedbackView_Click" Margin="0,0,10,0"/>
-                                        <Button x:Name="FeedbackSendButton" Style="{StaticResource BaseButton}" Content="Envoyer maintenant" Click="FeedbackSend_Click" Margin="0,0,10,0"/>
-                                        <Button Style="{StaticResource BaseButton}" Content="Tout effacer" Click="FeedbackClear_Click"/>
+                                        <Button Style="{StaticResource BaseButton}" Content="{local:Tr Settings.SeeWhatWouldSent}" Click="FeedbackView_Click" Margin="0,0,10,0"/>
+                                        <Button x:Name="FeedbackSendButton" Style="{StaticResource BaseButton}" Content="{local:Tr Settings.SendNow}" Click="FeedbackSend_Click" Margin="0,0,10,0"/>
+                                        <Button Style="{StaticResource BaseButton}" Content="{local:Tr Settings.EraseEverything}" Click="FeedbackClear_Click"/>
                                     </WrapPanel>
                                 </StackPanel>
                             </Border>
@@ -1331,29 +1342,29 @@
                             <Border.Effect><DropShadowEffect BlurRadius="40" ShadowDepth="6" Opacity="0.5"/></Border.Effect>
                             <StackPanel>
                                 <Grid>
-                                    <TextBlock x:Name="ThemeEditorTitle" Text="Modifier la catégorie" Style="{StaticResource SectionTitle}" FontSize="20"/>
+                                    <TextBlock x:Name="ThemeEditorTitle" Text="{local:Tr CategoryEditor.EditCategory}" Style="{StaticResource SectionTitle}" FontSize="20"/>
                                     <Button Style="{StaticResource IconButton}" Content="&#xE8BB;" HorizontalAlignment="Right" Click="CancelTheme_Click"/>
                                 </Grid>
-                                <TextBlock Text="NOM" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold" Margin="0,18,0,6"/>
-                                <TextBox x:Name="ThemeNameBox" Style="{StaticResource SearchBox}" Tag="Nom de la catégorie"/>
-                                <TextBlock Text="COULEUR" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold" Margin="0,16,0,6"/>
+                                <TextBlock Text="{local:Tr CategoryEditor.Name}" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold" Margin="0,18,0,6"/>
+                                <TextBox x:Name="ThemeNameBox" Style="{StaticResource SearchBox}" Tag="{local:Tr CategoryEditor.NamePlaceholder}"/>
+                                <TextBlock Text="{local:Tr CategoryEditor.Color}" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold" Margin="0,16,0,6"/>
                                 <WrapPanel x:Name="ThemeColors"/>
-                                <TextBlock Text="SYMBOLE" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold" Margin="0,12,0,6"/>
+                                <TextBlock Text="{local:Tr CategoryEditor.Symbol}" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold" Margin="0,12,0,6"/>
                                 <WrapPanel x:Name="ThemeGlyphs"/>
-                                <TextBlock Text="MOTS-CLÉS (un par ligne : nom d'application, éditeur, dossier…)" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold" Margin="0,12,0,6"/>
-                                <TextBox x:Name="ThemeKeywordsBox" AutomationProperties.Name="Mots-clés de la catégorie, un par ligne" Height="190" AcceptsReturn="True" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto"
+                                <TextBlock Text="{local:Tr CategoryEditor.KeywordsOnePerLine}" Foreground="{StaticResource Text2}" FontSize="11" FontWeight="SemiBold" Margin="0,12,0,6"/>
+                                <TextBox x:Name="ThemeKeywordsBox" AutomationProperties.Name="{local:Tr CategoryEditor.CategoryKeywordsOnePer}" Height="190" AcceptsReturn="True" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto"
                                          Background="#0E0E13" Foreground="{StaticResource Text}" CaretBrush="{StaticResource Text}" BorderBrush="{StaticResource Line}"
                                          Padding="10" FontSize="13"/>
                                 <Grid Margin="0,18,0,0">
                                     <Button x:Name="DeleteThemeButton" Style="{StaticResource BaseButton}" HorizontalAlignment="Left" Click="DeleteTheme_Click">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="&#xE74D;" Style="{StaticResource Glyph}" FontSize="13"/>
-                                            <TextBlock Text="Supprimer cette catégorie" Margin="8,0,0,0"/>
+                                            <TextBlock Text="{local:Tr CategoryEditor.DeleteCategory}" Margin="8,0,0,0"/>
                                         </StackPanel>
                                     </Button>
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                        <Button Style="{StaticResource BaseButton}" Content="Annuler" Click="CancelTheme_Click" Margin="0,0,10,0"/>
-                                        <Button Style="{StaticResource AccentButton}" Content="Enregistrer" Click="SaveTheme_Click"/>
+                                        <Button Style="{StaticResource BaseButton}" Content="{local:Tr CategoryEditor.Cancel}" Click="CancelTheme_Click" Margin="0,0,10,0"/>
+                                        <Button Style="{StaticResource AccentButton}" Content="{local:Tr CategoryEditor.Save}" Click="SaveTheme_Click"/>
                                     </StackPanel>
                                 </Grid>
                             </StackPanel>
@@ -1368,12 +1379,12 @@
                             <StackPanel>
                                 <Grid>
                                     <StackPanel>
-                                        <TextBlock Text="Trier les applications" Style="{StaticResource SectionTitle}" FontSize="20"/>
-                                        <TextBlock Text="Choisissez une catégorie (clic ou numéro) : l'application est classée, puis la suivante s'affiche." Style="{StaticResource Subtle}" Margin="0,4,0,0"/>
+                                        <TextBlock Text="{local:Tr Sorter.SortApps}" Style="{StaticResource SectionTitle}" FontSize="20"/>
+                                        <TextBlock Text="{local:Tr Sorter.ChooseCategoryClickNumber}" Style="{StaticResource Subtle}" Margin="0,4,0,0"/>
                                     </StackPanel>
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
                                         <TextBlock x:Name="SorterProgress" Style="{StaticResource Subtle}" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                                        <Button Style="{StaticResource IconButton}" Content="&#xE8BB;" Click="CloseSorter_Click" ToolTip="Terminer (Échap)"/>
+                                        <Button Style="{StaticResource IconButton}" Content="&#xE8BB;" Click="CloseSorter_Click" ToolTip="{local:Tr Sorter.FinishEsc}"/>
                                     </StackPanel>
                                 </Grid>
                                 <ProgressBar x:Name="SorterBar" Height="4" Margin="0,14,0,20" Foreground="{StaticResource Accent}" Background="{StaticResource Surface2}" BorderThickness="0"/>
@@ -1403,14 +1414,14 @@
                                     <Button x:Name="SorterBackButton" Style="{StaticResource BaseButton}" HorizontalAlignment="Left" Click="SorterBack_Click">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="&#xE72B;" Style="{StaticResource Glyph}" FontSize="13"/>
-                                            <TextBlock Text="Précédent" Margin="8,0,0,0"/>
+                                            <TextBlock Text="{local:Tr Sorter.Previous}" Margin="8,0,0,0"/>
                                         </StackPanel>
                                     </Button>
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                        <Button Style="{StaticResource BaseButton}" Click="SorterSkip_Click" ToolTip="Touche Espace">
+                                        <Button Style="{StaticResource BaseButton}" Click="SorterSkip_Click" ToolTip="{local:Tr Sorter.SpaceKey}">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock x:Name="SorterSkipGlyph" Text="&#xE893;" Style="{StaticResource Glyph}" FontSize="13"/>
-                                                <TextBlock x:Name="SorterSkipText" Text="Laisser dans Autres" Margin="8,0,0,0"/>
+                                                <TextBlock x:Name="SorterSkipText" Text="{local:Tr Sorter.LeaveOther}" Margin="8,0,0,0"/>
                                             </StackPanel>
                                         </Button>
                                     </StackPanel>
@@ -1427,12 +1438,12 @@
                             <StackPanel>
                                 <Grid>
                                     <StackPanel>
-                                        <TextBlock Text="Ranger les éléments un par un" Style="{StaticResource SectionTitle}" FontSize="20"/>
-                                        <TextBlock Text="Choisissez un dossier (clic ou numéro) : le fichier est rangé, puis le suivant s'affiche." Style="{StaticResource Subtle}" Margin="0,4,0,0"/>
+                                        <TextBlock Text="{local:Tr DocSorter.TidyUpItemsOne}" Style="{StaticResource SectionTitle}" FontSize="20"/>
+                                        <TextBlock Text="{local:Tr DocSorter.ChooseFolderClickNumber}" Style="{StaticResource Subtle}" Margin="0,4,0,0"/>
                                     </StackPanel>
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
                                         <TextBlock x:Name="DocSorterProgress" Style="{StaticResource Subtle}" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                                        <Button Style="{StaticResource IconButton}" Content="&#xE8BB;" Click="DocSorterClose_Click" ToolTip="Terminer (Échap)"/>
+                                        <Button Style="{StaticResource IconButton}" Content="&#xE8BB;" Click="DocSorterClose_Click" ToolTip="{local:Tr DocSorter.FinishEsc}"/>
                                     </StackPanel>
                                 </Grid>
                                 <ProgressBar x:Name="DocSorterBar" Height="4" Margin="0,14,0,20" Foreground="{StaticResource Accent}" Background="{StaticResource Surface2}" BorderThickness="0"/>
@@ -1450,10 +1461,10 @@
                                         <TextBlock x:Name="DocSorterInfo" Style="{StaticResource Subtle}" FontSize="12" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
                                         <TextBlock x:Name="DocSorterSuggest" Foreground="{StaticResource Accent}" FontSize="12.5" Margin="0,4,0,0"/>
                                     </StackPanel>
-                                    <Button Grid.Column="2" Style="{StaticResource BaseButton}" Click="DocSorterOpen_Click" VerticalAlignment="Center" ToolTip="Ouvrir le fichier pour l'identifier (touche O)">
+                                    <Button Grid.Column="2" Style="{StaticResource BaseButton}" Click="DocSorterOpen_Click" VerticalAlignment="Center" ToolTip="{local:Tr DocSorter.OpenFileIdentifyO}">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="&#xE8A7;" Style="{StaticResource Glyph}" FontSize="13"/>
-                                            <TextBlock Text="Ouvrir" Margin="8,0,0,0"/>
+                                            <TextBlock Text="{local:Tr DocSorter.Open}" Margin="8,0,0,0"/>
                                         </StackPanel>
                                     </Button>
                                 </Grid>
@@ -1461,35 +1472,35 @@
                                     <WrapPanel x:Name="DocSorterTargets"/>
                                 </ScrollViewer>
                                 <Grid Margin="0,8,0,0">
-                                    <Button x:Name="DocSorterBackButton" Style="{StaticResource BaseButton}" HorizontalAlignment="Left" Click="DocSorterBack_Click" ToolTip="Retour arrière">
+                                    <Button x:Name="DocSorterBackButton" Style="{StaticResource BaseButton}" HorizontalAlignment="Left" Click="DocSorterBack_Click" ToolTip="{local:Tr DocSorter.Backspace}">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="&#xE72B;" Style="{StaticResource Glyph}" FontSize="13"/>
-                                            <TextBlock Text="Annuler la dernière action" Margin="8,0,0,0"/>
+                                            <TextBlock Text="{local:Tr DocSorter.UndoLastAction}" Margin="8,0,0,0"/>
                                         </StackPanel>
                                     </Button>
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                        <Button Style="{StaticResource BaseButton}" Click="DocSorterNewFolder_Click" Margin="0,0,10,0" ToolTip="Touche N">
+                                        <Button Style="{StaticResource BaseButton}" Click="DocSorterNewFolder_Click" Margin="0,0,10,0" ToolTip="{local:Tr DocSorter.NKey}">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="&#xE8F4;" Style="{StaticResource Glyph}" FontSize="13"/>
-                                                <TextBlock Text="Nouveau dossier…" Margin="8,0,0,0"/>
+                                                <TextBlock Text="{local:Tr DocSorter.NewFolder}" Margin="8,0,0,0"/>
                                             </StackPanel>
                                         </Button>
-                                        <Button Style="{StaticResource BaseButton}" Click="DocSorterRecycle_Click" Margin="0,0,10,0" ToolTip="Envoyer à la Corbeille (touche Suppr), récupérable ensuite">
+                                        <Button Style="{StaticResource BaseButton}" Click="DocSorterRecycle_Click" Margin="0,0,10,0" ToolTip="{local:Tr DocSorter.SendRecycleBinDelete}">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="&#xE74D;" Style="{StaticResource Glyph}" FontSize="13"/>
-                                                <TextBlock Text="Corbeille" Margin="8,0,0,0"/>
+                                                <TextBlock Text="{local:Tr DocSorter.RecycleBin}" Margin="8,0,0,0"/>
                                             </StackPanel>
                                         </Button>
-                                        <Button Style="{StaticResource BaseButton}" Click="DocSorterKeep_Click" Margin="0,0,10,0" ToolTip="Ne plus proposer ce fichier (touche G)">
+                                        <Button Style="{StaticResource BaseButton}" Click="DocSorterKeep_Click" Margin="0,0,10,0" ToolTip="{local:Tr DocSorter.DonTOfferFile}">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="&#xE718;" Style="{StaticResource Glyph}" FontSize="13"/>
-                                                <TextBlock Text="Garder sur le bureau" Margin="8,0,0,0"/>
+                                                <TextBlock Text="{local:Tr DocSorter.KeepDesktop}" Margin="8,0,0,0"/>
                                             </StackPanel>
                                         </Button>
-                                        <Button Style="{StaticResource BaseButton}" Click="DocSorterLater_Click" ToolTip="Touche Espace">
+                                        <Button Style="{StaticResource BaseButton}" Click="DocSorterLater_Click" ToolTip="{local:Tr DocSorter.SpaceKey}">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="&#xE893;" Style="{StaticResource Glyph}" FontSize="13"/>
-                                                <TextBlock Text="Plus tard" Margin="8,0,0,0"/>
+                                                <TextBlock Text="{local:Tr DocSorter.Later}" Margin="8,0,0,0"/>
                                             </StackPanel>
                                         </Button>
                                     </StackPanel>
@@ -1513,11 +1524,11 @@
                                 </Grid.RowDefinitions>
                                 <Grid>
                                     <StackPanel>
-                                        <TextBlock x:Name="ManagerTitle" Text="Gérer les applications" Style="{StaticResource SectionTitle}" FontSize="20"/>
-                                        <TextBlock Text="Chaque application est désinstallée par son propre programme. Centre PC ne supprime aucun fichier lui-même."
+                                        <TextBlock x:Name="ManagerTitle" Text="{local:Tr Manager.ManageApps}" Style="{StaticResource SectionTitle}" FontSize="20"/>
+                                        <TextBlock Text="{local:Tr Manager.EachAppUninstalledOwn}"
                                                    Style="{StaticResource Subtle}" Margin="0,4,0,0" TextWrapping="Wrap"/>
                                     </StackPanel>
-                                    <Button Style="{StaticResource IconButton}" Content="&#xE8BB;" Click="CloseManager_Click" ToolTip="Fermer (Échap)"
+                                    <Button Style="{StaticResource IconButton}" Content="&#xE8BB;" Click="CloseManager_Click" ToolTip="{local:Tr Manager.CloseEsc}"
                                             HorizontalAlignment="Right" VerticalAlignment="Top"/>
                                 </Grid>
                                 <Grid Grid.Row="1" Margin="0,18,0,12">
@@ -1527,18 +1538,18 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Orientation="Horizontal">
                                         <RadioButton x:Name="ManagerObsoleteChip" Style="{StaticResource Chip}" Checked="ManagerFilter_Changed">
-                                            <TextBlock x:Name="ManagerObsoleteText" Text="Obsolètes"/>
+                                            <TextBlock x:Name="ManagerObsoleteText" Text="{local:Tr Manager.Outdated}"/>
                                         </RadioButton>
                                         <RadioButton x:Name="ManagerAllChip" Style="{StaticResource Chip}" Checked="ManagerFilter_Changed">
-                                            <TextBlock x:Name="ManagerAllText" Text="Toutes"/>
+                                            <TextBlock x:Name="ManagerAllText" Text="{local:Tr Manager.All}"/>
                                         </RadioButton>
                                     </StackPanel>
-                                    <TextBox x:Name="ManagerSearch" Grid.Column="1" Width="300" Style="{StaticResource SearchBox}" Tag="Rechercher une application"
+                                    <TextBox x:Name="ManagerSearch" Grid.Column="1" Width="300" Style="{StaticResource SearchBox}" Tag="{local:Tr Common.SearchApp}"
                                              TextChanged="ManagerSearch_TextChanged"/>
                                 </Grid>
                                 <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
                                     <StackPanel>
-                                        <ItemsControl x:Name="ManagerList" AutomationProperties.Name="Applications installées">
+                                        <ItemsControl x:Name="ManagerList" AutomationProperties.Name="{local:Tr Manager.InstalledApps}">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
                                                     <Border Background="{StaticResource Surface2}" CornerRadius="12" Padding="14,10" Margin="0,0,0,8">
@@ -1561,7 +1572,7 @@
                                                                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14"/>
                                                                     <Border Background="#33F59E0B" CornerRadius="6" Padding="7,1" Margin="10,0,0,0" VerticalAlignment="Center"
                                                                             Visibility="{Binding App.IsObsolete, Converter={StaticResource BoolToVis}}">
-                                                                        <TextBlock Text="Obsolète" Foreground="#F59E0B" FontSize="11" FontWeight="SemiBold"/>
+                                                                        <TextBlock Text="{local:Tr Manager.Outdated2}" Foreground="#F59E0B" FontSize="11" FontWeight="SemiBold"/>
                                                                     </Border>
                                                                 </StackPanel>
                                                                 <TextBlock Text="{Binding Detail}" Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"/>
@@ -1580,7 +1591,7 @@
                                 </ScrollViewer>
                                 <Grid Grid.Row="3" Margin="0,14,0,0">
                                     <TextBlock x:Name="ManagerFooter" Style="{StaticResource Subtle}" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,220,0"/>
-                                    <Button Style="{StaticResource BaseButton}" Content="Applications installées de Windows" Click="ManagerWindowsSettings_Click"
+                                    <Button Style="{StaticResource BaseButton}" Content="{local:Tr Manager.WindowsInstalledApps}" Click="ManagerWindowsSettings_Click"
                                             HorizontalAlignment="Right"/>
                                 </Grid>
                             </Grid>
@@ -1604,7 +1615,7 @@
                                         <TextBlock x:Name="DocPlanOverlayTitle" Style="{StaticResource SectionTitle}" FontSize="20"/>
                                         <TextBlock x:Name="DocPlanOverlayText" Style="{StaticResource Subtle}" Margin="0,4,0,0" TextWrapping="Wrap"/>
                                     </StackPanel>
-                                    <Button Style="{StaticResource IconButton}" Content="&#xE8BB;" Click="DocPlanClose_Click" ToolTip="Fermer (Échap)"
+                                    <Button Style="{StaticResource IconButton}" Content="&#xE8BB;" Click="DocPlanClose_Click" ToolTip="{local:Tr DocPlan.CloseEsc}"
                                             HorizontalAlignment="Right" VerticalAlignment="Top"/>
                                 </Grid>
                                 <Border Grid.Row="1" Background="#1A10B981" BorderBrush="#3310B981" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,14,0,6" HorizontalAlignment="Left">
@@ -1648,7 +1659,7 @@
                             <!-- Rendu réel des documents (gestionnaire d'aperçu de Windows) et des textes -->
                             <Border x:Name="DocZoomHostBox" Margin="48,40,48,12" Visibility="Collapsed" Background="White"/>
                             <Border x:Name="DocZoomTextBox" Margin="48,40,48,12" Visibility="Collapsed" Background="{StaticResource Surface2}" CornerRadius="10">
-                                <TextBox x:Name="DocZoomText" AutomationProperties.Name="Aperçu du fichier" IsReadOnly="True" FontFamily="Cascadia Mono, Consolas" FontSize="13" Background="Transparent" BorderThickness="0"
+                                <TextBox x:Name="DocZoomText" AutomationProperties.Name="{local:Tr DocPlan.FilePreview}" IsReadOnly="True" FontFamily="Cascadia Mono, Consolas" FontSize="13" Background="Transparent" BorderThickness="0"
                                          Foreground="{StaticResource Text}" Padding="16" Cursor="IBeam" TextWrapping="NoWrap"
                                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
                             </Border>
@@ -1660,11 +1671,11 @@
                                     <Button Style="{StaticResource BaseButton}" Click="DocZoomClose_Click" Padding="14,5" Cursor="Hand">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="&#xE72B;" Style="{StaticResource Glyph}" FontSize="12"/>
-                                            <TextBlock Text="Revenir" Margin="8,0,0,0"/>
+                                            <TextBlock Text="{local:Tr DocPlan.Back}" Margin="8,0,0,0"/>
                                         </StackPanel>
                                     </Button>
                                     <TextBlock Style="{StaticResource Subtle}" FontSize="12" VerticalAlignment="Center" Margin="12,0,0,0"
-                                               Text="Échap : revenir · Flèches haut et bas : élément précédent ou suivant"/>
+                                               Text="{local:Tr DocPlan.EscBackUpDown}"/>
                                 </StackPanel>
                             </StackPanel>
                         </Grid>
@@ -1685,7 +1696,7 @@
                                     <Button Style="{StaticResource BaseButton}" HorizontalAlignment="Right" Click="DeviceTestClose_Click" Padding="14,6">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="&#xE8BB;" Style="{StaticResource Glyph}" FontSize="11"/>
-                                            <TextBlock Text="Terminer" Margin="8,0,0,0"/>
+                                            <TextBlock Text="{local:Tr DeviceTest.Finish}" Margin="8,0,0,0"/>
                                         </StackPanel>
                                     </Button>
                                 </Grid>
@@ -1706,8 +1717,8 @@
                                 <TextBox x:Name="PromptBox" Style="{StaticResource SearchBox}" Tag="Nom" KeyDown="PromptBox_KeyDown"/>
                                 <TextBlock x:Name="PromptError" Foreground="IndianRed" FontSize="12" Margin="0,6,0,0" Visibility="Collapsed" TextWrapping="Wrap"/>
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
-                                    <Button Style="{StaticResource BaseButton}" Content="Annuler" Click="PromptCancel_Click" Margin="0,0,10,0"/>
-                                    <Button Style="{StaticResource AccentButton}" Content="Valider" Click="PromptOk_Click"/>
+                                    <Button Style="{StaticResource BaseButton}" Content="{local:Tr Prompt.Cancel}" Click="PromptCancel_Click" Margin="0,0,10,0"/>
+                                    <Button Style="{StaticResource AccentButton}" Content="{local:Tr Prompt.Ok}" Click="PromptOk_Click"/>
                                 </StackPanel>
                             </StackPanel>
                         </Border>
@@ -1727,54 +1738,54 @@
                         <Border Width="56" Height="56" CornerRadius="16" Background="{StaticResource AccentGradient}" HorizontalAlignment="Left">
                             <Image Source="app.ico" Width="34" Height="34"/>
                         </Border>
-                        <TextBlock x:Name="WelcomeTitle" Text="Bienvenue dans Centre PC" FontFamily="{StaticResource DisplayFont}" FontSize="28" FontWeight="SemiBold" Margin="0,18,0,4"/>
-                        <TextBlock x:Name="WelcomeSubtitle" Text="Votre PC Windows, en un seul endroit. Gratuit et libre." Style="{StaticResource Subtle}" FontSize="14" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="WelcomeTitle" Text="{local:Tr Welcome.Intro.Title}" FontFamily="{StaticResource DisplayFont}" FontSize="28" FontWeight="SemiBold" Margin="0,18,0,4"/>
+                        <TextBlock x:Name="WelcomeSubtitle" Text="{local:Tr Welcome.Intro.Subtitle}" Style="{StaticResource Subtle}" FontSize="14" TextWrapping="Wrap"/>
                         <UniformGrid x:Name="WelcomeCards" Columns="3" Margin="-6,22,-6,0">
                             <Border Style="{StaticResource Card}" Margin="6">
                                 <StackPanel>
                                     <TextBlock Text="&#xE71D;" Style="{StaticResource Glyph}" FontSize="22" HorizontalAlignment="Left" Foreground="#8B7CFF"/>
-                                    <TextBlock Text="Vos applications" FontWeight="SemiBold" FontSize="15" Margin="0,10,0,4"/>
-                                    <TextBlock TextWrapping="Wrap" Style="{StaticResource Subtle}" FontSize="13" Text="Classées par thème automatiquement. Tapez un nom pour lancer une application, ou utilisez le lanceur au clavier."/>
+                                    <TextBlock Text="{local:Tr Welcome.Card.Apps.Title}" FontWeight="SemiBold" FontSize="15" Margin="0,10,0,4"/>
+                                    <TextBlock TextWrapping="Wrap" Style="{StaticResource Subtle}" FontSize="13" Text="{local:Tr Welcome.Card.Apps.Text}"/>
                                 </StackPanel>
                             </Border>
                             <Border Style="{StaticResource Card}" Margin="6">
                                 <StackPanel>
                                     <TextBlock Text="&#xE7F4;" Style="{StaticResource Glyph}" FontSize="22" HorizontalAlignment="Left" Foreground="#3B82F6"/>
-                                    <TextBlock Text="Votre bureau" FontWeight="SemiBold" FontSize="15" Margin="0,10,0,4"/>
-                                    <TextBlock TextWrapping="Wrap" Style="{StaticResource Subtle}" FontSize="13" Text="Rangé en un clic, sans rien supprimer. Tout se remet comme avant à tout moment."/>
+                                    <TextBlock Text="{local:Tr Welcome.Card.Desktop.Title}" FontWeight="SemiBold" FontSize="15" Margin="0,10,0,4"/>
+                                    <TextBlock TextWrapping="Wrap" Style="{StaticResource Subtle}" FontSize="13" Text="{local:Tr Welcome.Card.Desktop.Text}"/>
                                 </StackPanel>
                             </Border>
                             <Border Style="{StaticResource Card}" Margin="6">
                                 <StackPanel>
                                     <TextBlock Text="&#xE8B7;" Style="{StaticResource Glyph}" FontSize="22" HorizontalAlignment="Left" Foreground="#F59E0B"/>
-                                    <TextBlock Text="Vos documents" FontWeight="SemiBold" FontSize="15" Margin="0,10,0,4"/>
-                                    <TextBlock TextWrapping="Wrap" Style="{StaticResource Subtle}" FontSize="13" Text="Un plan de rangement pour Documents, Images, Musique et Vidéos, avec des noms de fichiers proposés."/>
+                                    <TextBlock Text="{local:Tr Welcome.Card.Documents.Title}" FontWeight="SemiBold" FontSize="15" Margin="0,10,0,4"/>
+                                    <TextBlock TextWrapping="Wrap" Style="{StaticResource Subtle}" FontSize="13" Text="{local:Tr Welcome.Card.Documents.Text}"/>
                                 </StackPanel>
                             </Border>
                             <Border Style="{StaticResource Card}" Margin="6">
                                 <StackPanel>
                                     <TextBlock Text="&#xE895;" Style="{StaticResource Glyph}" FontSize="22" HorizontalAlignment="Left" Foreground="#10B981"/>
-                                    <TextBlock Text="Les mises à jour" FontWeight="SemiBold" FontSize="15" Margin="0,10,0,4"/>
-                                    <TextBlock TextWrapping="Wrap" Style="{StaticResource Subtle}" FontSize="13" Text="Applications, Windows et pilotes vérifiés pour vous, puis installés en un clic."/>
+                                    <TextBlock Text="{local:Tr Welcome.Card.Updates.Title}" FontWeight="SemiBold" FontSize="15" Margin="0,10,0,4"/>
+                                    <TextBlock TextWrapping="Wrap" Style="{StaticResource Subtle}" FontSize="13" Text="{local:Tr Welcome.Card.Updates.Text}"/>
                                 </StackPanel>
                             </Border>
                             <Border Style="{StaticResource Card}" Margin="6">
                                 <StackPanel>
                                     <TextBlock Text="&#xE772;" Style="{StaticResource Glyph}" FontSize="22" HorizontalAlignment="Left" Foreground="#EC4899"/>
-                                    <TextBlock Text="Vos périphériques" FontWeight="SemiBold" FontSize="15" Margin="0,10,0,4"/>
-                                    <TextBlock TextWrapping="Wrap" Style="{StaticResource Subtle}" FontSize="13" Text="Clavier, souris, son, écrans et disques contrôlés en direct, avec des corrections réversibles."/>
+                                    <TextBlock Text="{local:Tr Welcome.Card.Devices.Title}" FontWeight="SemiBold" FontSize="15" Margin="0,10,0,4"/>
+                                    <TextBlock TextWrapping="Wrap" Style="{StaticResource Subtle}" FontSize="13" Text="{local:Tr Welcome.Card.Devices.Text}"/>
                                 </StackPanel>
                             </Border>
                             <Border Style="{StaticResource Card}" Margin="6">
                                 <StackPanel>
                                     <TextBlock Text="&#xE9D9;" Style="{StaticResource Glyph}" FontSize="22" HorizontalAlignment="Left" Foreground="#06B6D4"/>
-                                    <TextBlock Text="Le bilan du PC" FontWeight="SemiBold" FontSize="15" Margin="0,10,0,4"/>
-                                    <TextBlock TextWrapping="Wrap" Style="{StaticResource Subtle}" FontSize="13" Text="Santé, performances et températures, avec un rapport à garder ou à transmettre."/>
+                                    <TextBlock Text="{local:Tr Welcome.Card.Checkup.Title}" FontWeight="SemiBold" FontSize="15" Margin="0,10,0,4"/>
+                                    <TextBlock TextWrapping="Wrap" Style="{StaticResource Subtle}" FontSize="13" Text="{local:Tr Welcome.Card.Checkup.Text}"/>
                                 </StackPanel>
                             </Border>
                         </UniformGrid>
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,24,0,0">
-                            <Button x:Name="WelcomeNextButton" Style="{StaticResource AccentButton}" Content="Continuer" Padding="28,12" Click="WelcomeNext_Click"/>
+                            <Button x:Name="WelcomeNextButton" Style="{StaticResource AccentButton}" Content="{local:Tr Common.Continue}" Padding="28,12" Click="WelcomeNext_Click"/>
                         </StackPanel>
                     </StackPanel>
 
@@ -1784,24 +1795,24 @@
                             <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
                         <StackPanel>
-                            <TextBlock x:Name="TermsTitle" Text="Conditions d'utilisation" FontFamily="{StaticResource DisplayFont}" FontSize="26" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="TermsTitle" Text="{local:Tr Welcome.Terms.Title}" FontFamily="{StaticResource DisplayFont}" FontSize="26" FontWeight="SemiBold"/>
                             <TextBlock x:Name="TermsSubtitle" Style="{StaticResource Subtle}" FontSize="14" TextWrapping="Wrap" Margin="0,4,0,0"
-                                       Text="Lisez-les jusqu'en bas pour pouvoir les accepter. La confidentialité en fait partie (section 6)."/>
+                                       Text="{local:Tr Welcome.Terms.Subtitle}"/>
                         </StackPanel>
                         <!-- Conditions modifiées : ce qui change -->
                         <StackPanel x:Name="WelcomeChanges" Grid.Row="1" Visibility="Collapsed" Margin="0,16,0,0"/>
                         <Border Grid.Row="2" Background="{StaticResource Surface2}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="12" Margin="0,16,0,0">
                             <ScrollViewer x:Name="TermsScroll" MaxHeight="430" VerticalScrollBarVisibility="Auto" Focusable="True" Padding="22,16,14,16"
-                                          ScrollChanged="TermsScroll_ScrollChanged" AutomationProperties.Name="Texte des conditions d'utilisation et de la confidentialité">
+                                          ScrollChanged="TermsScroll_ScrollChanged" AutomationProperties.Name="{local:Tr Welcome.Terms.ScrollName}">
                                 <StackPanel x:Name="TermsDoc" Margin="0,0,8,0"/>
                             </ScrollViewer>
                         </Border>
                         <Grid Grid.Row="3" Margin="0,18,0,0">
                             <TextBlock x:Name="TermsHint" Style="{StaticResource Subtle}" FontSize="12.5" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,380,0"
-                                       Text="Faites défiler le texte jusqu'en bas pour pouvoir accepter."/>
+                                       Text="{local:Tr Welcome.Terms.HintScroll}"/>
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                <Button x:Name="WelcomeDeclineButton" Style="{StaticResource BaseButton}" Content="Refuser et quitter" Padding="20,12" Margin="0,0,10,0" Click="TermsDecline_Click"/>
-                                <Button x:Name="WelcomeAcceptButton" Style="{StaticResource AccentButton}" Content="Accepter et continuer" Padding="28,12" IsEnabled="False" Click="Welcome_Click"/>
+                                <Button x:Name="WelcomeDeclineButton" Style="{StaticResource BaseButton}" Content="{local:Tr Welcome.Terms.Decline}" Padding="20,12" Margin="0,0,10,0" Click="TermsDecline_Click"/>
+                                <Button x:Name="WelcomeAcceptButton" Style="{StaticResource AccentButton}" Content="{local:Tr Welcome.Terms.Accept}" Padding="28,12" IsEnabled="False" Click="Welcome_Click"/>
                             </StackPanel>
                         </Grid>
                     </Grid>
@@ -1812,8 +1823,8 @@
                     <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                     <ScrollViewer x:Name="WelcomeSetupScroll" VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel>
-                        <TextBlock Text="Réglez Centre PC en 30 secondes" FontFamily="{StaticResource DisplayFont}" FontSize="26" FontWeight="SemiBold"/>
-                        <TextBlock Text="Nos réglages recommandés. Tout reste modifiable à tout moment dans Réglages." Style="{StaticResource Subtle}" FontSize="14" Margin="0,4,0,0"/>
+                        <TextBlock Text="{local:Tr Setup.Title}" FontFamily="{StaticResource DisplayFont}" FontSize="26" FontWeight="SemiBold"/>
+                        <TextBlock Text="{local:Tr Setup.Subtitle}" Style="{StaticResource Subtle}" FontSize="14" Margin="0,4,0,0"/>
 
                         <!-- 1. Raccourci du lanceur -->
                         <Border Style="{StaticResource Card}" Margin="0,22,0,0">
@@ -1824,8 +1835,8 @@
                                 </Border>
                                 <StackPanel Grid.Column="1" Margin="16,0,0,0">
                                     <CheckBox x:Name="SetupLauncher" IsChecked="True" FontWeight="SemiBold" FontSize="15" Checked="SetupLauncher_Changed" Unchecked="SetupLauncher_Changed"
-                                              Content="Ouvrir mes applications d'un raccourci clavier"/>
-                                    <TextBlock Style="{StaticResource Subtle}" FontSize="13" TextWrapping="Wrap" Margin="0,4,0,0">Appuyez sur ce raccourci, tapez le nom d'une application, puis Entrée pour l'ouvrir.<InlineUIContainer BaselineAlignment="Center"><local:InfoTip Text="Fonctionne depuis n'importe quelle fenêtre. Une petite icône reste près de l'horloge ; pour arrêter Centre PC : clic droit sur l'icône, puis Quitter."/></InlineUIContainer></TextBlock>
+                                              Content="{local:Tr Setup.Launcher.Label}"/>
+                                    <TextBlock Style="{StaticResource Subtle}" FontSize="13" TextWrapping="Wrap" Margin="0,4,0,0"><Run Text="{local:Tr Setup.Launcher.Text}"/><InlineUIContainer BaselineAlignment="Center"><local:InfoTip Text="{local:Tr Setup.Launcher.Info}"/></InlineUIContainer></TextBlock>
                                     <WrapPanel x:Name="SetupKeys" Margin="0,10,0,0"/>
                                     <TextBlock x:Name="SetupKeysNote" Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
                                 </StackPanel>
@@ -1840,8 +1851,8 @@
                                     <TextBlock Text="&#xE7E8;" Style="{StaticResource Glyph}" FontSize="16"/>
                                 </Border>
                                 <StackPanel Grid.Column="1" Margin="16,0,0,0">
-                                    <CheckBox x:Name="SetupStartup" IsChecked="True" FontWeight="SemiBold" FontSize="15" Content="Démarrer avec Windows, en arrière-plan"/>
-                                    <TextBlock Style="{StaticResource Subtle}" FontSize="13" TextWrapping="Wrap" Margin="0,4,0,0">Le raccourci fonctionne dès l'ouverture de session.<InlineUIContainer BaselineAlignment="Center"><local:InfoTip Text="Aucune fenêtre ne s'ouvre au démarrage : seule l'icône près de l'horloge apparaît, et les mises à jour sont surveillées."/></InlineUIContainer></TextBlock>
+                                    <CheckBox x:Name="SetupStartup" IsChecked="True" FontWeight="SemiBold" FontSize="15" Content="{local:Tr Setup.Startup.Label}"/>
+                                    <TextBlock Style="{StaticResource Subtle}" FontSize="13" TextWrapping="Wrap" Margin="0,4,0,0"><Run Text="{local:Tr Setup.Startup.Text}"/><InlineUIContainer BaselineAlignment="Center"><local:InfoTip Text="{local:Tr Setup.Startup.Info}"/></InlineUIContainer></TextBlock>
                                 </StackPanel>
                             </Grid>
                         </Border>
@@ -1854,17 +1865,17 @@
                                     <TextBlock Text="&#xE774;" Style="{StaticResource Glyph}" FontSize="16"/>
                                 </Border>
                                 <StackPanel Grid.Column="1" Margin="16,0,0,0">
-                                    <TextBlock Text="Identifier en ligne les applications inconnues" FontWeight="SemiBold" FontSize="15"/>
-                                    <TextBlock Style="{StaticResource Subtle}" FontSize="13" TextWrapping="Wrap" Margin="0,4,0,0">Seul le nom d'une application que Centre PC ne connaît pas est cherché dans des catalogues publics. Sinon, le classement se fait sur votre PC.<InlineUIContainer BaselineAlignment="Center"><local:InfoTip Text="Catalogues consultés : winget, Flathub, Steam, Google Play, Wikidata, GitHub, et le site de l'application. Comme toute connexion, ils voient votre adresse IP. Jamais cherchés : un nom de personne, un document, un script personnel, une application liée à la santé, à la religion ou à la vie privée."/></InlineUIContainer></TextBlock>
+                                    <TextBlock Text="{local:Tr Setup.Online.Title}" FontWeight="SemiBold" FontSize="15"/>
+                                    <TextBlock Style="{StaticResource Subtle}" FontSize="13" TextWrapping="Wrap" Margin="0,4,0,0"><Run Text="{local:Tr Setup.Online.Text}"/><InlineUIContainer BaselineAlignment="Center"><local:InfoTip Text="{local:Tr Setup.Online.Info}"/></InlineUIContainer></TextBlock>
                                     <WrapPanel Margin="0,12,0,0">
                                         <RadioButton x:Name="SetupOnlineYes" Style="{StaticResource Chip}" GroupName="setuponline" Checked="SetupFeedback_Checked">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="&#xE73E;" Style="{StaticResource Glyph}" FontSize="12"/>
-                                                <TextBlock Text="Oui, chercher en ligne" Margin="8,0,0,0"/>
+                                                <TextBlock Text="{local:Tr Setup.Online.Yes}" Margin="8,0,0,0"/>
                                             </StackPanel>
                                         </RadioButton>
                                         <RadioButton x:Name="SetupOnlineNo" Style="{StaticResource Chip}" GroupName="setuponline" Checked="SetupFeedback_Checked">
-                                            <TextBlock Text="Non, seulement sur mon PC"/>
+                                            <TextBlock Text="{local:Tr Setup.Online.No}"/>
                                         </RadioButton>
                                     </WrapPanel>
                                 </StackPanel>
@@ -1879,17 +1890,17 @@
                                     <TextBlock Text="&#xE8E1;" Style="{StaticResource Glyph}" FontSize="16"/>
                                 </Border>
                                 <StackPanel Grid.Column="1" Margin="16,0,0,0">
-                                    <TextBlock Text="Aider à améliorer Centre PC" FontWeight="SemiBold" FontSize="15"/>
-                                    <TextBlock Style="{StaticResource Subtle}" FontSize="13" TextWrapping="Wrap" Margin="0,4,0,0">Vos corrections et les erreurs rencontrées améliorent Centre PC pour tout le monde. Anonyme, rien de personnel.<InlineUIContainer BaselineAlignment="Center"><local:InfoTip Text="Partagé : les catégories que vous corrigez, le type des documents renommés, les noms de dossiers courants, les erreurs (sans chemin ni nom). Jamais un nom de fichier, le contenu d'un document ni un nom de personne. Le bouton « Voir ce qui serait envoyé » de Réglages montre tout avant l'envoi."/></InlineUIContainer> <Hyperlink Click="Privacy_Click" Foreground="{StaticResource Accent}">Confidentialité</Hyperlink></TextBlock>
+                                    <TextBlock Text="{local:Tr Setup.Feedback.Title}" FontWeight="SemiBold" FontSize="15"/>
+                                    <TextBlock Style="{StaticResource Subtle}" FontSize="13" TextWrapping="Wrap" Margin="0,4,0,0"><Run Text="{local:Tr Setup.Feedback.Text}"/><InlineUIContainer BaselineAlignment="Center"><local:InfoTip Text="{local:Tr Setup.Feedback.Info}"/></InlineUIContainer><Run Text=" "/><Hyperlink Click="Privacy_Click" Foreground="{StaticResource Accent}"><Run Text="{local:Tr Setup.Feedback.Privacy}"/></Hyperlink></TextBlock>
                                     <WrapPanel Margin="0,12,0,0">
                                         <RadioButton x:Name="SetupFeedbackYes" Style="{StaticResource Chip}" GroupName="setupfeedback" Checked="SetupFeedback_Checked">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="&#xE73E;" Style="{StaticResource Glyph}" FontSize="12"/>
-                                                <TextBlock Text="Oui, j'aide avec des retours anonymes" Margin="8,0,0,0"/>
+                                                <TextBlock Text="{local:Tr Setup.Feedback.Yes}" Margin="8,0,0,0"/>
                                             </StackPanel>
                                         </RadioButton>
                                         <RadioButton x:Name="SetupFeedbackNo" Style="{StaticResource Chip}" GroupName="setupfeedback" Checked="SetupFeedback_Checked">
-                                            <TextBlock Text="Non merci"/>
+                                            <TextBlock Text="{local:Tr Setup.Feedback.No}"/>
                                         </RadioButton>
                                     </WrapPanel>
                                 </StackPanel>
@@ -1899,8 +1910,8 @@
                     </ScrollViewer>
                         <Grid Grid.Row="1" Margin="0,18,0,0">
                             <TextBlock x:Name="SetupHint" Style="{StaticResource Subtle}" FontSize="12.5" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,180,0"
-                                       Text="Répondez aux deux questions : refuser ne retire aucune fonction."/>
-                            <Button x:Name="SetupDoneButton" Style="{StaticResource AccentButton}" Content="Terminer" HorizontalAlignment="Right" Padding="32,12"
+                                       Text="{local:Tr Setup.Hint.Both}"/>
+                            <Button x:Name="SetupDoneButton" Style="{StaticResource AccentButton}" Content="{local:Tr Setup.Done}" HorizontalAlignment="Right" Padding="32,12"
                                     IsEnabled="False" Click="SetupDone_Click"/>
                         </Grid>
                     </Grid>
@@ -1916,21 +1927,21 @@
                 <Grid>
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                     <StackPanel>
-                        <TextBlock Text="Conditions d'utilisation" FontFamily="{StaticResource DisplayFont}" FontSize="26" FontWeight="SemiBold"/>
+                        <TextBlock Text="{local:Tr TermsViewer.TermsUse}" FontFamily="{StaticResource DisplayFont}" FontSize="26" FontWeight="SemiBold"/>
                         <TextBlock x:Name="TermsViewerSubtitle" Style="{StaticResource Subtle}" FontSize="13.5" TextWrapping="Wrap" Margin="0,4,0,0"/>
                         <WrapPanel Margin="0,12,0,0">
-                            <RadioButton x:Name="TermsTabConditions" Style="{StaticResource Chip}" GroupName="termstabs" Content="Conditions" Tag="conditions" Checked="TermsTab_Checked"/>
-                            <RadioButton x:Name="TermsTabPrivacy" Style="{StaticResource Chip}" GroupName="termstabs" Content="Confidentialité" Tag="confidentialite" Checked="TermsTab_Checked"/>
-                            <RadioButton x:Name="TermsTabPro" Style="{StaticResource Chip}" GroupName="termstabs" Content="Usage professionnel" Tag="pro" Checked="TermsTab_Checked"/>
+                            <RadioButton x:Name="TermsTabConditions" Style="{StaticResource Chip}" GroupName="termstabs" Content="{local:Tr TermsViewer.Terms}" Tag="conditions" Checked="TermsTab_Checked"/>
+                            <RadioButton x:Name="TermsTabPrivacy" Style="{StaticResource Chip}" GroupName="termstabs" Content="{local:Tr TermsViewer.Privacy}" Tag="confidentialite" Checked="TermsTab_Checked"/>
+                            <RadioButton x:Name="TermsTabPro" Style="{StaticResource Chip}" GroupName="termstabs" Content="{local:Tr TermsViewer.ProfessionalUse}" Tag="pro" Checked="TermsTab_Checked"/>
                         </WrapPanel>
                     </StackPanel>
                     <Border Grid.Row="1" Background="{StaticResource Surface2}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="12" Margin="0,6,0,0">
                         <ScrollViewer x:Name="TermsViewerScroll" MaxHeight="480" VerticalScrollBarVisibility="Auto" Focusable="True" Padding="22,16,14,16"
-                                      AutomationProperties.Name="Texte des conditions d'utilisation">
+                                      AutomationProperties.Name="{local:Tr TermsViewer.TextTermsUse}">
                             <StackPanel x:Name="TermsViewerDoc" Margin="0,0,8,0"/>
                         </ScrollViewer>
                     </Border>
-                    <Button Grid.Row="2" Style="{StaticResource AccentButton}" Content="Fermer" HorizontalAlignment="Right" Padding="28,12" Margin="0,18,0,0" Click="TermsViewerClose_Click"/>
+                    <Button Grid.Row="2" Style="{StaticResource AccentButton}" Content="{local:Tr TermsViewer.Close}" HorizontalAlignment="Right" Padding="28,12" Margin="0,18,0,0" Click="TermsViewerClose_Click"/>
                 </Grid>
             </Border>
         </Grid>
@@ -1946,10 +1957,10 @@
                             <TextBlock Text="&#xE945;" Style="{StaticResource Glyph}" FontSize="22" Foreground="White"/>
                         </Border>
                         <Border Background="#2D2560" CornerRadius="8" Padding="8,2" Margin="14,0,0,0" VerticalAlignment="Center">
-                            <TextBlock x:Name="QuickOfferBadge" Text="Nouveau" FontSize="12" FontWeight="SemiBold" Foreground="#B9AAFF"/>
+                            <TextBlock x:Name="QuickOfferBadge" Text="{local:Tr QuickOffer.New}" FontSize="12" FontWeight="SemiBold" Foreground="#B9AAFF"/>
                         </Border>
                     </StackPanel>
-                    <TextBlock x:Name="QuickOfferTitle" Text="Centre PC, toujours à portée de main" FontFamily="{StaticResource DisplayFont}" FontSize="24" FontWeight="SemiBold" Margin="0,16,0,6" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="QuickOfferTitle" Text="{local:Tr QuickOffer.CentrePcAlwaysHand}" FontFamily="{StaticResource DisplayFont}" FontSize="24" FontWeight="SemiBold" Margin="0,16,0,6" TextWrapping="Wrap"/>
                     <TextBlock x:Name="QuickOfferText" Style="{StaticResource Subtle}" FontSize="14" TextWrapping="Wrap"/>
 
                     <!-- 1. Le lanceur, d'un raccourci -->
@@ -1959,9 +1970,9 @@
                             <TextBlock Text="&#xE721;" Style="{StaticResource Glyph}" FontSize="15"/>
                         </Border>
                         <StackPanel Grid.Column="1" Margin="14,0,0,0">
-                            <TextBlock Text="Le lanceur, d'un simple raccourci" FontWeight="SemiBold" FontSize="15"/>
+                            <TextBlock Text="{local:Tr QuickOffer.LauncherSimpleShortcut}" FontWeight="SemiBold" FontSize="15"/>
                             <TextBlock Style="{StaticResource Subtle}" FontSize="13" TextWrapping="Wrap" Margin="0,2,0,0"
-                                       Text="Depuis n'importe où : tapez quelques lettres, Entrée, l'application s'ouvre et le lanceur disparaît."/>
+                                       Text="{local:Tr QuickOffer.AnywhereTypeFewLetters}"/>
                             <WrapPanel x:Name="QuickOfferKeys" Margin="0,10,0,0"/>
                         </StackPanel>
                     </Grid>
@@ -1973,9 +1984,9 @@
                             <TextBlock Text="&#xE7B3;" Style="{StaticResource Glyph}" FontSize="15"/>
                         </Border>
                         <StackPanel Grid.Column="1" Margin="14,0,0,0">
-                            <TextBlock Text="Discret, jamais envahissant" FontWeight="SemiBold" FontSize="15"/>
+                            <TextBlock Text="{local:Tr QuickOffer.DiscreetNeverWay}" FontWeight="SemiBold" FontSize="15"/>
                             <TextBlock Style="{StaticResource Subtle}" FontSize="13" TextWrapping="Wrap" Margin="0,2,0,0"
-                                       Text="Une petite icône près de l'horloge, aucune fenêtre à gérer. Pour arrêter Centre PC : clic droit sur l'icône, puis Quitter."/>
+                                       Text="{local:Tr QuickOffer.SmallIconNotificationArea}"/>
                         </StackPanel>
                     </Grid>
 
@@ -1986,16 +1997,16 @@
                             <TextBlock Text="&#xE7E8;" Style="{StaticResource Glyph}" FontSize="15"/>
                         </Border>
                         <StackPanel Grid.Column="1" Margin="14,0,0,0">
-                            <CheckBox x:Name="QuickOfferStartup" IsChecked="True" FontWeight="SemiBold" FontSize="15" Content="Prêt dès l'allumage du PC"/>
+                            <CheckBox x:Name="QuickOfferStartup" IsChecked="True" FontWeight="SemiBold" FontSize="15" Content="{local:Tr QuickOffer.ReadySoonPcStarts}"/>
                             <TextBlock Style="{StaticResource Subtle}" FontSize="13" TextWrapping="Wrap" Margin="0,2,0,0"
-                                       Text="Centre PC démarre avec Windows, sans fenêtre. Le raccourci fonctionne aussitôt."/>
+                                       Text="{local:Tr QuickOffer.CentrePcStartsWindows}"/>
                         </StackPanel>
                     </Grid>
 
-                    <TextBlock Style="{StaticResource Subtle}" FontSize="12" Margin="0,20,0,0" Text="Modifiable à tout moment dans Réglages, Accès rapide."/>
+                    <TextBlock Style="{StaticResource Subtle}" FontSize="12" Margin="0,20,0,0" Text="{local:Tr QuickOffer.ChangeAnyTimeSettings}"/>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
-                        <Button x:Name="QuickOfferNoButton" Style="{StaticResource BaseButton}" Content="Non merci" Click="QuickOfferNo_Click" Padding="20,10" Margin="0,0,10,0"/>
-                        <Button x:Name="QuickOfferYesButton" Style="{StaticResource AccentButton}" Content="Activer" Click="QuickOfferYes_Click" Padding="22,10"/>
+                        <Button x:Name="QuickOfferNoButton" Style="{StaticResource BaseButton}" Content="{local:Tr QuickOffer.NoThanks}" Click="QuickOfferNo_Click" Padding="20,10" Margin="0,0,10,0"/>
+                        <Button x:Name="QuickOfferYesButton" Style="{StaticResource AccentButton}" Content="{local:Tr QuickOffer.Turn}" Click="QuickOfferYes_Click" Padding="22,10"/>
                     </StackPanel>
                 </StackPanel>
             </Border>
@@ -2010,15 +2021,15 @@
                     <Border Width="48" Height="48" CornerRadius="14" Background="{StaticResource AccentGradient}" HorizontalAlignment="Left">
                         <TextBlock Text="&#xE896;" Style="{StaticResource Glyph}" FontSize="20" Foreground="White"/>
                     </Border>
-                    <TextBlock x:Name="AppUpdateTitle" Text="Une nouvelle version est disponible" FontFamily="{StaticResource DisplayFont}" FontSize="22"
+                    <TextBlock x:Name="AppUpdateTitle" Text="{local:Tr AppUpdate.NewVersionAvailable}" FontFamily="{StaticResource DisplayFont}" FontSize="22"
                                FontWeight="SemiBold" Margin="0,16,0,4"/>
                     <TextBlock x:Name="AppUpdateSubtitle" Style="{StaticResource Subtle}" FontSize="13.5"/>
                     <TextBlock x:Name="AppUpdateNotes" Style="{StaticResource Subtle}" TextWrapping="Wrap" MaxHeight="160" Margin="0,14,0,0"/>
                     <ProgressBar x:Name="AppUpdateProgress" Height="4" Margin="0,18,0,0" Visibility="Collapsed" Maximum="1"
                                  Foreground="{StaticResource Accent}" Background="{StaticResource Surface2}" BorderThickness="0"/>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0">
-                        <Button x:Name="AppUpdateLaterButton" Style="{StaticResource BaseButton}" Content="Plus tard" Click="AppUpdateLater_Click" Margin="0,0,10,0"/>
-                        <Button x:Name="AppUpdateNowButton" Style="{StaticResource AccentButton}" Content="Mettre à jour maintenant" Click="AppUpdateNow_Click" Padding="20,11"/>
+                        <Button x:Name="AppUpdateLaterButton" Style="{StaticResource BaseButton}" Content="{local:Tr AppUpdate.Later}" Click="AppUpdateLater_Click" Margin="0,0,10,0"/>
+                        <Button x:Name="AppUpdateNowButton" Style="{StaticResource AccentButton}" Content="{local:Tr AppUpdate.UpdateNow}" Click="AppUpdateNow_Click" Padding="20,11"/>
                     </StackPanel>
                 </StackPanel>
             </Border>

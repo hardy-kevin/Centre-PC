@@ -43,12 +43,12 @@ public partial class MainWindow
     }
 
     // ------------------------------------------------------------------ explication de départ (lecteur d'écran)
-    private const string NavGuideText =
-        "Bienvenue dans Centre PC. L'application est rangée en niveaux : le menu, puis les catégories et parties de chaque page, puis leurs éléments. " +
-        "Les flèches, ou Tab, passent d'un élément à l'autre dans le niveau ; Majuscule Tab revient en arrière. " +
-        "Entrée entre dans le niveau suivant ou active l'élément. Échap revient au niveau précédent. " +
-        "Contrôle et un chiffre de 1 à 6 ouvrent une page. La souris lit l'élément survolé sans l'ouvrir. " +
-        "Pour réécouter cette explication : Réglages, Accessibilité.";
+    private static string NavGuideText =>
+        Loc.T("KeyboardNav.WelcomeCentrePcApp") +
+        Loc.T("KeyboardNav.ArrowsTabMoveOne") +
+        Loc.T("KeyboardNav.EnterGoesIntoNext") +
+        Loc.T("KeyboardNav.ControlNumber16") +
+        Loc.T("KeyboardNav.HearExplanationAgainSettings");
 
     private bool _navGuideGiven, _navGuidePlaying;
     private DateTime _readerCheckedAt;
@@ -553,17 +553,17 @@ public partial class MainWindow
         int pos = siblings.IndexOf(node) + 1;
         var cursor = CurrentCursor == _cursorA ? _cursorB : _cursorA;
         cursor.Section = node.Element;
-        string text = node.Text.Length > 0 ? node.Text : "Partie";
+        string text = node.Text.Length > 0 ? node.Text : Loc.T("KeyboardNav.Section");
         if (node.Category)
         {
-            cursor.Kind = "catégorie";
-            cursor.Label = $"Catégorie {text}, {pos} sur {siblings.Count}, {node.Children.Count} partie{(node.Children.Count > 1 ? "s" : "")}";
+            cursor.Kind = Loc.T("KeyboardNav.KindCategory");
+            cursor.Label = Loc.F("KeyboardNav.CategoryLabel", text, pos, siblings.Count, Loc.Plural("KeyboardNav.Sections", node.Children.Count));
         }
         else
         {
             int items = Items(node.Element).Count;
-            cursor.Kind = "partie";
-            cursor.Label = $"Partie {text}, {pos} sur {siblings.Count}" + (items > 0 ? $", {items} élément{(items > 1 ? "s" : "")}" : "");
+            cursor.Kind = Loc.T("KeyboardNav.KindSection");
+            cursor.Label = Loc.F("KeyboardNav.SectionLabel", text, pos, siblings.Count) + (items > 0 ? ", " + Loc.Plural("Common.Items", items) : "");
         }
         node.Element.BringIntoView();
         MarkSection(node.Marks);
@@ -624,7 +624,7 @@ public sealed class SectionCursor : FrameworkElement
     public FrameworkElement Section { get; set; }
     public string Label { get; set; } = "";
     /// <summary>Type annoncé par le lecteur d'écran : « catégorie » ou « partie ».</summary>
-    public string Kind { get; set; } = "partie";
+    public string Kind { get; set; } = Loc.T("KeyboardNav.KindPart");
     public string Help { get => AutomationProperties.GetHelpText(this); set => AutomationProperties.SetHelpText(this, value ?? ""); }
 
     public SectionCursor()

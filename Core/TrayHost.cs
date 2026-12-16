@@ -88,7 +88,7 @@ public sealed class TrayHost : IDisposable
     private NOTIFYICONDATA Data() => new()
     {
         cbSize = Marshal.SizeOf<NOTIFYICONDATA>(), hWnd = Handle, uID = 1, uCallbackMessage = WM_APP_TRAY, hIcon = _icon,
-        szTip = "Centre PC · vos applications", szInfo = "", szInfoTitle = ""
+        szTip = Loc.T("Tray.Tip"), szInfo = "", szInfoTitle = ""
     };
 
     private IntPtr Hook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -110,10 +110,10 @@ public sealed class TrayHost : IDisposable
         var menu = CreatePopupMenu();
         try
         {
-            AppendMenu(menu, 0, 1, "Ouvrir le lanceur" + (_hotkeyLabel != null ? "\t" + _hotkeyLabel : ""));
-            AppendMenu(menu, 0, 2, "Ouvrir Centre PC");
+            AppendMenu(menu, 0, 1, Loc.T("Tray.OpenLauncher") + (_hotkeyLabel != null ? "\t" + _hotkeyLabel : ""));
+            AppendMenu(menu, 0, 2, Loc.T("Tray.OpenCentrePc"));
             AppendMenu(menu, 0x800, 0, null);   // MF_SEPARATOR
-            AppendMenu(menu, 0, 3, "Quitter Centre PC");
+            AppendMenu(menu, 0, 3, Loc.T("Tray.Quit"));
             SetMenuDefaultItem(menu, 1, 0);
             GetCursorPos(out var pt);
             SetForegroundWindow(Handle);        // sinon le menu ne se referme pas en cliquant ailleurs

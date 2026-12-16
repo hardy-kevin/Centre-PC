@@ -28,8 +28,8 @@ public static class SelfInstall
 
         var installed = File.Exists(InstalledExe);
         var msg = installed
-            ? "Une version de Centre PC est déjà installée sur ce PC.\n\nLa remplacer par celle-ci ?\n\n(Non = lancer cette copie sans l'installer)"
-            : "Installer Centre PC sur ce PC ?\n\nCentre PC sera ajouté au menu Démarrer, au bureau et aux « Applications installées » de Windows.\n\n(Non = lancer sans installer)";
+            ? Loc.T("SelfInstall.VersionCentrePcAlready")
+            : Loc.T("SelfInstall.InstallCentrePcPc");
         var r = MessageBox.Show(msg, "Centre PC", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
         if (r == MessageBoxResult.Cancel) return false;
         if (r == MessageBoxResult.No) return true;
@@ -49,7 +49,7 @@ public static class SelfInstall
         }
         catch (Exception ex)
         {
-            MessageBox.Show("Installation impossible : " + ex.Message + "\n\nCentre PC va démarrer sans être installé.", "Centre PC",
+            MessageBox.Show(Loc.T("SelfInstall.CouldnTInstall") + ex.Message + Loc.T("SelfInstall.CentrePcWillStart"), "Centre PC",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             return true;
         }
@@ -64,7 +64,7 @@ public static class SelfInstall
             dynamic l = wsh.CreateShortcut(Path.Combine(dir, "Centre PC.lnk"));
             l.TargetPath = InstalledExe;
             l.WorkingDirectory = InstallDir;
-            l.Description = "Applications, bureau et mises à jour";
+            l.Description = Loc.T("SelfInstall.AppsDesktopUpdates");
             l.Save();
         }
     }
@@ -92,7 +92,7 @@ public static class SelfInstall
     /// <summary>Désinstallation : remet le bureau, les icônes et les flèches comme avant, puis supprime l'application.</summary>
     public static void Uninstall()
     {
-        if (MessageBox.Show("Désinstaller Centre PC ?\n\nLes icônes rangées seront remises sur le bureau et les icônes d'origine restaurées.",
+        if (MessageBox.Show(Loc.T("SelfInstall.UninstallCentrePcPut"),
                 "Centre PC", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
 
         Settings.Load();
@@ -123,7 +123,7 @@ public static class SelfInstall
             try { File.Delete(Path.Combine(dir, "Centre PC.lnk")); } catch { }
         try { Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, false); } catch { }
 
-        bool keepData = MessageBox.Show("Conserver vos réglages (catégories personnalisées, favoris) en vue d'une réinstallation de Centre PC ?",
+        bool keepData = MessageBox.Show(Loc.T("SelfInstall.KeepSettingsCustomCategories"),
             "Centre PC", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
 
         // Sécurité : si des éléments n'ont pas pu revenir sur le bureau, on ne supprime pas le dossier de rangement
@@ -131,8 +131,8 @@ public static class SelfInstall
         try { storeNotEmpty = Directory.Exists(Settings.StoreDir) && Directory.EnumerateFileSystemEntries(Settings.StoreDir).Any(); } catch { }
         if (!keepData && storeNotEmpty) keepData = true;
 
-        MessageBox.Show("Centre PC a été désinstallé." + (storeNotEmpty
-                ? $"\n\nCertains éléments n'ont pas pu revenir sur le bureau : ils sont conservés dans\n{Settings.StoreDir}"
+        MessageBox.Show(Loc.T("SelfInstall.CentrePcWasUninstalled") + (storeNotEmpty
+                ? Loc.F("SelfInstall.SomeItemsCouldnT", Settings.StoreDir)
                 : ""), "Centre PC", MessageBoxButton.OK, MessageBoxImage.Information);
 
         // 4) Suppression des fichiers une fois l'application fermée

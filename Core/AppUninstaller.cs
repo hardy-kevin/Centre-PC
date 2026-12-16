@@ -41,9 +41,9 @@ public class UninstallPlan
     public string Label => Kind switch
     {
         UninstallKind.Program => Entry?.DisplayName,
-        UninstallKind.Store => "Application du Microsoft Store",
-        UninstallKind.Steam => "Jeu Steam",
-        UninstallKind.WindowsFeature => "Fonctionnalité facultative de Windows",
+        UninstallKind.Store => Loc.T("Uninstaller.MicrosoftStoreApp"),
+        UninstallKind.Steam => Loc.T("Uninstaller.SteamGame"),
+        UninstallKind.WindowsFeature => Loc.T("Uninstaller.OptionalWindowsFeature"),
         _ => Reason
     };
 }
@@ -252,17 +252,17 @@ public static class AppUninstaller
     // ------------------------------------------------------------------ plan
     public static UninstallPlan Plan(AppItem a, List<ArpEntry> installed)
     {
-        if (a == null) return new UninstallPlan { Reason = "Application introuvable" };
+        if (a == null) return new UninstallPlan { Reason = Loc.T("Uninstaller.AppNotFound") };
         // Application hébergée : c'est l'émulateur ou le navigateur qui la désinstalle
-        if (AppKinds.AndroidPackage(a.Target) != null) return new UninstallPlan { Reason = "Application Android : à désinstaller depuis l'émulateur" };
-        if (AppKinds.IsWebApp(a.Target)) return new UninstallPlan { Reason = "Application web : à désinstaller depuis le navigateur" };
+        if (AppKinds.AndroidPackage(a.Target) != null) return new UninstallPlan { Reason = Loc.T("Uninstaller.AndroidAppUninstallEmulator") };
+        if (AppKinds.IsWebApp(a.Target)) return new UninstallPlan { Reason = Loc.T("Uninstaller.WebAppUninstallBrowser") };
         var aumid = a.Aumid ?? "";
         // Application du Store : « Famille!Appli »
         if (aumid.Contains('!') && !aumid.StartsWith("{"))
         {
             var family = aumid.Substring(0, aumid.IndexOf('!'));
             if (family.StartsWith("Microsoft.Windows.", StringComparison.OrdinalIgnoreCase) && !family.Contains('_'))
-                return new UninstallPlan { Reason = "Intégrée à Windows" };
+                return new UninstallPlan { Reason = Loc.T("Uninstaller.BuiltIntoWindows") };
             return new UninstallPlan { Kind = UninstallKind.Store, PackageFamily = family };
         }
         // Jeu Steam : « steam://rungameid/1091500 » → entrée « Steam App 1091500 »
@@ -270,7 +270,7 @@ public static class AppUninstaller
         if (steam.Success)
         {
             var e = installed.FirstOrDefault(x => x.KeyName.Equals("Steam App " + steam.Groups[1].Value, StringComparison.OrdinalIgnoreCase));
-            return e != null ? new UninstallPlan { Kind = UninstallKind.Steam, Entry = e } : new UninstallPlan { Reason = "Jeu Steam : à désinstaller depuis Steam" };
+            return e != null ? new UninstallPlan { Kind = UninstallKind.Steam, Entry = e } : new UninstallPlan { Reason = Loc.T("Uninstaller.SteamGameUninstallSteam") };
         }
         var exe = a.FilePath != null && a.FilePath.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) ? Shortcuts.GetTargetPath(a.FilePath)
                 : AppScanner.ResolveAppsFolderPath(aumid) ?? a.Target;
@@ -281,12 +281,12 @@ public static class AppUninstaller
             // Certains outils de Windows sont des « fonctionnalités facultatives » : Windows permet de les retirer
             return OptionalFeatures.TryGetValue(Path.GetFileName(full), out var cap)
                 ? new UninstallPlan { Kind = UninstallKind.WindowsFeature, Capability = cap }
-                : new UninstallPlan { Reason = "Intégrée à Windows" };
+                : new UninstallPlan { Reason = Loc.T("Uninstaller.BuiltIntoWindows") };
         }
-        if (aumid.StartsWith("Microsoft.Windows.", StringComparison.OrdinalIgnoreCase)) return new UninstallPlan { Reason = "Intégrée à Windows" };
+        if (aumid.StartsWith("Microsoft.Windows.", StringComparison.OrdinalIgnoreCase)) return new UninstallPlan { Reason = Loc.T("Uninstaller.BuiltIntoWindows") };
         var match = Match(installed, full, a.Name);
         return match != null ? new UninstallPlan { Kind = UninstallKind.Program, Entry = match }
-                             : new UninstallPlan { Reason = "Programme de désinstallation introuvable" };
+                             : new UninstallPlan { Reason = Loc.T("Uninstaller.UninstallerNotFound") };
     }
 
     /// <summary>
@@ -310,7 +310,7 @@ public static class AppUninstaller
     /// </summary>
     public static async Task<string> RunAsync(UninstallPlan plan, CancellationToken ct = default)
     {
-        if (Settings.ReadOnly) return "Centre PC est en lecture seule.";
+        if (Settings.ReadOnly) return Loc.T("Uninstaller.CentrePcReadOnly");
         switch (plan.Kind)
         {
             case UninstallKind.Store:
@@ -322,8 +322,8 @@ public static class AppUninstaller
                 var encoded = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(ps));
                 var (_, err, code) = await Updates.RunAsync("powershell.exe", "-NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand " + encoded);
                 Log.Info($"Désinstallation {plan.PackageFamily} : code {code} {err?.Trim()}");
-                if (code == 3) return "Windows ne permet pas de désinstaller cette application.";
-                return code == 0 ? null : "La désinstallation a échoué. Vous pouvez la faire depuis les Paramètres de Windows.";
+                if (code == 3) return Loc.T("Uninstaller.WindowsDoesnTAllow");
+                return code == 0 ? null : Loc.T("Uninstaller.UninstallFailedDoWindows");
             }
             case UninstallKind.Steam:
                 try { Process.Start(new ProcessStartInfo("steam://uninstall/" + plan.Entry.KeyName.Substring("Steam App ".Length)) { UseShellExecute = true }); }
@@ -332,17 +332,17 @@ public static class AppUninstaller
             case UninstallKind.Program:
             {
                 var (exe, args) = ParseCommand(plan.Entry.UninstallString, plan.Entry.KeyName);
-                if (exe == null) return "Programme de désinstallation introuvable.";
+                if (exe == null) return Loc.T("Uninstaller.UninstallerNotFound2");
                 Log.Info($"Désinstallation de {plan.Entry.DisplayName} : {exe} {args}");
                 try { Process.Start(new ProcessStartInfo(exe, args) { UseShellExecute = true }); }
                 catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 740)
                 {
                     try { Process.Start(new ProcessStartInfo(exe, args) { UseShellExecute = true, Verb = "runas" }); }
-                    catch (System.ComponentModel.Win32Exception ex2) when (ex2.NativeErrorCode == 1223) { return "Autorisation refusée."; }
-                    catch (Exception ex2) { Log.Error("Désinstallation " + plan.Entry.DisplayName, ex2); return "Le programme de désinstallation n'a pas pu être lancé."; }
+                    catch (System.ComponentModel.Win32Exception ex2) when (ex2.NativeErrorCode == 1223) { return Loc.T("Uninstaller.PermissionDenied"); }
+                    catch (Exception ex2) { Log.Error("Désinstallation " + plan.Entry.DisplayName, ex2); return Loc.T("Uninstall.CouldNotStart"); }
                 }
-                catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223) { return "Autorisation refusée."; }
-                catch (Exception ex) { Log.Error("Désinstallation " + plan.Entry.DisplayName, ex); return "Le programme de désinstallation n'a pas pu être lancé."; }
+                catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223) { return Loc.T("Uninstaller.PermissionDenied"); }
+                catch (Exception ex) { Log.Error("Désinstallation " + plan.Entry.DisplayName, ex); return Loc.T("Uninstall.CouldNotStart"); }
                 return await WaitGoneAsync(plan.Entry, ct);
             }
             case UninstallKind.WindowsFeature:
@@ -358,13 +358,13 @@ public static class AppUninstaller
                     { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden });
                     await p.WaitForExitAsync(ct);
                     Log.Info($"Retrait de la fonctionnalité {plan.Capability} : code {p.ExitCode}");
-                    return p.ExitCode == 0 ? null : "Windows n'a pas pu retirer cette fonctionnalité. Essayez depuis Paramètres › Système › Fonctionnalités facultatives.";
+                    return p.ExitCode == 0 ? null : Loc.T("Uninstaller.WindowsCouldnTRemove");
                 }
-                catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223) { return "Autorisation refusée."; }
-                catch (Exception ex) { Log.Error("Retrait de " + plan.Capability, ex); return "Le retrait n'a pas pu être lancé."; }
+                catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223) { return Loc.T("Uninstaller.PermissionDenied"); }
+                catch (Exception ex) { Log.Error("Retrait de " + plan.Capability, ex); return Loc.T("Uninstall.RemovalCouldNotStart"); }
             }
             default:
-                return plan.Reason ?? "Cette application ne peut pas être désinstallée ici.";
+                return plan.Reason ?? Loc.T("Uninstaller.AppTUninstalledHere");
         }
     }
 
@@ -377,7 +377,7 @@ public static class AppUninstaller
             try { await Task.Delay(2000, ct); } catch (TaskCanceledException) { break; }
             if (!StillInstalled(e)) return null;
         }
-        return "La désinstallation n'est pas terminée (annulée ou toujours en cours).";
+        return Loc.T("Uninstaller.UninstallIsnTFinished");
     }
 
     /// <summary>Page « Applications installées » des Paramètres de Windows.</summary>

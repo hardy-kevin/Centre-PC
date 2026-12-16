@@ -247,6 +247,8 @@ public static class OnlineClassifier
     /// <summary>Cherche en ligne le type des applis données. Renvoie le nombre d'applis classées.</summary>
     public static async Task<int> ClassifyAsync(IList<AppItem> apps, IProgress<(int done, int total)> progress, CancellationToken ct = default)
     {
+        // Windows indique un utilisateur de moins de 13 ans : aucune recherche en ligne pendant la session
+        if (!await AgeSignal.OnlineSearchAllowedAsync()) return 0;
         if (_cache == null) Load();
         var todo = apps.Where(a => !AlreadySearched(a.Name) && IsSearchable(a.Name, a.Target)).GroupBy(a => Key(a.Name)).Select(g => g.First()).ToList();
         int done = 0, found = 0;

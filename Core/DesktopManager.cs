@@ -20,6 +20,7 @@ public static class DesktopManager
     /// <summary>Noms des dossiers de thème possibles sur le bureau.</summary>
     public static HashSet<string> ThemeFolderNames =>
         Settings.AllCategoryNames.Append(Settings.FilesCategory)
+            .SelectMany(Settings.NamesInAllLanguages)   // dossier créé dans une autre langue de l'interface
             .Concat(DefaultThemes.Renamed.Keys)   // anciens noms : leur contenu est reclassé puis le dossier retiré
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
@@ -39,7 +40,7 @@ public static class DesktopManager
     private static string DestinationDir(AppItem it)
     {
         if (!FoldersMode) return Settings.StoreDir;
-        var dir = Path.Combine(AppScanner.UserDesktop, it.Theme ?? Settings.Current.DefaultCategory);
+        var dir = Path.Combine(AppScanner.UserDesktop, Settings.DisplayName(it.Theme ?? Settings.Current.DefaultCategory));
         Directory.CreateDirectory(dir);
         return dir;
     }

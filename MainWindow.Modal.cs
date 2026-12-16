@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using CentrePC.Core;
 
 namespace CentrePC;
 
@@ -101,7 +102,7 @@ public partial class MainWindow
         if ((DateTime.UtcNow - _modalHintAt).TotalSeconds > 3)
         {
             _modalHintAt = DateTime.UtcNow;
-            ShowToast("Une fenêtre est ouverte : terminez-la ou fermez-la (Échap) pour revenir au reste de Centre PC.");
+            ShowToast(Loc.T("Modal.WindowOpenFinishClose"));
         }
     }
 }

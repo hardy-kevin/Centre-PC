@@ -165,6 +165,123 @@ public static class DocPlanner
     };
 
 
+    // ------------------------------------------------------------------ textes traduits
+    // Noms de dossiers, descriptions et raisons des règles : écrits en français (identifiants stables, tests) et
+    // affichés, ou créés sur le disque, dans la langue de l'interface.
+    private static readonly Dictionary<string, string> PlanTexts = new()
+    {
+        ["Administratif"] = "DocPlanner.Folder0",
+        ["Identité"] = "DocPlanner.Folder1",
+        ["Impôts"] = "DocPlanner.Folder2",
+        ["Banque"] = "DocPlanner.Folder3",
+        ["Factures"] = "DocPlanner.Folder4",
+        ["Emploi et salaires"] = "DocPlanner.Folder5",
+        ["Logement"] = "DocPlanner.Folder6",
+        ["Santé"] = "DocPlanner.Folder7",
+        ["Véhicule"] = "DocPlanner.Folder8",
+        ["Voyages"] = "DocPlanner.Folder9",
+        ["Assurances"] = "DocPlanner.Folder10",
+        ["Études et formations"] = "DocPlanner.Folder11",
+        ["Livres et BD"] = "DocPlanner.Folder12",
+        ["Modèles 3D"] = "DocPlanner.Folder13",
+        ["Programmation"] = "DocPlanner.Folder14",
+        ["Cartes et traces GPS"] = "DocPlanner.Folder15",
+        ["Polices"] = "DocPlanner.Folder16",
+        ["Captures d'écran"] = "DocPlanner.Folder17",
+        ["Photos"] = "DocPlanner.Folder18",
+        ["Créations IA"] = "DocPlanner.Folder19",
+        ["Fonds d'écran"] = "DocPlanner.Folder20",
+        ["Icônes et logos"] = "DocPlanner.Folder21",
+        ["Numérisations"] = "DocPlanner.Folder22",
+        ["Films et séries"] = "DocPlanner.Folder23",
+        ["Enregistrements de jeu"] = "DocPlanner.Folder24",
+        ["Vidéos personnelles"] = "DocPlanner.Folder25",
+        ["Enregistrements"] = "DocPlanner.Folder26",
+        ["Podcasts"] = "DocPlanner.Folder27",
+        ["Livres audio"] = "DocPlanner.Folder28",
+        ["Programmes d'installation"] = "DocPlanner.Folder29",
+        ["Images disque"] = "DocPlanner.Folder30",
+        ["Archives"] = "DocPlanner.Folder31",
+        ["Torrents"] = "DocPlanner.Folder32",
+        ["Banque et factures"] = "DocPlanner.Folder33",
+        ["Travail"] = "DocPlanner.Folder34",
+        ["Jeux"] = "DocPlanner.Folder35",
+        ["Personnel"] = "DocPlanner.Folder36",
+        ["Pièces d'identité, permis, actes"] = "DocPlanner.Desc0",
+        ["Déclarations et avis d'imposition"] = "DocPlanner.Desc1",
+        ["Relevés, RIB, prêts, épargne"] = "DocPlanner.Desc2",
+        ["Factures, devis, abonnements"] = "DocPlanner.Desc3",
+        ["Fiches de paie, contrats, CV"] = "DocPlanner.Desc4",
+        ["Bail, quittances, assurance habitation"] = "DocPlanner.Desc5",
+        ["Ordonnances, mutuelle, comptes rendus"] = "DocPlanner.Desc6",
+        ["Carte grise, contrôle technique, entretien"] = "DocPlanner.Desc7",
+        ["Billets, réservations, itinéraires"] = "DocPlanner.Desc8",
+        ["Contrats et attestations d'assurance"] = "DocPlanner.Desc9",
+        ["Cours, diplômes, exercices"] = "DocPlanner.Desc10",
+        ["Livres numériques et bandes dessinées"] = "DocPlanner.Desc11",
+        ["Fichiers pour l'impression 3D et la modélisation"] = "DocPlanner.Desc12",
+        ["Scripts et petits projets de code"] = "DocPlanner.Desc13",
+        ["Parcours, randonnées, sorties sportives"] = "DocPlanner.Desc14",
+        ["Polices de caractères"] = "DocPlanner.Desc15",
+        ["Captures d'écran et extraits"] = "DocPlanner.Desc16",
+        ["Photos d'appareil et de téléphone"] = "DocPlanner.Desc17",
+        ["Images générées par une intelligence artificielle"] = "DocPlanner.Desc18",
+        ["Images pour le bureau"] = "DocPlanner.Desc19",
+        ["Icônes, logos, pictogrammes"] = "DocPlanner.Desc20",
+        ["Documents et photos numérisés"] = "DocPlanner.Desc21",
+        ["Films et épisodes"] = "DocPlanner.Desc22",
+        ["Clips et captures de parties"] = "DocPlanner.Desc23",
+        ["Vidéos de téléphone et d'appareil photo"] = "DocPlanner.Desc24",
+        ["Mémos vocaux et enregistrements"] = "DocPlanner.Desc25",
+        ["Émissions et podcasts"] = "DocPlanner.Desc26",
+        ["Musique et fichiers audio"] = "DocPlanner.Desc28",
+        ["Installateurs à garder ou supprimer plus tard"] = "DocPlanner.Desc29",
+        ["Fichiers ISO et images disque"] = "DocPlanner.Desc30",
+        ["Fichiers compressés"] = "DocPlanner.Desc31",
+        ["Fichiers .torrent"] = "DocPlanner.Desc32",
+        ["pièce d'identité"] = "DocPlanner.Why0",
+        ["impôts"] = "DocPlanner.Why1",
+        ["banque"] = "DocPlanner.Why2",
+        ["facture"] = "DocPlanner.Why3",
+        ["emploi"] = "DocPlanner.Why4",
+        ["logement"] = "DocPlanner.Why5",
+        ["santé"] = "DocPlanner.Why6",
+        ["véhicule"] = "DocPlanner.Why7",
+        ["voyage"] = "DocPlanner.Why8",
+        ["assurance"] = "DocPlanner.Why9",
+        ["études"] = "DocPlanner.Why10",
+        ["livre numérique"] = "DocPlanner.Why11",
+        ["fichier 3D"] = "DocPlanner.Why12",
+        ["code"] = "DocPlanner.Why13",
+        ["trace GPS"] = "DocPlanner.Why14",
+        ["police de caractères"] = "DocPlanner.Why15",
+        ["capture d'écran"] = "DocPlanner.Why16",
+        ["photo d'appareil"] = "DocPlanner.Why17",
+        ["image générée par IA"] = "DocPlanner.Why18",
+        ["fond d'écran"] = "DocPlanner.Why19",
+        ["icône"] = "DocPlanner.Why20",
+        ["numérisation"] = "DocPlanner.Why21",
+        ["film ou épisode"] = "DocPlanner.Why22",
+        ["enregistrement de jeu"] = "DocPlanner.Why23",
+        ["vidéo d'appareil"] = "DocPlanner.Why24",
+        ["enregistrement"] = "DocPlanner.Why25",
+        ["podcast"] = "DocPlanner.Why26",
+        ["livre audio"] = "DocPlanner.Why27",
+        ["mémo vocal"] = "DocPlanner.Why28",
+        ["fichier audio"] = "DocPlanner.Why29",
+        ["programme d'installation"] = "DocPlanner.Why30",
+        ["image disque"] = "DocPlanner.Why31",
+        ["fichier compressé"] = "DocPlanner.Why32",
+        ["fichier torrent"] = "DocPlanner.Why33"
+    };
+
+    /// <summary>Texte d'une règle dans la langue de l'interface.</summary>
+    internal static string L(string fr) => fr != null && PlanTexts.TryGetValue(fr, out var key) ? Loc.T(key) : fr;
+
+    /// <summary>Chemin relatif d'une règle (« Administratif\Factures ») dans la langue de l'interface.</summary>
+    internal static string LocalPath(string path) =>
+        string.Join("\\", (path ?? "").Split('\\').Select(L));
+
     // ------------------------------------------------------------------ dossiers des applications
     /// <summary>Dossiers créés par Windows ou des applications à la racine de Documents, Images… : jamais déplacés ni proposés.</summary>
     private static readonly Regex AppFolderNames = Rx(
@@ -258,8 +375,9 @@ public static class DocPlanner
             var p = Path.Combine(root, rel);
             if (!res.Contains(p, StringComparer.OrdinalIgnoreCase)) res.Add(p);
         }
-        foreach (var r in Rules) Add(r.RootKey, r.Path);
-        foreach (var (rootKey, rel) in DocumentLibrary.Starter) Add(rootKey, rel);
+        // Noms français et noms dans la langue de l'interface : les deux peuvent exister sur le disque
+        foreach (var r in Rules) { Add(r.RootKey, r.Path); Add(r.RootKey, LocalPath(r.Path)); }
+        foreach (var (rootKey, rel) in DocumentLibrary.Starter) { Add(rootKey, rel); Add(rootKey, LocalPath(rel)); }
         return res;
     }
 
@@ -407,17 +525,17 @@ public static class DocPlanner
         {
             // Dossier : d'après son nom, sinon d'après la majorité de son contenu
             var byName = Rules.FirstOrDefault(r => r.Name != null && r.Name.IsMatch(name));
-            if (byName != null) return (byName, $"« {byName.Why} » dans le nom");
+            if (byName != null) return (byName, Loc.F("DocPlanner.WhyInName", L(byName.Why)));
             var exts = SafeFilesDeep(path).Select(f => Path.GetExtension(f).ToLowerInvariant()).ToList();
             if (exts.Count == 0) return (null, null);
             var top = Rules.Where(r => r.Name == null).Select(r => (r, n: exts.Count(e => r.Extensions.Contains(e)))).OrderByDescending(x => x.n).First();
-            if (top.n * 2 > exts.Count) return (top.r, $"contient surtout des fichiers de type « {top.r.Why} »");
+            if (top.n * 2 > exts.Count) return (top.r, Loc.F("DocPlanner.WhyMostlyType", L(top.r.Why)));
             return (null, null);
         }
         foreach (var r in Rules.Where(r => r.Name != null))
-            if ((r.Extensions == null || r.Extensions.Contains(ext)) && r.Name.IsMatch(name)) return (r, $"« {r.Why} » d'après le nom");
+            if ((r.Extensions == null || r.Extensions.Contains(ext)) && r.Name.IsMatch(name)) return (r, Loc.F("DocPlanner.WhyFromName", L(r.Why)));
         foreach (var r in Rules.Where(r => r.Name == null))
-            if (r.Extensions.Contains(ext)) return (r, r.Why);
+            if (r.Extensions.Contains(ext)) return (r, L(r.Why));
         return (null, null);
     }
 
@@ -433,7 +551,7 @@ public static class DocPlanner
     /// </summary>
     private static string ExistingFolderFor(Rule rule, List<string> userFolders)
     {
-        var syn = rule.Synonyms.Select(Simple).Append(Simple(Path.GetFileName(rule.Path))).ToHashSet();
+        var syn = rule.Synonyms.Select(Simple).Append(Simple(Path.GetFileName(rule.Path))).Append(Simple(L(Path.GetFileName(rule.Path)))).ToHashSet();
         var root = RootByKey(rule.RootKey)?.Path;
         return userFolders.Where(f => syn.Contains(Simple(Path.GetFileName(f.TrimEnd('\\')))) && IsGeneralDestination(f))
                           .OrderBy(f => root != null && DocumentLibrary.IsUnder(f, root) ? 0 : 1)
@@ -443,7 +561,7 @@ public static class DocPlanner
     /// <summary>Noms de dossiers « thématiques » : un sous-dossier n'est une destination générale que sous l'un d'eux.</summary>
     private static readonly Lazy<HashSet<string>> CategoryNames = new(() =>
     {
-        var set = Rules.SelectMany(r => r.Synonyms.Concat(r.Path.Split('\\'))).Select(Simple).ToHashSet();
+        var set = Rules.SelectMany(r => r.Synonyms.Concat(r.Path.Split('\\')).Concat(LocalPath(r.Path).Split('\\'))).Select(Simple).ToHashSet();
         foreach (var w in new[] { "administratif", "papiers", "documents administratifs", "perso", "personnel", "famille", "travail", "maison", "images", "photos", "documents" })
             set.Add(Simple(w));
         return set;
@@ -525,7 +643,7 @@ public static class DocPlanner
         if (named != null && !sibling && !string.Equals(named, parent, StringComparison.OrdinalIgnoreCase) && !(isFolder && DocumentLibrary.IsUnder(named, path)))
         {
             dest = named;
-            why = $"« {Path.GetFileName(named)} » figure dans le nom";
+            why = Loc.F("DocPlanner.WhyFolderInName", Path.GetFileName(named));
         }
         // 2) Catégorie d'après le nom ou le type ; un dossier existant équivalent est préféré
         if (dest == null)
@@ -534,7 +652,7 @@ public static class DocPlanner
             var root = rule == null ? null : RootByKey(rule.RootKey);
             if (rule != null && root != null && !string.IsNullOrEmpty(root.Path))
             {
-                dest = ExistingFolderFor(rule, userFolders) ?? Path.Combine(root.Path, rule.Path);
+                dest = ExistingFolderFor(rule, userFolders) ?? Path.Combine(root.Path, LocalPath(rule.Path));
                 why = ruleWhy;
             }
         }
@@ -566,7 +684,7 @@ public static class DocPlanner
             .Select(g => new DocFolderPlan
             {
                 Path = g.Key, Label = FriendlyDir(g.Key), Exists = Directory.Exists(g.Key), Items = g.ToList(),
-                Description = Rules.FirstOrDefault(r => r.Path.Length > 0 && g.Key.EndsWith("\\" + r.Path, StringComparison.OrdinalIgnoreCase))?.Description
+                Description = L(Rules.FirstOrDefault(r => r.Path.Length > 0 && (g.Key.EndsWith("\\" + r.Path, StringComparison.OrdinalIgnoreCase) || g.Key.EndsWith("\\" + LocalPath(r.Path), StringComparison.OrdinalIgnoreCase)))?.Description)
             }).ToList();
         return (plan.OrderBy(p => p.Exists ? 0 : 1).ThenBy(p => p.Label, StringComparer.CurrentCultureIgnoreCase).ToList(), manual);
     }
@@ -584,10 +702,10 @@ public static class DocPlanner
             var root = RootByKey(r.RootKey);
             if (root == null || string.IsNullOrEmpty(root.Path)) continue;
             if (ExistingFolderFor(r, userFolders) != null) continue;
-            var path = Path.Combine(root.Path, r.Path);
+            var path = Path.Combine(root.Path, LocalPath(r.Path));
             if (plan.Any(p => p.Path.Equals(path, StringComparison.OrdinalIgnoreCase))) continue;
             if (res.Any(p => p.Path.Equals(path, StringComparison.OrdinalIgnoreCase))) continue;   // même dossier pour plusieurs règles
-            res.Add(new DocFolderPlan { Path = path, Label = FriendlyDir(path), Description = r.Description, Selected = false });
+            res.Add(new DocFolderPlan { Path = path, Label = FriendlyDir(path), Description = L(r.Description), Selected = false });
         }
         return res;
     }

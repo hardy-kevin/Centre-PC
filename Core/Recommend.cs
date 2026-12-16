@@ -23,9 +23,9 @@ public static class Recommend
 
     /// <summary>Message prêt à coller (e-mail, messagerie, réseau social).</summary>
     public static string ShareText() =>
-        "Centre PC : une application gratuite et en français pour entretenir son PC Windows "
-        + "(applications, Windows et pilotes à jour en un clic, bureau rangé, bilan du PC). "
-        + "À télécharger sur le Microsoft Store : " + StoreLink("partage");
+        Loc.T("Recommend.CentrePcFreeApp")
+        + Loc.T("Recommend.AppsWindowsDriversUpdated")
+        + Loc.T("Recommend.GetMicrosoftStore") + StoreLink("partage");
 
     /// <summary>Invitation à montrer : mise à jour sans erreur ni action restante, et jamais montrée avant.</summary>
     public static bool ShouldOffer(bool updateClean, bool alreadyShown) => updateClean && !alreadyShown;

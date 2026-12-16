@@ -28,7 +28,7 @@ public partial class MainWindow
         var q = SearchBox?.Text.Trim() ?? "";
         if (q.Length > 0)
         {
-            var hay = a.Name + " " + a.Theme;
+            var hay = a.Name + " " + a.Theme + " " + Settings.DisplayName(a.Theme);
             return q.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(w => Cmp.IndexOf(hay, w, CmpOpts) >= 0);
         }
         return _chip == null || a.Theme == _chip;
@@ -39,11 +39,11 @@ public partial class MainWindow
         ChipsHost.Children.Clear();
         // Comptes identiques à ce qui est affiché : une suite (Git, LibreOffice…) compte pour une tuile
         var tiles = AppSuites.Group(_apps.Where(a => !Settings.IsHidden(a.Name))).ToList();
-        AddChip(null, "Toutes", tiles.Count, null);
+        AddChip(null, Loc.T("Apps.All"), tiles.Count, null);
         foreach (var cat in Settings.AllCategoryNames)
         {
             int n = tiles.Count(a => a.Theme == cat);
-            if (n > 0) AddChip(cat, cat, n, Settings.BrushOf(cat));
+            if (n > 0) AddChip(cat, Settings.DisplayName(cat), n, Settings.BrushOf(cat));
         }
         if (_chip != null && !_apps.Any(a => a.Theme == _chip)) { _chip = null; ((RadioButton)ChipsHost.Children[0]).IsChecked = true; }
     }
@@ -111,17 +111,18 @@ public partial class MainWindow
                        .Select(a => (a, due: OnlineClassifier.IsDue(a.Name, out var searched), searched)).Where(x => x.due)
                        .OrderBy(x => x.searched).Take(OnlineClassifier.MaxDuePerRun).Select(x => x.a);
         var todo = fresh.Concat(due).Distinct().ToList();
-        if (todo.Count == 0 || _onlineRunning) { if (!silent) ShowToast("Aucune nouvelle application à identifier en ligne."); return; }
-        if (!await Network.IsOnlineAsync()) { if (!silent) ShowToast("Pas de connexion Internet : le classement en ligne reprendra ultérieurement."); return; }
+        if (todo.Count == 0 || _onlineRunning) { if (!silent) ShowToast(Loc.T("Apps.NoNewAppsIdentify")); return; }
+        if (!await AgeSignal.OnlineSearchAllowedAsync()) { if (!silent) ShowToast(Loc.T("Apps.OnlineSearchChildAccount")); return; }
+        if (!await Network.IsOnlineAsync()) { if (!silent) ShowToast(Loc.T("Apps.NoInternetConnectionOnline")); return; }
         _onlineRunning = true;
         UpdateAppsState();
         try
         {
             int found = await OnlineClassifier.ClassifyAsync(todo, null);
             ReclassifyAll();
-            if (found > 0) ShowToast($"{found} application(s) classée(s) automatiquement grâce à Internet");
+            if (found > 0) ShowToast(Loc.F("Apps.AppSortedAutomaticallyUsing", found));
         }
-        catch (Exception ex) { if (!silent) ShowToast("Recherche en ligne impossible : " + ex.Message); }
+        catch (Exception ex) { if (!silent) ShowToast(Loc.T("Apps.OnlineSearchFailed") + ex.Message); }
         finally
         {
             _onlineRunning = false;
@@ -159,10 +160,10 @@ public partial class MainWindow
             : SortCandidates(includeSkipped);
         if (_sortQueue.Count == 0)
         {
-            ShowToast(review ? "Toutes les applications ont déjà une catégorie définie manuellement." : "Toutes les applications sont déjà classées.");
+            ShowToast(review ? Loc.T("Apps.AllAppsAlreadyHave") : Loc.T("Apps.AllAppsAlreadySorted"));
             return;
         }
-        SorterSkipText.Text = review ? "Catégorie correcte" : "Laisser dans Autres";
+        SorterSkipText.Text = review ? Loc.T("Apps.CategoryCorrect") : Loc.T("Apps.LeaveOther");
         SorterSkipGlyph.Text = review ? "\uE73E" : "\uE893";
         _sortIndex = 0;
         _sortHistory.Clear();
@@ -185,7 +186,7 @@ public partial class MainWindow
             sq.Child = new TextBlock { Text = Settings.GlyphOf(cat), FontFamily = (FontFamily)FindResource("Icons"), FontSize = 13, Foreground = Brushes.White,
                                        HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             sp.Children.Add(sq);
-            sp.Children.Add(new TextBlock { Text = cat, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+            sp.Children.Add(new TextBlock { Text = Settings.DisplayName(cat), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
             if (key != "")
                 sp.Children.Add(new TextBlock { Text = key, Margin = new Thickness(10, 0, 0, 0), Opacity = 0.45, VerticalAlignment = VerticalAlignment.Center });
             var btn = new Button { Style = (Style)FindResource("BaseButton"), Content = sp, Tag = cat, Margin = new Thickness(0, 0, 10, 10),
@@ -203,10 +204,10 @@ public partial class MainWindow
             Child = new TextBlock { Text = "\uE710", FontFamily = (FontFamily)FindResource("Icons"), FontSize = 13,
                                     HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
         });
-        add.Children.Add(new TextBlock { Text = "Nouvelle catégorie…", Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+        add.Children.Add(new TextBlock { Text = Loc.T("Apps.NewCategory"), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
         var addBtn = new Button { Style = (Style)FindResource("BaseButton"), Content = add, Margin = new Thickness(0, 0, 10, 10), Width = 242,
                                   HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(10, 8, 10, 8),
-                                  ToolTip = "Créer une catégorie et y ranger cette application (touche N)" };
+                                  ToolTip = Loc.T("Apps.CreateCategoryPutApp") };
         addBtn.Click += async (_, _) => await SorterNewCategoryAsync();
         SorterThemes.Children.Add(addBtn);
     }
@@ -214,8 +215,8 @@ public partial class MainWindow
     /// <summary>Demande le nom d'une nouvelle catégorie. Renvoie son nom, ou null si l'utilisateur annule.</summary>
     private async Task<string> AskNewCategoryAsync(string forApp)
     {
-        var name = await PromptAsync("Nouvelle catégorie",
-            forApp == null ? "Nom de la catégorie." : $"« {forApp} » y sera rangée. Vous pourrez la renommer, changer sa couleur et ajouter des mots-clés dans Réglages.",
+        var name = await PromptAsync(Loc.T("Apps.NewCategory2"),
+            forApp == null ? Loc.T("Apps.CategoryName") : Loc.F("Apps.WillPutRenameChange", forApp),
             "", Settings.CheckCategoryName);
         if (string.IsNullOrWhiteSpace(name)) return null;
         return Settings.CreateCategory(name).Name;
@@ -236,11 +237,11 @@ public partial class MainWindow
         if (_sortIndex >= _sortQueue.Count) { CloseSorter(done: true); return; }
         var a = _sortQueue[_sortIndex];
         var main = MembersOf(a).First();
-        var suite = a.IsSuite ? $"Suite de {a.Members.Count} applications : {string.Join(", ", a.Members.Take(5).Select(m => m.Name))}{(a.Members.Count > 5 ? "…" : "")}. " : "";
+        var suite = a.IsSuite ? Loc.F("Apps.Suite", a.Members.Count, string.Join(", ", a.Members.Take(5).Select(m => m.Name)) + (a.Members.Count > 5 ? "…" : "")) + " " : "";
         SorterName.Text = a.Name;
         SorterHint.Text = suite + (_sortReview
-            ? $"Actuellement : {a.Theme} — {Settings.Explain(main.Name, main.Target, main.Context, main.LooksLikeGame)}"
-            : string.IsNullOrWhiteSpace(main.Context) ? "Aucune information sur cette application : choisissez sa catégorie, ou créez-en une."
+            ? Loc.F("Apps.CurrentlyIn", Settings.DisplayName(a.Theme), Settings.Explain(main.Name, main.Target, main.Context, main.LooksLikeGame))
+            : string.IsNullOrWhiteSpace(main.Context) ? Loc.T("Apps.NoInformationAboutApp")
                                                       : main.Context);
         SorterHint.ToolTip = SorterHint.Text;
         // Thème actuel mis en évidence
@@ -336,7 +337,7 @@ public partial class MainWindow
         if (n > 0) ReclassifyAll();
         RefreshAll();
         RefreshSettingsPage();
-        if (n > 0) ShowToast(done ? "Classement terminé et enregistré" : $"{n} application(s) classée(s) et enregistrée(s)");
+        if (n > 0) ShowToast(done ? Loc.T("Apps.SortingFinishedSaved") : Loc.F("Apps.AppSortedSaved", n));
         // En mode « dossiers », les raccourcis rangés suivent leur nouveau thème
         if (n > 0 && DesktopManager.FoldersMode)
         {
@@ -441,11 +442,11 @@ public partial class MainWindow
             {
                 annexHeader = true;
                 menu.Items.Add(new Separator());
-                menu.Items.Add(new MenuItem { Header = "Compléments", IsEnabled = false, FontSize = 11 });
+                menu.Items.Add(new MenuItem { Header = Loc.T("Apps.AddOns"), IsEnabled = false, FontSize = 11 });
             }
             var it = new MenuItem { Header = app.Label, FontWeight = app == suite.Members[0] ? FontWeights.SemiBold : FontWeights.Normal };
             if (app.Icon != null) it.Icon = new Image { Source = app.Icon, Width = 18, Height = 18 };
-            it.ToolTip = app.IsObsolete ? app.ObsoleteTip : "Clic droit : plus d'options";
+            it.ToolTip = app.IsObsolete ? app.ObsoleteTip : Loc.T("Apps.RightClickMoreOptions");
             it.Click += (_, _) => Launch(app);
             // Clic droit sur une application de la suite : son propre menu (comme pour une tuile)
             it.PreviewMouseRightButtonUp += (_, ev) =>
@@ -461,17 +462,17 @@ public partial class MainWindow
         if (full)
         {
             menu.Items.Add(new Separator());
-            var themeMenu = MakeItem("Changer de catégorie", "\uE790", null);
+            var themeMenu = MakeItem(Loc.T("Apps.ChangeCategory"), "\uE790", null);
             foreach (var cat in Settings.AllCategoryNames)
             {
                 var c = cat;
-                themeMenu.Items.Add(MakeItem(c, suite.Theme == c ? "\uE73E" : null, () => ChangeTheme(suite, c)));
+                themeMenu.Items.Add(MakeItem(Settings.DisplayName(c), suite.Theme == c ? "\uE73E" : null, () => ChangeTheme(suite, c)));
             }
             themeMenu.Items.Add(new Separator());
-            themeMenu.Items.Add(MakeItem("Nouvelle catégorie…", "\uE710", () => _ = NewCategoryForAsync(suite)));
-            themeMenu.Items.Add(MakeItem("Automatique", "\uE895", () => ChangeTheme(suite, null)));
+            themeMenu.Items.Add(MakeItem(Loc.T("Apps.NewCategory"), "\uE710", () => _ = NewCategoryForAsync(suite)));
+            themeMenu.Items.Add(MakeItem(Loc.T("Apps.Automatic"), "\uE895", () => ChangeTheme(suite, null)));
             menu.Items.Add(themeMenu);
-            menu.Items.Add(MakeItem("Désinstaller…", "\uE74D", () => OpenManager(suite.Name, obsolete: false)));
+            menu.Items.Add(MakeItem(Loc.T("Apps.Uninstall"), "\uE74D", () => OpenManager(suite.Name, obsolete: false)));
             menu.Items.Add(new Separator());
             AddGroupActions(menu, suite);
         }
@@ -501,9 +502,9 @@ public partial class MainWindow
                 Process.Start(new ProcessStartInfo(a.FilePath) { UseShellExecute = true });
             else if (a.Aumid != null)
                 Process.Start(new ProcessStartInfo("explorer.exe", @"shell:AppsFolder\" + a.Aumid) { UseShellExecute = true });
-            ShowToast($"Lancement de {a.Label}…");
+            ShowToast(Loc.F("Apps.Starting", a.Label));
         }
-        catch (Exception ex) { ShowToast($"Impossible de lancer {a.Name} : {ex.Message}"); }
+        catch (Exception ex) { ShowToast(Loc.F("Apps.CouldnTStart", a.Name, ex.Message)); }
     }
 
     /// <summary>Touche Menu ou Maj+F10 sur une tuile : même menu que le clic droit (accès au clavier).</summary>
@@ -553,21 +554,21 @@ public partial class MainWindow
     {
         var menu = new ContextMenu();
 
-        menu.Items.Add(MakeItem("Ouvrir", "\uE8A7", () => Launch(a)));
+        menu.Items.Add(MakeItem(Loc.T("Apps.Open"), "\uE8A7", () => Launch(a)));
         if (a.FilePath != null && !a.FilePath.EndsWith(".url", StringComparison.OrdinalIgnoreCase) && !AppKinds.IsHosted(a.Target))
-            menu.Items.Add(MakeItem("Exécuter en tant qu'administrateur", "\uE7EF", () =>
+            menu.Items.Add(MakeItem(Loc.T("Apps.RunAdministrator"), "\uE7EF", () =>
             {
                 try { Process.Start(new ProcessStartInfo(a.FilePath) { UseShellExecute = true, Verb = "runas" }); }
                 catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223) { }
-                catch (Exception ex) { ShowToast($"Impossible de lancer {a.Label} : {ex.Message}"); }
+                catch (Exception ex) { ShowToast(Loc.F("Apps.CouldnTStart", a.Label, ex.Message)); }
             }));
         var exe = TargetExe(a);
         if (exe != null)
-            menu.Items.Add(MakeItem("Ouvrir l'emplacement du fichier", "\uE838", () => DocumentLibrary.ShowInExplorer(exe)));
+            menu.Items.Add(MakeItem(Loc.T("Apps.OpenFileLocation"), "\uE838", () => DocumentLibrary.ShowInExplorer(exe)));
         menu.Items.Add(new Separator());
 
         bool fav = Settings.Current.Favorites.Contains(a.Name, StringComparer.OrdinalIgnoreCase);
-        menu.Items.Add(MakeItem(fav ? "Retirer des favoris" : "Ajouter aux favoris", fav ? "" : "", () =>
+        menu.Items.Add(MakeItem(fav ? Loc.T("Apps.RemoveFavorites") : Loc.T("Apps.AddFavorites"), fav ? "" : "", () =>
         {
             if (fav) Settings.Current.Favorites.RemoveAll(n => n.Equals(a.Name, StringComparison.OrdinalIgnoreCase));
             else Settings.Current.Favorites.Add(a.Name);
@@ -575,11 +576,11 @@ public partial class MainWindow
         }));
 
         if (a.IsShortcut)
-            menu.Items.Add(MakeItem("Masquer cette application", "\uED1A", () =>
+            menu.Items.Add(MakeItem(Loc.T("Apps.HideApp"), "\uED1A", () =>
             {
                 Settings.SetHidden(a.Name, true);
                 RefreshAll();
-                ShowToast($"{a.Name} masquée (réversible dans Réglages)");
+                ShowToast(Loc.F("Apps.HiddenUndoneSettings", a.Name));
             }));
 
         // Actions de bureau (si l'élément vient du bureau ou du rangement)
@@ -587,7 +588,7 @@ public partial class MainWindow
         if (deskItem != null)
         {
             menu.Items.Add(new Separator());
-            menu.Items.Add(MakeItem(deskItem.Keep ? "Ne plus conserver sur le bureau" : "Toujours conserver sur le bureau", "", () =>
+            menu.Items.Add(MakeItem(deskItem.Keep ? Loc.T("Apps.StopKeepingDesktop") : Loc.T("Apps.AlwaysKeepDesktop"), "", () =>
             {
                 var keep = !deskItem.Keep;
                 Settings.Current.KeepOnDesktop.RemoveAll(n => n.Equals(deskItem.Name, StringComparison.OrdinalIgnoreCase));
@@ -597,61 +598,61 @@ public partial class MainWindow
                 if (keep && deskItem.Location == ItemLocation.Stored) _ = RestoreAsync(new[] { deskItem });
             }));
             if (deskItem.OnDesktop)
-                menu.Items.Add(MakeItem("Ranger maintenant", "", () => _ = StoreAsync(new[] { deskItem })));
+                menu.Items.Add(MakeItem(Loc.T("Apps.PutAwayNow"), "", () => _ = StoreAsync(new[] { deskItem })));
             else
-                menu.Items.Add(MakeItem("Remettre sur le bureau", "", () => _ = RestoreAsync(new[] { deskItem })));
+                menu.Items.Add(MakeItem(Loc.T("Apps.PutBackDesktop"), "", () => _ = RestoreAsync(new[] { deskItem })));
         }
 
         // Changer de catégorie
         if (a.IsShortcut)
         {
             menu.Items.Add(new Separator());
-            var themeMenu = MakeItem("Changer de catégorie", "", null);
+            var themeMenu = MakeItem(Loc.T("Apps.ChangeCategory"), "", null);
             foreach (var cat in Settings.AllCategoryNames)
             {
                 var c = cat;
-                var it = MakeItem(c, a.Theme == c ? "" : null, () => ChangeTheme(a, c));
+                var it = MakeItem(Settings.DisplayName(c), a.Theme == c ? "" : null, () => ChangeTheme(a, c));
                 themeMenu.Items.Add(it);
             }
             themeMenu.Items.Add(new Separator());
-            themeMenu.Items.Add(MakeItem("Nouvelle catégorie…", "\uE710", () => _ = NewCategoryForAsync(a)));
-            themeMenu.Items.Add(MakeItem("Automatique", "", () => ChangeTheme(a, null)));
+            themeMenu.Items.Add(MakeItem(Loc.T("Apps.NewCategory"), "\uE710", () => _ = NewCategoryForAsync(a)));
+            themeMenu.Items.Add(MakeItem(Loc.T("Apps.Automatic"), "", () => ChangeTheme(a, null)));
             menu.Items.Add(themeMenu);
         }
 
         // Désinstallation : depuis le gestionnaire d'applications (programme officiel de l'éditeur)
         if (a.IsShortcut && _apps.Contains(a))
-            menu.Items.Add(MakeItem("Désinstaller…", "\uE74D", () => OpenManager(a.Name, obsolete: false)));
+            menu.Items.Add(MakeItem(Loc.T("Apps.Uninstall"), "\uE74D", () => OpenManager(a.Name, obsolete: false)));
 
         menu.Items.Add(new Separator());
         if (a.FilePath != null)
-            menu.Items.Add(MakeItem("Afficher le raccourci dans l'Explorateur", "\uE71B", () => DocumentLibrary.ShowInExplorer(a.FilePath)));
+            menu.Items.Add(MakeItem(Loc.T("Apps.ShowShortcutFileExplorer"), "\uE71B", () => DocumentLibrary.ShowInExplorer(a.FilePath)));
         var path = exe ?? ShellPath(a);
         if (path != null)
-            menu.Items.Add(MakeItem("Copier le chemin d'accès", "\uE8C8", () =>
+            menu.Items.Add(MakeItem(Loc.T("Apps.CopyPath"), "\uE8C8", () =>
             {
-                try { Clipboard.SetText(path); ShowToast("Chemin copié."); } catch { }
+                try { Clipboard.SetText(path); ShowToast(Loc.T("Apps.PathCopied")); } catch { }
             }));
         if (a.FilePath != null && !(_desk.FirstOrDefault(d => d.FilePath == a.FilePath)?.OnDesktop ?? false)
             && System.IO.Path.GetExtension(a.FilePath).ToLowerInvariant() is ".lnk" or ".url")
-            menu.Items.Add(MakeItem("Créer un raccourci sur le bureau", "\uE8E5", () =>
+            menu.Items.Add(MakeItem(Loc.T("Apps.CreateDesktopShortcut"), "\uE8E5", () =>
             {
                 try
                 {
                     var dest = DesktopManager.UniquePath(AppScanner.UserDesktop, System.IO.Path.GetFileName(a.FilePath));
                     File.Copy(a.FilePath, dest);
-                    ShowToast($"Raccourci de {a.Label} ajouté au bureau.");
+                    ShowToast(Loc.F("Apps.ShortcutAddedDesktop", a.Label));
                     _ = ReloadAsync();
                 }
-                catch (Exception ex) { ShowToast("Impossible : " + ex.Message); }
+                catch (Exception ex) { ShowToast(Loc.T("Apps.Failed") + ex.Message); }
             }));
         // Menu complet de Windows : Propriétés, Épingler, Envoyer vers, options ajoutées par les logiciels…
         var shell = ShellPath(a);
         if (shell != null)
-            menu.Items.Add(MakeItem("Plus d'options (menu de Windows)", "\uE712", () =>
+            menu.Items.Add(MakeItem(Loc.T("Apps.MoreOptionsWindowsMenu"), "\uE712", () =>
             {
                 var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
-                if (!ShellMenu.Show(shell, hwnd)) ShowToast("Windows ne propose pas d'autres options pour cet élément.");
+                if (!ShellMenu.Show(shell, hwnd)) ShowToast(Loc.T("Apps.WindowsOffersNoOther"));
             }));
         return menu;
     }
@@ -692,7 +693,7 @@ public partial class MainWindow
             Settings.Save();
             ReclassifyAll();
             RefreshAll();
-            ShowToast(category == null ? $"{a.Name} : catégorie automatique" : $"{a.Name} → {category}", Undo);
+            ShowToast(category == null ? Loc.F("Apps.AutomaticCategory", a.Name) : $"{a.Name} → {Settings.DisplayName(category)}", Undo);
             return;
         }
         var previous = a.Theme;
@@ -701,7 +702,7 @@ public partial class MainWindow
         Feedback.RecordClassification(a.Name, a.Publisher, a.Target, a.Aumid != null, category, previous);
         ReclassifyAll();
         RefreshAll();
-        ShowToast(category == null ? $"{a.Name} : catégorie automatique" : $"{a.Name} → {category}", DesktopManager.FoldersMode ? null : Undo);
+        ShowToast(category == null ? Loc.F("Apps.AutomaticCategory", a.Name) : $"{a.Name} → {Settings.DisplayName(category)}", DesktopManager.FoldersMode ? null : Undo);
         // En mode « dossiers », le raccourci rangé suit son nouveau thème
         if (DesktopManager.FoldersMode)
         {

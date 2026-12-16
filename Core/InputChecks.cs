@@ -17,12 +17,12 @@ public static class InputChecks
     // ================================================================== annulation
     private static readonly Dictionary<string, string> UndoText = new()
     {
-        ["layouts"] = "dispositions de clavier modifiées", ["langtoggle"] = "raccourcis Alt+Maj et Ctrl+Maj désactivés",
-        ["sticky"] = "touches rémanentes modifiées", ["filter"] = "touches filtres modifiées", ["mousekeys"] = "touches souris désactivées",
-        ["kbrepeat"] = "répétition des touches rétablie", ["numlock"] = "Verr. Num activé au démarrage",
-        ["swap"] = "bouton principal de la souris remis à gauche", ["clicklock"] = "verrouillage du clic désactivé",
-        ["dblclick"] = "vitesse du double-clic rétablie", ["speed"] = "vitesse du pointeur rétablie", ["wheel"] = "défilement de la molette rétabli",
-        ["trails"] = "traînées du pointeur désactivées", ["ducking"] = "son des applications conservé pendant les appels"
+        ["layouts"] = Loc.T("InputChecks.KeyboardLayoutsChanged"), ["langtoggle"] = Loc.T("InputChecks.AltShiftCtrlShift"),
+        ["sticky"] = Loc.T("InputChecks.StickyKeysChanged"), ["filter"] = Loc.T("InputChecks.FilterKeysChanged"), ["mousekeys"] = Loc.T("InputChecks.MouseKeysTurnedOff"),
+        ["kbrepeat"] = Loc.T("InputChecks.KeyRepeatRestored"), ["numlock"] = Loc.T("InputChecks.NumLockTurnedStartup"),
+        ["swap"] = Loc.T("InputChecks.PrimaryMouseButtonSet"), ["clicklock"] = Loc.T("InputChecks.ClicklockTurnedOff"),
+        ["dblclick"] = Loc.T("InputChecks.DoubleClickSpeedRestored"), ["speed"] = Loc.T("InputChecks.PointerSpeedRestored"), ["wheel"] = Loc.T("InputChecks.WheelScrollingRestored"),
+        ["trails"] = Loc.T("InputChecks.PointerTrailsTurnedOff"), ["ducking"] = Loc.T("InputChecks.AppSoundKeptDuring")
     };
 
     private static Dictionary<string, string> Backups => Settings.Current.DeviceFixBackups;
@@ -41,11 +41,11 @@ public static class InputChecks
             var key = id;
             yield return new DeviceIssue
             {
-                Level = DeviceStatus.Info, Text = "Corrigé par Centre PC : " + UndoText[key] + ".",
+                Level = DeviceStatus.Info, Text = Loc.F("InputChecks.Fixed", UndoText[key]),
                 Actions =
                 {
-                    new DeviceAction { Label = "Annuler", Glyph = "", Tip = "Remet le réglage tel qu'il était avant", Run = () => Task.Run(() => Undo(key)) },
-                    new DeviceAction { Label = "Garder", Glyph = "", Run = () => Task.Run(() => { Backups.Remove(key); Settings.Save(); return (string)null; }) }
+                    new DeviceAction { Label = Loc.T("InputChecks.Undo"), Glyph = "", Tip = Loc.T("InputChecks.PutsSettingBackWas"), Run = () => Task.Run(() => Undo(key)) },
+                    new DeviceAction { Label = Loc.T("InputChecks.Keep"), Glyph = "", Run = () => Task.Run(() => { Backups.Remove(key); Settings.Save(); return (string)null; }) }
                 }
             };
         }
@@ -72,10 +72,10 @@ public static class InputChecks
             case "trails": SetUi(SPI_SETMOUSETRAILS, uint.Parse(v)); break;
             case "ducking": SetDucking(v); break;
         }
-        if (!ok) return "Impossible de remettre le réglage d'origine : faites-le dans les paramètres de Windows.";
+        if (!ok) return Loc.T("InputChecks.CouldnTRestoreOriginal");
         Backups.Remove(id);
         Settings.Save();
-        return "Réglage d'origine remis.";
+        return Loc.T("InputChecks.OriginalSettingRestored");
     }
 
     // ================================================================== clavier
@@ -94,41 +94,41 @@ public static class InputChecks
         var sticky = GetFlags(SPI_GETSTICKYKEYS, 2);
         var filter = GetFlags(SPI_GETFILTERKEYS, 6);
         if ((sticky & SKF_ON) != 0)
-            issues.Add(Fix(DeviceStatus.Warning, "Les touches rémanentes sont activées : Maj, Ctrl et Alt restent enfoncées après un simple appui, ce qui déclenche des raccourcis par erreur.",
-                           "Désactiver", "sticky", sticky.ToString(), () => SetFlags(SPI_SETSTICKYKEYS, SPI_GETSTICKYKEYS, 2, sticky & ~(SKF_ON | SKF_HOTKEY)), "Touches rémanentes désactivées."));
+            issues.Add(Fix(DeviceStatus.Warning, Loc.T("InputChecks.StickyKeysShiftCtrl"),
+                           Loc.T("InputChecks.TurnOff"), "sticky", sticky.ToString(), () => SetFlags(SPI_SETSTICKYKEYS, SPI_GETSTICKYKEYS, 2, sticky & ~(SKF_ON | SKF_HOTKEY)), Loc.T("InputChecks.StickyKeysTurnedOff")));
         if ((filter & FKF_ON) != 0)
-            issues.Add(Fix(DeviceStatus.Warning, "Les touches filtres sont activées : les appuis brefs sont ignorés et les touches répondent avec retard.",
-                           "Désactiver", "filter", filter.ToString(), () => SetFlags(SPI_SETFILTERKEYS, SPI_GETFILTERKEYS, 6, filter & ~(FKF_ON | FKF_HOTKEY)), "Touches filtres désactivées."));
+            issues.Add(Fix(DeviceStatus.Warning, Loc.T("InputChecks.FilterKeysBriefPresses"),
+                           Loc.T("InputChecks.TurnOff"), "filter", filter.ToString(), () => SetFlags(SPI_SETFILTERKEYS, SPI_GETFILTERKEYS, 6, filter & ~(FKF_ON | FKF_HOTKEY)), Loc.T("InputChecks.FilterKeysTurnedOff")));
         bool stickyHot = (sticky & (SKF_ON | SKF_HOTKEY)) == SKF_HOTKEY, filterHot = (filter & (FKF_ON | FKF_HOTKEY)) == FKF_HOTKEY;
         if (stickyHot || filterHot)
         {
             var i = new DeviceIssue
             {
                 Level = DeviceStatus.Info,
-                Text = "Appuyer 5 fois sur Maj, ou maintenir Maj droite 8 secondes, active les touches rémanentes ou filtres sans le vouloir (fréquent en jeu)."
+                Text = Loc.T("InputChecks.PressingShift5Times")
             };
             i.Actions.Add(new DeviceAction
             {
-                Label = "Désactiver ces raccourcis", Glyph = "",
+                Label = Loc.T("InputChecks.TurnOffTheseShortcuts"), Glyph = "",
                 Run = () => Task.Run(() =>
                 {
                     if (stickyHot) { Backup("sticky", sticky.ToString()); SetFlags(SPI_SETSTICKYKEYS, SPI_GETSTICKYKEYS, 2, sticky & ~SKF_HOTKEY); }
                     if (filterHot) { Backup("filter", filter.ToString()); SetFlags(SPI_SETFILTERKEYS, SPI_GETFILTERKEYS, 6, filter & ~FKF_HOTKEY); }
-                    return "Raccourcis désactivés : les touches rémanentes et filtres ne s'activeront plus par erreur.";
+                    return Loc.T("InputChecks.ShortcutsTurnedOffSticky");
                 })
             });
             issues.Add(i);
         }
         var mouseKeys = GetFlags(SPI_GETMOUSEKEYS, 7);
         if ((mouseKeys & MKF_ON) != 0)
-            issues.Add(Fix(DeviceStatus.Info, "Les touches souris sont activées : le pavé numérique déplace le pointeur au lieu de taper des chiffres.",
-                           "Désactiver", "mousekeys", mouseKeys.ToString(), () => SetFlags(SPI_SETMOUSEKEYS, SPI_GETMOUSEKEYS, 7, mouseKeys & ~MKF_ON), "Touches souris désactivées."));
+            issues.Add(Fix(DeviceStatus.Info, Loc.T("InputChecks.MouseKeysNumericKeypad"),
+                           Loc.T("InputChecks.TurnOff"), "mousekeys", mouseKeys.ToString(), () => SetFlags(SPI_SETMOUSEKEYS, SPI_GETMOUSEKEYS, 7, mouseKeys & ~MKF_ON), Loc.T("InputChecks.MouseKeysTurnedOff2")));
 
         if (IsToggled(VK_CAPITAL))
             issues.Add(new DeviceIssue
             {
-                Level = DeviceStatus.Info, Text = "Verr. Maj est activé : tout s'écrit en majuscules (et les mots de passe sont refusés).",
-                Actions = { new DeviceAction { Label = "Désactiver Verr. Maj", Glyph = "", Run = () => Task.Run(() => { PressKey(VK_CAPITAL); return "Verr. Maj désactivé."; }) } }
+                Level = DeviceStatus.Info, Text = Loc.T("InputChecks.CapsLockEverythingTyped"),
+                Actions = { new DeviceAction { Label = Loc.T("InputChecks.TurnOffCapsLock"), Glyph = "", Run = () => Task.Run(() => { PressKey(VK_CAPITAL); return Loc.T("InputChecks.CapsLockTurnedOff"); }) } }
             });
         // Pavé numérique : seulement sur un PC de bureau (sur certains portables, Verr. Num transforme des lettres en chiffres)
         if (!laptop && !IsToggled(VK_NUMLOCK))
@@ -136,8 +136,8 @@ public static class InputChecks
             var initial = GetReg(@"Control Panel\Keyboard", "InitialKeyboardIndicators") ?? "";
             issues.Add(new DeviceIssue
             {
-                Level = DeviceStatus.Info, Text = "Verr. Num est désactivé : le pavé numérique fait bouger le curseur au lieu de taper des chiffres.",
-                Actions = { new DeviceAction { Label = "Activer (aussi au démarrage)", Glyph = "", Run = () => Task.Run(() =>
+                Level = DeviceStatus.Info, Text = Loc.T("InputChecks.NumLockOffNumeric"),
+                Actions = { new DeviceAction { Label = Loc.T("InputChecks.TurnAlsoStartup"), Glyph = "", Run = () => Task.Run(() =>
                 {
                     PressKey(VK_NUMLOCK);
                     if (!long.TryParse(initial, out var n) || (n & 2) == 0)
@@ -145,14 +145,14 @@ public static class InputChecks
                         Backup("numlock", initial);
                         SetReg(@"Control Panel\Keyboard", "InitialKeyboardIndicators", ((long.TryParse(initial, out n) ? n & ~0x80000000L : 0) | 2).ToString());
                     }
-                    return "Verr. Num activé, et il le sera à chaque démarrage.";
+                    return Loc.T("InputChecks.NumLockTurnedWill");
                 }) } }
             });
         }
         int delay = GetInt(SPI_GETKEYBOARDDELAY), speed = GetInt(SPI_GETKEYBOARDSPEED);
         if (speed >= 0 && delay >= 0 && (delay >= 3 && speed <= 10 || speed <= 3))
-            issues.Add(Fix(DeviceStatus.Info, "Une touche maintenue enfoncée se répète très lentement (effacer avec Retour arrière, se déplacer avec les flèches).",
-                           "Rétablir", "kbrepeat", $"{delay},{speed}", () => { SetUi(SPI_SETKEYBOARDDELAY, 1); SetUi(SPI_SETKEYBOARDSPEED, 31); }, "Répétition des touches rétablie."));
+            issues.Add(Fix(DeviceStatus.Info, Loc.T("InputChecks.KeyHeldDownRepeats"),
+                           Loc.T("InputChecks.Restore"), "kbrepeat", $"{delay},{speed}", () => { SetUi(SPI_SETKEYBOARDDELAY, 1); SetUi(SPI_SETKEYBOARDSPEED, 31); }, Loc.T("InputChecks.KeyRepeatRestored2")));
         issues.AddRange(UndoIssues("layouts", "langtoggle", "sticky", "filter", "mousekeys", "kbrepeat", "numlock"));
         return issues;
     }
@@ -180,9 +180,9 @@ public static class InputChecks
                 yield return new DeviceIssue
                 {
                     Level = DeviceStatus.Warning,
-                    Text = $"Votre clavier est passé en {LayoutName(now.Klid)} au lieu de {mainName} : certaines lettres et symboles ne sont plus à leur place.",
-                    Actions = { new DeviceAction { Label = "Repasser en " + ShortName(main.Klid), Glyph = "", Primary = true,
-                                                   Run = () => Task.Run(() => { Activate(mainHkl); return $"Clavier repassé en {mainName}."; }) } }
+                    Text = Loc.F("InputChecks.KeyboardSwitchedInsteadSome", LayoutName(now.Klid), mainName),
+                    Actions = { new DeviceAction { Label = Loc.T("InputChecks.SwitchBack") + ShortName(main.Klid), Glyph = "", Primary = true,
+                                                   Run = () => Task.Run(() => { Activate(mainHkl); return Loc.F("InputChecks.KeyboardSwitchedBack", mainName); }) } }
                 };
         }
 
@@ -195,28 +195,28 @@ public static class InputChecks
             var i = new DeviceIssue
             {
                 Level = DeviceStatus.Info,
-                Text = $"Plusieurs dispositions de clavier sont installées ({names}). "
-                     + (toggleOn ? "Alt+Maj, Ctrl+Maj ou Windows+Espace passent de l'une à l'autre, souvent par erreur." : "Windows+Espace passe de l'une à l'autre.")
+                Text = Loc.F("InputChecks.SeveralKeyboardLayoutsInstalled", names)
+                     + (toggleOn ? Loc.T("InputChecks.AltShiftCtrlShift2") : Loc.T("InputChecks.WindowsSpaceSwitchesBetween"))
             };
             var snapshot = Serialize(langs);
             i.Actions.Add(new DeviceAction
             {
-                Label = "Ne garder que " + ShortName(main.Klid), Glyph = "", Tip = "Les autres dispositions sont retirées ; « Annuler » les remet",
+                Label = Loc.T("InputChecks.KeepOnly") + ShortName(main.Klid), Glyph = "", Tip = Loc.T("InputChecks.OtherLayoutsRemovedUndo"),
                 Run = () => Task.Run(() =>
                 {
                     Backup("layouts", snapshot);
-                    return KeepOnly(main) ? $"Seule la disposition {mainName} est gardée." : "Windows a refusé la modification : faites-la dans Heure et langue.";
+                    return KeepOnly(main) ? Loc.F("InputChecks.OnlyLayoutKept", mainName) : Loc.T("InputChecks.WindowsRefusedChangeMake");
                 })
             });
             if (toggleOn)
                 i.Actions.Add(new DeviceAction
                 {
-                    Label = "Désactiver Alt+Maj", Glyph = "", Tip = "Désactive Alt+Maj et Ctrl+Maj ; Windows+Espace reste disponible",
+                    Label = Loc.T("InputChecks.TurnOffAltShift"), Glyph = "", Tip = Loc.T("InputChecks.TurnsOffAltShift"),
                     Run = () => Task.Run(() =>
                     {
                         Backup("langtoggle", string.Join("|", toggle));
                         SetToggle(new[] { "3", "3", "3" });
-                        return "Alt+Maj et Ctrl+Maj ne changent plus la disposition du clavier.";
+                        return Loc.T("InputChecks.AltShiftCtrlShift3");
                     })
                 });
             yield return i;
@@ -234,20 +234,20 @@ public static class InputChecks
                 if (kMain != null && kRegion != null && kMain != kRegion)
                 {
                     var snapshot = Serialize(langs);
-                    string region; try { region = new RegionInfo(culture.Name).NativeName; } catch { region = "votre région"; }
+                    string region; try { region = new RegionInfo(culture.Name).NativeName; } catch { region = Loc.T("InputChecks.Region"); }
                     yield return new DeviceIssue
                     {
                         Level = DeviceStatus.Info,
-                        Text = $"Votre clavier est réglé en {mainName} alors que les claviers vendus en {region} sont en {kRegion}. "
-                             + "Si des lettres ne correspondent pas à ce qui est imprimé sur les touches :",
-                        Actions = { new DeviceAction { Label = "Passer en " + LayoutName(regionKlid), Glyph = "",
-                                                       Tip = "Ajoutée comme disposition principale ; « Annuler » remet l'ancienne",
+                        Text = Loc.F("InputChecks.KeyboardSetWhileKeyboards", mainName, region, kRegion)
+                             + Loc.T("InputChecks.IfLettersDonT"),
+                        Actions = { new DeviceAction { Label = Loc.T("InputChecks.Switch") + LayoutName(regionKlid), Glyph = "",
+                                                       Tip = Loc.T("InputChecks.AddedMainLayoutUndo"),
                                                        Run = () => Task.Run(() =>
                                                        {
                                                            Backup("layouts", snapshot);
-                                                           if (!AddFirst(main, regionKlid)) return "Windows a refusé la modification : faites-la dans Heure et langue.";
+                                                           if (!AddFirst(main, regionKlid)) return Loc.T("InputChecks.WindowsRefusedChangeMake");
                                                            Activate(LoadKeyboardLayout(regionKlid, 0));
-                                                           return $"Clavier passé en {LayoutName(regionKlid)}.";
+                                                           return Loc.F("InputChecks.KeyboardSwitched", LayoutName(regionKlid));
                                                        }) } }
                     };
                 }
@@ -400,33 +400,33 @@ public static class InputChecks
     {
         var issues = new List<DeviceIssue>();
         if (GetSystemMetrics(SM_SWAPBUTTON) != 0)
-            issues.Add(Fix(DeviceStatus.Info, "Les boutons de la souris sont inversés : le clic principal se fait avec le bouton droit (réglage pour gaucher). Si ce n'est pas voulu :",
-                           "Remettre le clic à gauche", "swap", "1", () => SetUi(SPI_SETMOUSEBUTTONSWAP, 0), "Le clic principal est de nouveau le bouton gauche."));
+            issues.Add(Fix(DeviceStatus.Info, Loc.T("InputChecks.MouseButtonsSwappedPrimary"),
+                           Loc.T("InputChecks.SetClickBackLeft"), "swap", "1", () => SetUi(SPI_SETMOUSEBUTTONSWAP, 0), Loc.T("InputChecks.PrimaryClickLeftButton")));
         if (GetBool(SPI_GETMOUSECLICKLOCK))
-            issues.Add(Fix(DeviceStatus.Warning, "Le verrouillage du clic est activé : garder le bouton appuyé un instant bloque le clic, comme si la souris restait enfoncée.",
-                           "Désactiver", "clicklock", "1", () => SetPv(SPI_SETMOUSECLICKLOCK, 0), "Verrouillage du clic désactivé."));
+            issues.Add(Fix(DeviceStatus.Warning, Loc.T("InputChecks.ClicklockHoldingButtonMoment"),
+                           Loc.T("InputChecks.TurnOff"), "clicklock", "1", () => SetPv(SPI_SETMOUSECLICKLOCK, 0), Loc.T("InputChecks.ClicklockTurnedOff2")));
         uint dbl = GetDoubleClickTime();
         if (dbl >= 900 || dbl <= 200)
-            issues.Add(Fix(DeviceStatus.Info, dbl >= 900 ? "Le double-clic est réglé très lent : deux clics espacés ouvrent des fichiers sans le vouloir."
-                                                          : "Le double-clic est réglé très rapide : il faut cliquer très vite pour ouvrir un fichier.",
-                           "Rétablir", "dblclick", dbl.ToString(), () => SetUi(SPI_SETDOUBLECLICKTIME, 500), "Vitesse du double-clic rétablie."));
+            issues.Add(Fix(DeviceStatus.Info, dbl >= 900 ? Loc.T("InputChecks.DoubleClickSetVery")
+                                                          : Loc.T("InputChecks.DoubleClickSetVery2"),
+                           Loc.T("InputChecks.Restore"), "dblclick", dbl.ToString(), () => SetUi(SPI_SETDOUBLECLICKTIME, 500), Loc.T("InputChecks.DoubleClickSpeedRestored2")));
         int speed = GetInt(SPI_GETMOUSESPEED);
         if (speed is > 0 and <= 3 || speed >= 18)
-            issues.Add(Fix(DeviceStatus.Info, speed <= 3 ? "Le pointeur de la souris est réglé très lent." : "Le pointeur de la souris est réglé très rapide : difficile de viser.",
-                           "Rétablir", "speed", speed.ToString(), () => SetPv(SPI_SETMOUSESPEED, 10), "Vitesse du pointeur rétablie."));
+            issues.Add(Fix(DeviceStatus.Info, speed <= 3 ? Loc.T("InputChecks.MousePointerSetVery") : Loc.T("InputChecks.MousePointerSetVery2"),
+                           Loc.T("InputChecks.Restore"), "speed", speed.ToString(), () => SetPv(SPI_SETMOUSESPEED, 10), Loc.T("InputChecks.PointerSpeedRestored2")));
         int lines = GetInt(SPI_GETWHEELSCROLLLINES);
         if (lines == 0)
-            issues.Add(Fix(DeviceStatus.Warning, "La molette est réglée pour ne rien faire défiler.",
-                           "Rétablir", "wheel", "0", () => SetUi(SPI_SETWHEELSCROLLLINES, 3), "La molette fait de nouveau défiler 3 lignes."));
+            issues.Add(Fix(DeviceStatus.Warning, Loc.T("InputChecks.WheelSetScrollNothing"),
+                           Loc.T("InputChecks.Restore"), "wheel", "0", () => SetUi(SPI_SETWHEELSCROLLLINES, 3), Loc.T("InputChecks.WheelScrolls3Lines")));
         int trails = GetInt(SPI_GETMOUSETRAILS);
         if (trails > 1)
-            issues.Add(Fix(DeviceStatus.Info, "Le pointeur laisse une traînée derrière lui.",
-                           "Désactiver", "trails", trails.ToString(), () => SetUi(SPI_SETMOUSETRAILS, 0), "Traînée du pointeur désactivée."));
+            issues.Add(Fix(DeviceStatus.Info, Loc.T("InputChecks.PointerLeavesTrailBehind"),
+                           Loc.T("InputChecks.TurnOff"), "trails", trails.ToString(), () => SetUi(SPI_SETMOUSETRAILS, 0), Loc.T("InputChecks.PointerTrailTurnedOff")));
         if (laptop && GetRegDword(@"Software\Microsoft\Windows\CurrentVersion\PrecisionTouchPad\Status", "Enabled") == 0)
             issues.Add(new DeviceIssue
             {
-                Level = DeviceStatus.Info, Text = "Le pavé tactile est désactivé (raccourci du clavier ou réglage de Windows).",
-                Actions = { new DeviceAction { Label = "Réactiver", Glyph = "", Uri = "ms-settings:devices-touchpad" } }
+                Level = DeviceStatus.Info, Text = Loc.T("InputChecks.TouchpadTurnedOffKeyboard"),
+                Actions = { new DeviceAction { Label = Loc.T("InputChecks.TurnBack"), Glyph = "", Uri = "ms-settings:devices-touchpad" } }
             });
         issues.AddRange(UndoIssues("swap", "clicklock", "dblclick", "speed", "wheel", "trails"));
         return issues;
@@ -459,12 +459,12 @@ public static class InputChecks
             var i = new DeviceIssue
             {
                 Level = DeviceStatus.Warning,
-                Text = $"Le son passe par {output.Name}, le mode « mains libres » du casque Bluetooth : qualité téléphone, sourde et en mono."
+                Text = Loc.F("InputChecks.SoundGoesThroughBluetooth", output.Name)
             };
             if (stereo != null)
-                i.Actions.Add(new DeviceAction { Label = "Passer en stéréo", Glyph = "", Primary = true,
-                                                 Run = () => Task.Run(() => AudioDevices.SetDefault(stereo) ? $"Le son passe maintenant par {stereo.Name}." : "Windows a refusé ce changement.") });
-            else i.Actions.Add(new DeviceAction { Label = "Choisir la sortie", Glyph = "", Goto = "test:speakers" });
+                i.Actions.Add(new DeviceAction { Label = Loc.T("InputChecks.SwitchStereo"), Glyph = "", Primary = true,
+                                                 Run = () => Task.Run(() => AudioDevices.SetDefault(stereo) ? Loc.F("InputChecks.SoundNowGoesThrough", stereo.Name) : Loc.T("InputChecks.WindowsRefusedChange")) });
+            else i.Actions.Add(new DeviceAction { Label = Loc.T("InputChecks.ChooseOutput"), Glyph = "", Goto = "test:speakers" });
             issues.Add(i);
         }
         // Micro du casque Bluetooth : dès qu'une application l'ouvre, le casque bascule en qualité téléphone
@@ -474,11 +474,11 @@ public static class InputChecks
             var i = new DeviceIssue
             {
                 Level = DeviceStatus.Info,
-                Text = $"Le micro utilisé est celui du casque Bluetooth ({mic.Name}) : dès qu'une application l'ouvre, le son du casque passe en qualité téléphone."
+                Text = Loc.F("InputChecks.MicrophoneUsedBluetoothHeadset", mic.Name)
             };
             if (other != null)
-                i.Actions.Add(new DeviceAction { Label = "Utiliser " + other.Name, Glyph = "",
-                                                 Run = () => Task.Run(() => AudioDevices.SetDefault(other) ? $"{other.Name} est maintenant le micro de Windows." : "Windows a refusé ce changement.") });
+                i.Actions.Add(new DeviceAction { Label = Loc.T("InputChecks.Use") + other.Name, Glyph = "",
+                                                 Run = () => Task.Run(() => AudioDevices.SetDefault(other) ? Loc.F("InputChecks.NowWindowsMicrophone", other.Name) : Loc.T("InputChecks.WindowsRefusedChange")) });
             issues.Add(i);
         }
         // Son des autres applications baissé pendant les appels (réglage « Communications »)
@@ -486,15 +486,15 @@ public static class InputChecks
         if (duck is null or 0 or 1)
         {
             var original = duck?.ToString() ?? "";
-            issues.Add(Fix(DeviceStatus.Info, duck == 0 ? "Pendant un appel (Discord, Teams…), Windows coupe le son de toutes les autres applications."
-                                                        : "Pendant un appel (Discord, Teams…), Windows baisse de 80 % le son des autres applications (jeu, musique).",
-                           "Ne plus baisser le son", "ducking", original, () => SetDucking("3"), "Le son des applications ne baissera plus pendant les appels."));
+            issues.Add(Fix(DeviceStatus.Info, duck == 0 ? Loc.T("InputChecks.DuringCallDiscordTeams")
+                                                        : Loc.T("InputChecks.DuringCallDiscordTeams2"),
+                           Loc.T("InputChecks.StopLoweringSound"), "ducking", original, () => SetDucking("3"), Loc.T("InputChecks.AppSoundWillNo")));
         }
         if (GetRegDword(@"Software\Microsoft\Multimedia\Audio", "AccessibilityMonoMixState") == 1)
             issues.Add(new DeviceIssue
             {
-                Level = DeviceStatus.Info, Text = "Le son est en mono : la gauche et la droite sont mélangées (utile avec une seule oreillette).",
-                Actions = { new DeviceAction { Label = "Rétablir la stéréo", Glyph = "", Uri = "ms-settings:easeofaccess-audio" } }
+                Level = DeviceStatus.Info, Text = Loc.T("InputChecks.SoundMonoLeftRight"),
+                Actions = { new DeviceAction { Label = Loc.T("InputChecks.RestoreStereo"), Glyph = "", Uri = "ms-settings:easeofaccess-audio" } }
             });
         issues.AddRange(UndoIssues("ducking"));
         return issues;

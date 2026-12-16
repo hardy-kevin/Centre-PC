@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Manifeste de la version Microsoft Store. Les valeurs {…} sont remplies automatiquement par GitHub
-     à partir des « variables » du dépôt (voir Outils/GUIDE-MICROSOFT-STORE.md). -->
+<!-- Manifeste de la version Microsoft Store. Les valeurs {…} sont remplies par Outils/store/preparer-paquet.ps1
+     (GitHub : « variables » du dépôt). Nom affiché selon la langue : « PC Center » en anglais, « Centre PC » en français. -->
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
          xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
          xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
@@ -8,7 +8,7 @@
          IgnorableNamespaces="uap rescap desktop">
   <Identity Name="{IDENTITY}" Publisher="{PUBLISHER}" Version="{VERSION}" ProcessorArchitecture="x64" />
   <Properties>
-    <DisplayName>Centre PC</DisplayName>
+    <DisplayName>ms-resource:AppName</DisplayName>
     <PublisherDisplayName>{PUBLISHER_NAME}</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
@@ -16,12 +16,14 @@
     <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
   </Dependencies>
   <Resources>
+    <!-- Première langue = langue par défaut (toute langue autre que le français) ; noms dans Strings\<langue>\Resources.resw -->
+    <Resource Language="en-US" />
     <Resource Language="fr-FR" />
   </Resources>
   <Applications>
     <Application Id="CentrePC" Executable="CentrePC.exe" EntryPoint="Windows.FullTrustApplication">
-      <uap:VisualElements DisplayName="Centre PC"
-                          Description="Applications, bureau et mises à jour de Windows en un seul endroit."
+      <uap:VisualElements DisplayName="ms-resource:AppName"
+                          Description="ms-resource:AppDescription"
                           BackgroundColor="transparent"
                           Square150x150Logo="Assets\Square150x150Logo.png"
                           Square44x44Logo="Assets\Square44x44Logo.png">
@@ -30,7 +32,7 @@
       <Extensions>
         <!-- Démarrage avec Windows, sans fenêtre : désactivé tant que l'utilisateur ne l'a pas choisi dans Centre PC -->
         <desktop:Extension Category="windows.startupTask" Executable="CentrePC.exe" EntryPoint="Windows.FullTrustApplication">
-          <desktop:StartupTask TaskId="CentrePCStartup" Enabled="false" DisplayName="Centre PC" />
+          <desktop:StartupTask TaskId="CentrePCStartup" Enabled="false" DisplayName="ms-resource:AppName" />
         </desktop:Extension>
       </Extensions>
     </Application>
@@ -38,5 +40,6 @@
   <Capabilities>
     <!-- Appli de bureau classique (accès au bureau, aux raccourcis, à Windows Update) -->
     <rescap:Capability Name="runFullTrust" />
+    <!-- userAccountInformation (signal d'âge de Windows) : retirée tant que la fonction est en pause ; à remettre avec elle -->
   </Capabilities>
 </Package>

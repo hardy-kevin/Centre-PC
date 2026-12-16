@@ -378,7 +378,7 @@ public static partial class Feedback
             if (!rs.IsSuccessStatusCode) { Log.Info($"Retours : effacement non confirmé (réponse {(int)rs.StatusCode}), nouvel essai plus tard"); return false; }
             Settings.Current.FeedbackEraseIds = Settings.Current.FeedbackEraseIds.Except(ids).ToList();
             Settings.Save();
-            LastResult = "Les retours déjà envoyés depuis ce PC ont été effacés.";
+            LastResult = Loc.T("Feedback.FeedbackAlreadySentPc");
             Log.Info("Retours : effacement confirmé par le service");
             return true;
         }
@@ -413,7 +413,7 @@ public static partial class Feedback
             if (!rs.IsSuccessStatusCode)
             {
                 // Journal seulement (Log.Error créerait lui-même un retour d'erreur)
-                LastResult = $"Échec de l'envoi (réponse {(int)rs.StatusCode}) : nouvel essai plus tard.";
+                LastResult = Loc.F("Feedback.SendingFailedResponseWill", (int)rs.StatusCode);
                 Log.Info("Retours : " + LastResult);
                 return 0;
             }
@@ -426,13 +426,13 @@ public static partial class Feedback
             }
             Settings.Current.FeedbackLastSent = now;
             Settings.Save();
-            LastResult = $"{queue.Count} retour(s) envoyé(s) le {now:d MMMM à HH:mm}.";
+            LastResult = Loc.F("Feedback.FeedbackItemSent", queue.Count, now);
             Log.Info("Retours : " + LastResult);
             return queue.Count;
         }
         catch (Exception ex)
         {
-            LastResult = "Envoi impossible pour l'instant (connexion ?) : nouvel essai plus tard.";
+            LastResult = Loc.T("Feedback.TSendNowConnection");
             Log.Info("Retours : envoi impossible : " + ex.GetType().Name + " " + ex.Message);
             return 0;
         }

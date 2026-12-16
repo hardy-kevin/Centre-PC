@@ -244,24 +244,24 @@ public static class Accessibility
             int k = hp.Children.IndexOf(heading);
             if (k >= 0 && k + 1 < hp.Children.Count && hp.Children[k + 1] is TextBlock next && next.Visibility == Visibility.Visible
                 && AutomationProperties.GetHeadingLevel(next) == AutomationHeadingLevel.None && AccessibleText.Clean(next.Text) is { Length: > 0 } detail)
-                return $"Titre {name}. {detail}";
+                return Loc.F("A11y.HeadingDetail", name, detail);
         }
         // Le type d'abord, puis le nom, puis l'état (« Case à cocher Démarrer avec Windows, cochée »)
         var (role, state) = el switch
         {
-            CheckBox c => ("Case à cocher", c.IsChecked == true ? "cochée" : "non cochée"),
-            RadioButton r => ("Option", r.IsChecked == true ? "sélectionnée" : ""),
-            ToggleButton t => ("Interrupteur", t.IsChecked == true ? "activé" : "désactivé"),
-            ButtonBase or ClickBorder => ("Bouton", ""),
-            TextBox => ("Zone de saisie", ""),
-            ComboBox => ("Liste déroulante", ""),
-            TextBlock t2 when AutomationProperties.GetHeadingLevel(t2) != AutomationHeadingLevel.None => ("Titre", ""),
+            CheckBox c => (Loc.T("A11y.CheckBox"), Loc.T(c.IsChecked == true ? "A11y.Checked" : "A11y.Unchecked")),
+            RadioButton r => (Loc.T("A11y.Option"), r.IsChecked == true ? Loc.T("A11y.Selected") : ""),
+            ToggleButton t => (Loc.T("A11y.Switch"), Loc.T(t.IsChecked == true ? "A11y.On" : "A11y.Off")),
+            ButtonBase or ClickBorder => (Loc.T("A11y.Button"), ""),
+            TextBox => (Loc.T("A11y.TextBox"), ""),
+            ComboBox => (Loc.T("A11y.ComboBox"), ""),
+            TextBlock t2 when AutomationProperties.GetHeadingLevel(t2) != AutomationHeadingLevel.None => (Loc.T("A11y.Heading"), ""),
             _ => ("", "")
         };
         var help = peer?.GetHelpText();
         var parts = new List<string> { role.Length > 0 ? $"{role} {name}" : name };
         if (state.Length > 0) parts.Add(state);
-        if (!el.IsEnabled) parts.Add("indisponible");
+        if (!el.IsEnabled) parts.Add(Loc.T("A11y.Unavailable"));
         if (!string.IsNullOrEmpty(help) && help != name) parts.Add(help);
         return string.Join(", ", parts);
     }
@@ -427,7 +427,7 @@ public static class Accessibility
                 sb.Append(' ', depth * 2).Append(type).Append(" « ").Append(name).Append(" »");
                 if (!string.IsNullOrEmpty(help)) sb.Append(" aide « ").Append(help).Append(" »");
                 if (heading is not ("" or "None")) sb.Append(" [").Append(heading).Append(']');
-                if (offscreen) sb.Append(" (hors écran)");
+                if (offscreen) sb.Append(Loc.T("A11y.OffScreen"));
                 try { if (p.IsKeyboardFocusable()) sb.Append(" [tab]"); } catch { }
                 sb.AppendLine();
                 List<System.Windows.Automation.Peers.AutomationPeer> kids = null;
@@ -590,8 +590,8 @@ public class NavRadio : RadioButton
                 else if (name.Length == 0) name = t;
             }
             var all = (Nav.Parent as Panel)?.Children.OfType<NavRadio>().Where(n => n.Visibility == Visibility.Visible).ToList();
-            var pos = all != null && all.Count > 1 ? $", {all.IndexOf(Nav) + 1} sur {all.Count}" : "";
-            return $"Menu {name}{pos}" + (Nav.IsChecked == true ? ", page affichée" : "") + (badge.Length > 0 ? ", " + badge : "");
+            var pos = all != null && all.Count > 1 ? Loc.F("A11y.PositionOf", all.IndexOf(Nav) + 1, all.Count) : "";
+            return $"Menu {name}{pos}" + (Nav.IsChecked == true ? Loc.T("A11y.PageShown") : "") + (badge.Length > 0 ? ", " + badge : "");
         }
 
         private static IEnumerable<TextBlock> Texts(DependencyObject d)

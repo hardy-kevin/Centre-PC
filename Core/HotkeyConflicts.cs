@@ -87,21 +87,21 @@ public static class HotkeyConflicts
 
     private static string WindowsUse(HotkeyCombo k)
     {
-        if (k.Has(W) && !k.Has(A) && !k.Has(C)) return "Réservé par Windows";          // Windows + lettre, Windows + Maj + …
-        if (WindowsReserved.Contains((k.Mods, k.Vk))) return "Réservé par Windows";
-        if (k.Mods == 0 && !(k.Vk is >= 0x7C and <= 0x87 or 0x13 or 0x91)) return "Touche utilisée seule partout (écrire, naviguer)";
-        if (k.Mods == S) return "Sert à écrire (majuscules)";
-        if (k.Mods is C or (C | S) && k.Vk is >= 0x30 and <= 0x5A) return "Raccourci courant des applications (copier, coller, onglets…)";
+        if (k.Has(W) && !k.Has(A) && !k.Has(C)) return Loc.T("HotkeyConflicts.ReservedWindows");          // Windows + lettre, Windows + Maj + …
+        if (WindowsReserved.Contains((k.Mods, k.Vk))) return Loc.T("HotkeyConflicts.ReservedWindows");
+        if (k.Mods == 0 && !(k.Vk is >= 0x7C and <= 0x87 or 0x13 or 0x91)) return Loc.T("HotkeyConflicts.KeyUsedOwnEverywhere");
+        if (k.Mods == S) return Loc.T("HotkeyConflicts.UsedTypingCapitals");
+        if (k.Mods is C or (C | S) && k.Vk is >= 0x30 and <= 0x5A) return Loc.T("HotkeyConflicts.CommonAppShortcutCopy");
         var ch = k.TypedCharacter();
-        if (ch != null && k.Has(C) && k.Has(A)) return $"Sert à taper « {ch} » (AltGr)";
+        if (ch != null && k.Has(C) && k.Has(A)) return Loc.F("HotkeyConflicts.UsedTypeAltgr", ch);
         return null;
     }
 
     private static string Remark(HotkeyCombo k) => (k.Mods, k.Vk) switch
     {
-        (A, 0x20) => "Remplace le menu de fenêtre de Windows (Restaurer, Déplacer…), qui reste accessible au clic droit sur la barre de titre",
-        (C, 0x20) => "Aussi utilisé par les éditeurs de code (autocomplétion) et pour changer de clavier en chinois ou japonais",
-        (A, _) when k.Vk is >= 0x41 and <= 0x5A => "Peut masquer un raccourci de menu (Alt + lettre) dans certaines applications",
+        (A, 0x20) => Loc.T("HotkeyConflicts.ReplacesWindowsWindowMenu"),
+        (C, 0x20) => Loc.T("HotkeyConflicts.AlsoUsedCodeEditors"),
+        (A, _) when k.Vk is >= 0x41 and <= 0x5A => Loc.T("HotkeyConflicts.MayHideMenuShortcut"),
         _ => null
     };
 
@@ -156,7 +156,7 @@ public static class HotkeyConflicts
                     Walk(root, new List<string>(), app, file, src.Processes, res);
                     // ShareX écrit ses raccourcis dans son propre format : on les nomme, sans les modifier
                     if (src.App == "ShareX")
-                        foreach (var o in res.Skip(before)) { o.CanFree = false; o.Where = "dans ShareX › Réglages des raccourcis"; }
+                        foreach (var o in res.Skip(before)) { o.CanFree = false; o.Where = Loc.T("HotkeyConflicts.SharexHotkeySettings"); }
                 }
                 catch (Exception ex) { Log.Error("Raccourcis : lecture de " + file, ex); }
             }
@@ -196,8 +196,8 @@ public static class HotkeyConflicts
                 foreach (var key in keys)
                 {
                     var c = HotkeyCombo.ParseText(key);
-                    if (c != null) res.Add(new HotkeyOwner { App = "Windows Terminal (fenêtre rapide)", File = file, Combo = c, CanFree = false,
-                                                             Where = "dans Windows Terminal › Paramètres › Actions" });
+                    if (c != null) res.Add(new HotkeyOwner { App = Loc.T("HotkeyConflicts.WindowsTerminalQuakeWindow"), File = file, Combo = c, CanFree = false,
+                                                             Where = Loc.T("HotkeyConflicts.WindowsTerminalSettingsActions") });
                 }
             }
         }
@@ -223,7 +223,7 @@ public static class HotkeyConflicts
                 var key = HotkeyCombo.ParseText(h.Groups[2].Value);
                 if (key == null) continue;
                 res.Add(new HotkeyOwner { App = $"AutoHotkey ({Path.GetFileName(script)})", File = script, Combo = new HotkeyCombo(mods, key.Vk), CanFree = false,
-                                          Where = "dans le script " + Path.GetFileName(script) });
+                                          Where = Loc.T("HotkeyConflicts.Script") + Path.GetFileName(script) });
             }
         }
     }
@@ -290,14 +290,14 @@ public static class HotkeyConflicts
     // ------------------------------------------------------------------ 3) raccourcis par défaut d'outils installés
     private static readonly (string[] names, string app, (int, int)[] keys)[] KnownDefaults =
     {
-        (new[] { "NVIDIA App", "GeForce Experience" }, "NVIDIA (superposition, captures)",
+        (new[] { "NVIDIA App", "GeForce Experience" }, Loc.T("Hotkey.NvidiaOverlay"),
             new[] { (A, 0x5A), (A, 0x52), (A, 0x70), (A, 0x78), (A, 0x79), (A, 0x7B) }),
-        (new[] { "AMD Software" }, "AMD Software (superposition, captures)",
+        (new[] { "AMD Software" }, Loc.T("HotkeyConflicts.AmdSoftwareOverlayCaptures"),
             new[] { (A, 0x52), (C | S, 0x4F), (C | S, 0x45), (C | S, 0x53), (C | S, 0x49), (C | S, 0x52) }),
         // Assistants d'IA : ils prennent leur raccourci à leur démarrage ; celui qui démarre en second ne l'a pas
-        (new[] { "Claude" }, "Claude (saisie rapide)", new[] { (C | A, 0x20) }),
-        (new[] { "ChatGPT" }, "ChatGPT (fenêtre rapide)", new[] { (A, 0x20) }),
-        (new[] { "Gemini" }, "Gemini (fenêtre rapide)", new[] { (A, 0x20) }),
+        (new[] { "Claude" }, Loc.T("HotkeyConflicts.ClaudeQuickEntry"), new[] { (C | A, 0x20) }),
+        (new[] { "ChatGPT" }, Loc.T("HotkeyConflicts.ChatgptQuickWindow"), new[] { (A, 0x20) }),
+        (new[] { "Gemini" }, Loc.T("HotkeyConflicts.GeminiQuickWindow"), new[] { (A, 0x20) }),
     };
 
     /// <summary>Application installée dont c'est le raccourci par défaut, ou null.</summary>
@@ -317,7 +317,7 @@ public static class HotkeyConflicts
     /// </summary>
     public static HotkeyCheck Check(HotkeyCombo k, HotkeyCombo mine, List<HotkeyOwner> scanned, IEnumerable<string> installedNames)
     {
-        if (k.IsNone) return new HotkeyCheck { State = HotkeyState.Free, Text = "Le lanceur s'ouvre seulement depuis l'icône près de l'horloge" };
+        if (k.IsNone) return new HotkeyCheck { State = HotkeyState.Free, Text = Loc.T("HotkeyConflicts.LauncherOnlyOpensIcon") };
         var win = WindowsUse(k);
         if (win != null) return new HotkeyCheck { State = HotkeyState.Blocked, Text = win };
 
@@ -331,11 +331,11 @@ public static class HotkeyConflicts
                 return new HotkeyCheck
                 {
                     State = HotkeyState.Blocked, Owners = owners,
-                    Text = $"Utilisé par {apps} · à changer {manual[0].Where} si vous voulez ce raccourci"
+                    Text = Loc.F("HotkeyConflicts.UsedChangeIfWant", apps, manual[0].Where)
                 };
             // Centre PC ne modifie plus les réglages d'un autre logiciel : il dit qui utilise le raccourci et où le changer
-            var where = owners.Select(o => o.Where).FirstOrDefault(w => !string.IsNullOrWhiteSpace(w)) ?? $"dans les réglages de {apps}";
-            return new HotkeyCheck { State = HotkeyState.Blocked, Owners = owners, Text = $"Utilisé par {apps} · à changer {where} si vous voulez ce raccourci" };
+            var where = owners.Select(o => o.Where).FirstOrDefault(w => !string.IsNullOrWhiteSpace(w)) ?? Loc.F("HotkeyConflicts.Settings", apps);
+            return new HotkeyCheck { State = HotkeyState.Blocked, Owners = owners, Text = Loc.F("HotkeyConflicts.UsedChangeIfWant", apps, where) };
         }
 
         var known = KnownDefaultOwner(k, installedNames);
@@ -345,10 +345,10 @@ public static class HotkeyConflicts
             // Windows refuse sans dire qui : nommé seulement si identifié en appuyant, ou si c'est le raccourci par défaut
             // d'une application installée (pris, et attendu chez elle : on peut le dire)
             if (identified.TryGetValue(k.Serialize(), out var who))
-                return new HotkeyCheck { State = HotkeyState.Blocked, Text = $"Utilisé par {who} (identifié en appuyant sur le raccourci)" };
+                return new HotkeyCheck { State = HotkeyState.Blocked, Text = Loc.F("HotkeyConflicts.UsedIdentifiedPressingShortcut", who) };
             if (known != null)
-                return new HotkeyCheck { State = HotkeyState.Blocked, Text = $"Utilisé par {known} : c'est son raccourci par défaut", UnknownOwner = true };
-            return new HotkeyCheck { State = HotkeyState.Blocked, Text = "Déjà pris par une autre application", UnknownOwner = true };
+                return new HotkeyCheck { State = HotkeyState.Blocked, Text = Loc.F("HotkeyConflicts.UsedDefaultShortcut", known), UnknownOwner = true };
+            return new HotkeyCheck { State = HotkeyState.Blocked, Text = Loc.T("HotkeyConflicts.AlreadyTakenAnotherApp"), UnknownOwner = true };
         }
         identified.Remove(k.Serialize());   // le raccourci a été libéré entre-temps
         // Libre pour l'instant, mais attendu par une application installée : celle qui démarre en second le perd
@@ -356,13 +356,13 @@ public static class HotkeyConflicts
             return new HotkeyCheck
             {
                 State = HotkeyState.LikelyUsed,
-                Text = $"Raccourci par défaut de {known} : s'il est pris par Centre PC, {known.Split(' ')[0]} ne pourra plus l'utiliser"
+                Text = Loc.F("HotkeyConflicts.DefaultShortcutIfCentre", known, known.Split(' ')[0])
             };
         if (known != null)
-            return new HotkeyCheck { State = HotkeyState.LikelyUsed, Text = $"Aussi le raccourci par défaut de {known}, qui ne peut plus l'utiliser tant que Centre PC l'a" };
+            return new HotkeyCheck { State = HotkeyState.LikelyUsed, Text = Loc.F("HotkeyConflicts.AlsoDefaultShortcutWhich", known) };
 
         var note = Remark(k);
-        return note != null ? new HotkeyCheck { State = HotkeyState.Note, Text = note } : new HotkeyCheck { State = HotkeyState.Free, Text = "Disponible" };
+        return note != null ? new HotkeyCheck { State = HotkeyState.Note, Text = note } : new HotkeyCheck { State = HotkeyState.Free, Text = Loc.T("Hotkey.Available") };
     }
 
     // ------------------------------------------------------------------ libérer, puis remettre
@@ -385,7 +385,7 @@ public static class HotkeyConflicts
                 foreach (var o in group)
                 {
                     var alt = Alternatives.FirstOrDefault(c => !taken.Contains(c) && WindowsUse(c) == null && TrayHost.IsFree(c));
-                    if (alt == null) return (done, "aucun raccourci de remplacement disponible");
+                    if (alt == null) return (done, Loc.T("HotkeyConflicts.NoReplacementShortcutAvailable"));
                     taken.Add(alt);
                     var original = Get(root, o.Path)?.ToJsonString();
                     JsonNode written = o.IsObject ? ObjectFor(Get(root, o.Path) as JsonObject, alt) : JsonValue.Create(alt.ToEnglish(o.Separator));

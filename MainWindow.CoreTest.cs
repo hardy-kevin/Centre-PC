@@ -34,10 +34,10 @@ public partial class MainWindow
     private void BeginCoreTest(int seconds)
     {
         var cores = CpuTopology.Cores();
-        if (cores.Count == 0) { ShowToast("Windows ne donne pas la liste des cœurs de ce processeur."); return; }
+        if (cores.Count == 0) { ShowToast(Loc.T("CoreTest.WindowsDoesnTProvide")); return; }
         bool hybrid = cores.Select(c => c.Efficiency).Distinct().Count() > 1;
         int perf = cores.Max(c => c.Efficiency);
-        string Kind(CpuCore c) => !hybrid ? "" : c.Efficiency == perf ? "performance" : "efficacité";
+        string Kind(CpuCore c) => !hybrid ? "" : c.Efficiency == perf ? "performance" : Loc.T("CoreTest.Efficiency");
         string Short(CpuCore c) => !hybrid ? "" : c.Efficiency == perf ? " · P" : " · E";
 
         DeviceTestHost.Children.Clear();
@@ -48,8 +48,8 @@ public partial class MainWindow
         live.Margin = new Thickness(0, 10, 0, 6);
         DeviceTestHost.Children.Add(live);
         DeviceTestHost.Children.Add(TestText(hybrid
-            ? $"{cores.Count(c => c.Efficiency == perf)} cœurs de performance (P) et {cores.Count(c => c.Efficiency != perf)} cœurs d'efficacité (E) : chacun est comparé aux cœurs de son type."
-            : $"{cores.Count} cœurs : chacun est comparé aux autres.", 12));
+            ? Loc.F("CoreTest.PerformanceCoresPEfficiency", cores.Count(c => c.Efficiency == perf), cores.Count(c => c.Efficiency != perf))
+            : Loc.F("CoreTest.CoresEachComparedOthers", cores.Count), 12));
 
         var grid = new WrapPanel { Margin = new Thickness(0, 6, 0, 10) };
         DeviceTestHost.Children.Add(grid);
@@ -58,15 +58,15 @@ public partial class MainWindow
         foreach (var r in results)
         {
             var sp = new StackPanel();
-            sp.Children.Add(new TextBlock { Text = $"Cœur {r.Core.Index + 1}{Short(r.Core)}", FontWeight = FontWeights.SemiBold });
-            var t = new TextBlock { Text = "en attente", Style = (Style)FindResource("Subtle"), FontSize = 11.5, TextWrapping = TextWrapping.Wrap };
+            sp.Children.Add(new TextBlock { Text = Loc.F("CoreTest.Core2", r.Core.Index + 1, Short(r.Core)), FontWeight = FontWeights.SemiBold });
+            var t = new TextBlock { Text = Loc.T("CoreTest.Waiting"), Style = (Style)FindResource("Subtle"), FontSize = 11.5, TextWrapping = TextWrapping.Wrap };
             sp.Children.Add(t);
             var box = new Border { Width = 150, MinHeight = 58, Padding = new Thickness(10, 7, 10, 7), Margin = new Thickness(0, 0, 8, 8), CornerRadius = new CornerRadius(10),
                                    Background = (Brush)FindResource("Surface2"), BorderBrush = (Brush)FindResource("Line"), BorderThickness = new Thickness(1), Child = sp };
             grid.Children.Add(box);
             views.Add((box, t));
         }
-        DeviceTestHost.Children.Add(TestButton("", "Arrêter le test", () => FinishCoreTest(results, hybrid, perf, Kind, "Arrêté par vous")));
+        DeviceTestHost.Children.Add(TestButton("", Loc.T("CoreTest.StopTest"), () => FinishCoreTest(results, hybrid, perf, Kind, Loc.T("CoreTest.Stopped"))));
 
         Sensors sensors = null;
         try { sensors = new Sensors(); sensors.Read(); } catch (Exception ex) { Log.Error("Capteurs", ex); }
@@ -93,7 +93,7 @@ public partial class MainWindow
                     load = new CpuLoad(1, r.Core.FirstLogical);
                     slotStart = DateTime.Now; lastFlops = 0; lastSec = 0; rates.Clear(); mhz.Clear();
                     views[index].box.BorderBrush = (Brush)FindResource("Accent");
-                    views[index].text.Text = "en cours…";
+                    views[index].text.Text = Loc.T("CoreTest.Progress");
                 }
                 var s = sensors != null ? await Task.Run(() => { try { return sensors.Read(); } catch { return null; } }) : null;
                 if (load == null) return;   // arrêté pendant la lecture
@@ -109,11 +109,11 @@ public partial class MainWindow
 
                 double total = results.Count * (double)seconds;
                 progress.Width = Math.Min(1, (index * seconds + Math.Min(el, seconds)) / total) * Math.Max(0, ((FrameworkElement)progress.Parent).ActualWidth);
-                phase.Text = $"Cœur {r.Core.Index + 1} sur {results.Count}" + (hybrid ? $" (cœur {Kind(r.Core)})" : "") + $" · encore {Math.Max(0, total - (DateTime.Now - testStart).TotalSeconds) / 60:0} min {Math.Max(0, total - (DateTime.Now - testStart).TotalSeconds) % 60:00} s";
-                live.Text = $"Processeur logique n° {r.Core.FirstLogical} · {rate:0} GFLOPS" + (mhz.Count > 0 ? $" · {mhz[^1]:0} MHz" : "") + (s?.CpuTemp is double t2 ? $" · {t2:0} °C" : "")
-                          + (r.Errors > 0 ? $" · {r.Errors} erreur(s) !" : " · aucune erreur");
+                phase.Text = Loc.F("CoreTest.Core", r.Core.Index + 1, results.Count) + (hybrid ? Loc.F("CoreTest.Core3", Kind(r.Core)) : "") + Loc.F("CoreTest.MinLeft", Math.Max(0, total - (DateTime.Now - testStart).TotalSeconds) / 60, Math.Max(0, total - (DateTime.Now - testStart).TotalSeconds) % 60);
+                live.Text = Loc.F("CoreTest.LogicalProcessorNoGflops", r.Core.FirstLogical, rate) + (mhz.Count > 0 ? $" · {mhz[^1]:0} MHz" : "") + (s?.CpuTemp is double t2 ? $" · {t2:0} °C" : "")
+                          + (r.Errors > 0 ? " · " + Loc.Plural("Common.Errors", r.Errors) + " !" : Loc.T("CoreTest.NoErrors"));
 
-                if (s?.CpuTemp >= 98) { FinishCoreTest(results, hybrid, perf, Kind, $"Arrêt de sécurité : processeur à {s.CpuTemp:0} °C"); return; }
+                if (s?.CpuTemp >= 98) { FinishCoreTest(results, hybrid, perf, Kind, Loc.F("CoreTest.SafetyStopProcessorC", s.CpuTemp)); return; }
                 if (el >= seconds || r.Errors > 0)
                 {
                     r.Gflops = rates.Count > 0 ? rates.Skip(rates.Count / 4).Average() : 0;
@@ -122,7 +122,7 @@ public partial class MainWindow
                     load.Dispose(); load = null;
                     var (box, text) = views[index];
                     box.BorderBrush = BrushOfStatic(r.Errors > 0 ? "#EF4444" : "#10B981");
-                    text.Text = (r.Errors > 0 ? $"{r.Errors} erreur(s) !\n" : "") + $"{r.Gflops:0} GFLOPS" + (r.MHz > 0 ? $"\n{r.MHz:0} MHz" : "");
+                    text.Text = (r.Errors > 0 ? Loc.Plural("Common.Errors", r.Errors) + " !\n" : "") + $"{r.Gflops:0} GFLOPS" + (r.MHz > 0 ? $"\n{r.MHz:0} MHz" : "");
                     index++;
                     if (index >= results.Count) FinishCoreTest(results, hybrid, perf, Kind, null);
                 }
@@ -144,12 +144,12 @@ public partial class MainWindow
         var done = results.Where(r => r.Done).ToList();
 
         var points = new List<(DeviceStatus level, string text)>();
-        bool partial = stopReason == "Arrêté par vous" || done.Count < results.Count;
-        if (stopReason != null && stopReason != "Arrêté par vous") points.Add((DeviceStatus.Problem, stopReason + "."));
-        if (partial) points.Add((DeviceStatus.Info, $"Test arrêté avant la fin : {done.Count} cœur(s) sur {results.Count} testé(s)."));
+        bool partial = stopReason == Loc.T("CoreTest.Stopped") || done.Count < results.Count;
+        if (stopReason != null && stopReason != Loc.T("CoreTest.Stopped")) points.Add((DeviceStatus.Problem, stopReason + "."));
+        if (partial) points.Add((DeviceStatus.Info, Loc.F("CoreTest.TestStoppedBeforeEnd", done.Count, results.Count)));
         foreach (var r in done.Where(r => r.Errors > 0))
-            points.Add((DeviceStatus.Problem, $"Cœur {r.Core.Index + 1} : {r.Errors} erreur(s) de calcul. Ce cœur est instable : réglage de tension ou overclocking par cœur (Curve Optimizer, offset) "
-                                            + "trop poussé, ou processeur défectueux s'il est réglé d'usine."));
+            points.Add((DeviceStatus.Problem, Loc.F("CoreTest.CoreCalculationErrorCore", r.Core.Index + 1, r.Errors)
+                                            + Loc.T("CoreTest.PushedTooFarFaulty")));
         // Comparaison avec les cœurs du même type : un cœur nettement plus lent est bridé ou n'atteint pas sa fréquence
         var slow = new List<CoreResult>();
         foreach (var group in done.Where(r => r.Errors == 0 && r.Gflops > 0).GroupBy(r => r.Core.Efficiency))
@@ -161,30 +161,30 @@ public partial class MainWindow
             foreach (var r in list.Where(r => r.Gflops < median * 0.85))
             {
                 slow.Add(r);
-                points.Add((DeviceStatus.Warning, $"Cœur {r.Core.Index + 1} : {(1 - r.Gflops / median) * 100:0} % plus lent que les autres cœurs {(hybrid ? kind(r.Core) : "")}".TrimEnd()
-                    + (r.MHz > 0 && medianMhz > 0 ? $" ({r.MHz:0} MHz contre {medianMhz:0})" : "") + ". Bridage de ce cœur (réglage du BIOS, chaleur) ou programme qui l'occupait pendant son test : refaites le test pour confirmer."));
+                points.Add((DeviceStatus.Warning, Loc.F("CoreTest.SlowerCoreDetail", r.Core.Index + 1, (1 - r.Gflops / median) * 100, hybrid ? kind(r.Core) : "").Replace("  ", " ").TrimEnd()
+                    + (r.MHz > 0 && medianMhz > 0 ? Loc.F("CoreTest.MhzVs", r.MHz, medianMhz) : "") + Loc.T("CoreTest.ThrottlingCoreBiosSetting")));
             }
         }
         if (done.Count > 0 && done.All(r => r.Errors == 0))
-            points.Insert(0, (DeviceStatus.Ok, $"Tous les cœurs testés sont stables ({done.Count}) : aucune erreur de calcul."));
+            points.Insert(0, (DeviceStatus.Ok, Loc.F("CoreTest.AllTestedCoresStable", done.Count)));
         if (done.Count > 1 && slow.Count == 0 && done.Any(r => r.Gflops > 0))
             foreach (var group in done.Where(r => r.Gflops > 0).GroupBy(r => r.Core.Efficiency).OrderByDescending(g => g.Key))
             {
-                var label = hybrid ? $"Cœurs {kind(group.First().Core)}" : "Cœurs";
+                var label = hybrid ? Loc.F("CoreTest.Cores", kind(group.First().Core)) : Loc.T("CoreTest.Cores2");
                 var withMhz = group.Where(r => r.MHz > 0).ToList();
-                points.Add((DeviceStatus.Ok, $"{label} homogènes : {group.Min(r => r.Gflops):0} à {group.Max(r => r.Gflops):0} GFLOPS"
-                    + (withMhz.Count > 0 ? $", {withMhz.Min(r => r.MHz):0} à {withMhz.Max(r => r.MHz):0} MHz" : "") + "."));
+                points.Add((DeviceStatus.Ok, Loc.F("CoreTest.ConsistentGflops", label, group.Min(r => r.Gflops), group.Max(r => r.Gflops))
+                    + (withMhz.Count > 0 ? Loc.F("CoreTest.Mhz", withMhz.Min(r => r.MHz), withMhz.Max(r => r.MHz)) : "") + "."));
             }
         double? tempMax = done.Where(r => r.TempMax != null).Select(r => r.TempMax).DefaultIfEmpty(null).Max();
-        if (tempMax is double tm) points.Add((tm >= 95 ? DeviceStatus.Warning : DeviceStatus.Ok, $"Température maximale du processeur : {tm:0} °C."));
+        if (tempMax is double tm) points.Add((tm >= 95 ? DeviceStatus.Warning : DeviceStatus.Ok, Loc.F("CoreTest.MaximumProcessorTemperatureC", tm)));
 
         var worst = points.Count > 0 ? points.Max(p => p.level) : DeviceStatus.Ok;
         var history = Settings.Current.BenchHistory;
         history.Add(new BenchResult
         {
-            Date = DateTime.Now, Kind = "Cœur par cœur", Method = BenchResult.CurrentMethod, Cpu = Bench.CpuName(),
+            Date = DateTime.Now, Kind = Loc.T("CoreTest.CoreCore"), Method = BenchResult.CurrentMethod, Cpu = Bench.CpuName(),
             CpuSingleGflops = done.Count > 0 ? done.Max(r => r.Gflops) : 0, Errors = done.Sum(r => r.Errors), CpuTempMax = tempMax,
-            Verdict = worst switch { DeviceStatus.Problem => "cœur instable", DeviceStatus.Warning => "cœur plus lent", _ => partial ? "partiel" : "validé" }
+            Verdict = worst switch { DeviceStatus.Problem => Loc.T("CoreTest.UnstableCore"), DeviceStatus.Warning => Loc.T("CoreTest.SlowerCore"), _ => partial ? Loc.T("Bench.Partial") : Loc.T("CoreTest.Validated") }
         });
         while (history.Count > 30) history.RemoveAt(0);
         Settings.Save();
@@ -192,9 +192,9 @@ public partial class MainWindow
         // Affichage : le verdict au-dessus de la grille des cœurs (gardée pour la vue d'ensemble)
         var (title, color) = worst switch
         {
-            DeviceStatus.Problem => ("Problème détecté", "#EF4444"),
-            DeviceStatus.Warning => ("Un cœur se démarque", "#F59E0B"),
-            _ => (partial ? "Test partiel" : "Tous les cœurs sont validés", "#10B981")
+            DeviceStatus.Problem => (Loc.T("CoreTest.ProblemDetected"), "#EF4444"),
+            DeviceStatus.Warning => (Loc.T("CoreTest.OneCoreStandsOut"), "#F59E0B"),
+            _ => (partial ? Loc.T("CoreTest.PartialTest") : Loc.T("CoreTest.AllCoresValidated"), "#10B981")
         };
         var summary = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
         summary.Children.Add(new TextBlock { Text = title, FontSize = 20, FontWeight = FontWeights.SemiBold, Foreground = BrushOfStatic(color), Margin = new Thickness(0, 0, 0, 10) });
@@ -218,6 +218,6 @@ public partial class MainWindow
                 if (slow.Contains(r) && grid.Children[i] is Border b) b.BorderBrush = BrushOfStatic("#F59E0B");
             DeviceTestHost.Children.Add(grid);
         }
-        DeviceTestHost.Children.Add(TestButton("", "Refaire un test", () => OpenDeviceTest("bench"), accent: true));
+        DeviceTestHost.Children.Add(TestButton("", Loc.T("CoreTest.RunAnotherTest"), () => OpenDeviceTest("bench"), accent: true));
     }
 }

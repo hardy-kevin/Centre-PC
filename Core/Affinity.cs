@@ -66,18 +66,18 @@ public static class Affinity
         // 1) Suites (Git, LibreOffice, « Jeu » + « Jeu - Bonus Content »…)
         var suites = AppSuites.Group(shortcuts).Where(s => s.IsSuite).ToList();
         Infer(suites.SelectMany(s => s.Members.Select(m => (s.Name, m))).GroupBy(x => x.Name, x => x.m),
-              ex => $"fait partie de la même suite que « {ex.Name} »");
+              ex => Loc.F("Affinity.PartSameSuite", ex.Name));
         // 2) Même dossier d'installation
         Infer(shortcuts.Where(a => a.InstallRoot != null).GroupBy(a => a.InstallRoot, StringComparer.OrdinalIgnoreCase),
-              ex => $"installée dans le même dossier que « {ex.Name} »");
+              ex => Loc.F("Affinity.InstalledSameFolder", ex.Name));
         // 3) Même sous-dossier du menu Démarrer (hors dossiers fourre-tout)
         Infer(shortcuts.Where(a => a.StartFolder != null && !AppSuites.IsGenericFolder(a.StartFolder))
                        .GroupBy(a => a.StartFolder, StringComparer.OrdinalIgnoreCase),
-              ex => $"même dossier du menu Démarrer que « {ex.Name} »");
+              ex => Loc.F("Affinity.SameStartMenuFolder", ex.Name));
         // 4) Même éditeur
         Infer(shortcuts.Where(a => a.Publisher != null && !BroadPublishers.Contains(a.Publisher))
                        .GroupBy(a => PublisherKey(a.Publisher), StringComparer.OrdinalIgnoreCase),
-              ex => $"même éditeur que « {ex.Name} » ({ex.Publisher})");
+              ex => Loc.F("Affinity.SamePublisher", ex.Name, ex.Publisher));
 
         lock (Gate) _map = map;
     }

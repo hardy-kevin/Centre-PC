@@ -38,7 +38,7 @@ public partial class MainWindow
     private void CaptureMessage(string text)
     {
         if (_captureWasShown) ShowToast(text);
-        else _tray?.ShowBalloon("Capture d'écran", text);
+        else _tray?.ShowBalloon(Loc.T("Capture.Title"), text);
     }
 
     /// <summary>Dossier des captures de Windows (Images\Captures d'écran).</summary>
@@ -57,11 +57,11 @@ public partial class MainWindow
     private void InitScreenshotMenu()
     {
         var menu = new ContextMenu();
-        menu.Items.Add(MakeItem("Capturer une zone", "", () => _ = CaptureZoneAsync(0)));
-        menu.Items.Add(MakeItem("Capturer une zone dans 5 secondes", "", () => _ = CaptureZoneAsync(5)));
-        menu.Items.Add(MakeItem("Capturer l'écran entier", "", () => _ = CaptureFullAsync()));
+        menu.Items.Add(MakeItem(Loc.T("Capture.Zone"), "", () => _ = CaptureZoneAsync(0)));
+        menu.Items.Add(MakeItem(Loc.T("Capture.Delay"), "", () => _ = CaptureZoneAsync(5)));
+        menu.Items.Add(MakeItem(Loc.T("Capture.Full"), "", () => _ = CaptureFullAsync()));
         menu.Items.Add(new Separator());
-        menu.Items.Add(MakeItem("Ouvrir le dossier des captures", "", () => OpenTarget(CaptureFolder)));
+        menu.Items.Add(MakeItem(Loc.T("Capture.Folder"), "", () => OpenTarget(CaptureFolder)));
         NavScreenshot.ContextMenu = menu;
     }
 
@@ -97,7 +97,7 @@ public partial class MainWindow
         {
             _captureWaiting = false;
             ComeBack();
-            ShowToast("Impossible d'ouvrir l'outil de capture de Windows : " + ex.Message);
+            ShowToast(Loc.F("Capture.ToolFailed", ex.Message));
             return;
         }
         // Capture annulée (Échap) : Centre PC revient quand même au bout d'un moment
@@ -116,7 +116,7 @@ public partial class MainWindow
         {
             int x = GetSystemMetrics(76), y = GetSystemMetrics(77), w = GetSystemMetrics(78), h = GetSystemMetrics(79);   // écran virtuel
             var image = Grab(x, y, w, h);
-            var path = Path.Combine(CaptureFolder, $"Capture {DateTime.Now:yyyy-MM-dd HH-mm-ss}.png");
+            var path = Path.Combine(CaptureFolder, Loc.F("Capture.FileName", DateTime.Now));
             using (var f = File.Create(path))
             {
                 var enc = new PngBitmapEncoder();
@@ -125,12 +125,12 @@ public partial class MainWindow
             }
             Clipboard.SetImage(image);
             ComeBack();
-            CaptureMessage("Capture de l'écran entier copiée (Ctrl+V pour la coller) et enregistrée dans Images\\Captures d'écran.");
+            CaptureMessage(Loc.T("Capture.FullDone"));
         }
         catch (Exception ex)
         {
             ComeBack();
-            ShowToast("Capture impossible : " + ex.Message);
+            ShowToast(Loc.F("Capture.Failed", ex.Message));
             Log.Error("Capture d'écran", ex);
         }
     }
@@ -173,7 +173,7 @@ public partial class MainWindow
                     _captureWaiting = false;
                     _captureTimeout?.Stop();
                     ComeBack();
-                    if (_captureWasShown) ShowToast("Capture copiée : collez-la avec Ctrl+V.");
+                    if (_captureWasShown) ShowToast(Loc.T("Capture.Copied"));
                 });
             return IntPtr.Zero;
         });

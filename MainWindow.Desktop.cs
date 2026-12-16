@@ -44,7 +44,7 @@ public partial class MainWindow
         if ((sender as FrameworkElement)?.Tag is not HistoryEntry h) return;
         var err = await Task.Run(() => History.Undo(h));
         if (err != null) { ShowToast($"{h.Name} : {err}"); RefreshHistory(); return; }
-        ShowToast($"{h.Name} : rétabli à son emplacement précédent.");
+        ShowToast(Loc.F("Desktop.RestoredPreviousLocation", h.Name));
         await AfterTidyAsync();
         RefreshDocuments();
     }
@@ -66,17 +66,17 @@ public partial class MainWindow
         var files = Settings.Current.TidyFiles ? DocumentLibrary.Pending() : new List<DocItem>();
         if (files.Count > 0)
         {
-            ShowToast((n > 0 ? $"{n} icône(s) rangée(s). " : "") + $"Rangez à présent vos {files.Count} fichier(s) dans vos dossiers.");
+            ShowToast((n > 0 ? Loc.F("Desktop.IconPutAway", n) : "") + Loc.F("Desktop.NowOrganizeFileInto", files.Count));
             OpenDocSorter(files);
         }
-        else ShowToast((n == 0 ? "Le bureau est déjà rangé." : $"{n} élément(s) rangé(s).") + SharedNote(shared));
+        else ShowToast((n == 0 ? Loc.T("Desktop.DesktopAlreadyTidy") : Loc.F("Desktop.ItemPutAway", n)) + SharedNote(shared));
     }
 
     /// <summary>Raccourcis communs à tous les comptes du PC laissés sur le bureau (proposition refusée ou désactivée).</summary>
     private static string SharedNote(int shared) => shared == 0 ? ""
-        : (shared == 1 ? " 1 raccourci commun à tous les comptes du PC reste sur le bureau."
-                       : $" {shared} raccourcis communs à tous les comptes du PC restent sur le bureau.")
-          + " Pour les ranger aussi : Bureau, Personnaliser.";
+        : (shared == 1 ? Loc.T("Desktop.1ShortcutSharedAll")
+                       : Loc.F("Desktop.ShortcutsSharedAllAccounts", shared))
+          + Loc.T("Desktop.PutThemAwayToo");
 
     /// <summary>
     /// Propose de ramener les raccourcis du bureau Public sur le bureau de l'utilisateur (une autorisation de Windows),
@@ -87,13 +87,13 @@ public partial class MainWindow
         if (!Settings.Current.TidyPublicAsk) return;
         var shared = _desk.Where(d => d.Location == ItemLocation.PublicDesktop && !d.Keep && d.IsShortcut).ToList();
         if (shared.Count == 0) return;
-        var names = string.Join("\n", shared.Take(6).Select(d => "• " + d.Name)) + (shared.Count > 6 ? $"\n• et {shared.Count - 6} autre(s)" : "");
+        var names = string.Join("\n", shared.Take(6).Select(d => "• " + d.Name)) + (shared.Count > 6 ? Loc.F("Desktop.More", shared.Count - 6) : "");
         var answer = MessageBox.Show(
-            (shared.Count == 1 ? "Ce raccourci est commun à tous les comptes du PC :" : $"Ces {shared.Count} raccourcis sont communs à tous les comptes du PC :") +
-            $"\n{names}\n\nLes placer sur votre bureau pour les ranger avec les autres ?\n\n" +
-            "Windows va demander une autorisation. Ils n'apparaîtront plus sur le bureau des autres comptes du PC.\n\n" +
-            "Non : ils restent où ils sont, et la question ne sera plus posée (modifiable dans Bureau, Personnaliser).",
-            "Centre PC", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            (shared.Count == 1 ? Loc.T("Desktop.ShortcutSharedAllAccounts") : Loc.F("Desktop.TheseShortcutsSharedAll", shared.Count)) +
+            Loc.F("Desktop.PutThemDesktopSo", names) +
+            Loc.T("Desktop.WindowsWillAskPermission") +
+            Loc.T("Desktop.NoTheyStayWhere"),
+            Loc.T("App.Name"), MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (answer != MessageBoxResult.Yes)
         {
             Settings.Current.TidyPublicAsk = false;
@@ -102,7 +102,7 @@ public partial class MainWindow
             return;
         }
         int moved = await Task.Run(() => DesktopManager.MovePublicShortcutsToUser());
-        if (moved < 0) { ShowToast("Autorisation refusée : les raccourcis communs restent sur le bureau."); return; }
+        if (moved < 0) { ShowToast(Loc.T("Desktop.PermissionDeniedSharedShortcuts")); return; }
         if (moved > 0) await ReloadAsync();
     }
 
@@ -139,13 +139,13 @@ public partial class MainWindow
         var stored = _desk.Where(d => d.Location == ItemLocation.Stored).ToList();
         if (stored.Count > 0 && MessageBox.Show(
                 mode == DesktopManager.ModeFolders
-                    ? $"Placer les {stored.Count} élément(s) déjà rangés dans des dossiers de catégorie sur le bureau ?"
-                    : $"Ramener les {stored.Count} élément(s) des dossiers de catégorie dans Centre PC et retirer ces dossiers du bureau ?",
-                "Centre PC", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+                    ? Loc.F("Desktop.PutItemAlreadyPut", stored.Count)
+                    : Loc.F("Desktop.BringItemCategoryFolders", stored.Count),
+                Loc.T("App.Name"), MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
         {
             int n = await Task.Run(() => DesktopManager.Refile(stored));
             await AfterTidyAsync();
-            ShowToast($"{n} élément(s) déplacé(s)");
+            ShowToast(Loc.F("Desktop.ItemMoved", n));
         }
         else RefreshAll();
     }
@@ -155,20 +155,20 @@ public partial class MainWindow
         var all = items.ToList();
         // Les fichiers ne vont plus dans le rangement caché : ils se rangent dans Documents, Images…
         var files = all.Where(i => !i.IsShortcut && i.FilePath != null)
-            .Select(i => new DocItem { Path = i.FilePath, IsFolder = Directory.Exists(i.FilePath), Origin = i.Location == ItemLocation.Stored ? "ancien rangement de Centre PC (dossier caché)" : "sur le bureau" })
+            .Select(i => new DocItem { Path = i.FilePath, IsFolder = Directory.Exists(i.FilePath), Origin = i.Location == ItemLocation.Stored ? Loc.T("Desktop.FormerCentrePcStorage") : Loc.T("Desktop.Desktop2") })
             .ToList();
         if (files.Count > 0) { OpenDocSorter(files); if (files.Count == all.Count) return; }
         var list = all.Where(i => i.IsShortcut).ToList();
         int shared = list.Count(i => i.Location == ItemLocation.PublicDesktop);
         int n = await Task.Run(() => DesktopManager.Store(list));
         await AfterTidyAsync();
-        ShowToast((n == 0 ? "Aucun élément n'a pu être rangé." : $"{n} élément(s) rangé(s) dans Centre PC.") + SharedNote(shared));
+        ShowToast((n == 0 ? Loc.T("Desktop.NoItemCouldPut") : Loc.F("Desktop.ItemPutAwayCentre", n)) + SharedNote(shared));
     }
 
     private async void RestoreAll_Click(object sender, RoutedEventArgs e)
     {
         var items = _desk.Where(d => d.Location == ItemLocation.Stored).ToList();
-        if (items.Count == 0) { ShowToast("Aucun élément rangé à remettre."); return; }
+        if (items.Count == 0) { ShowToast(Loc.T("Desktop.NoPutAwayItems")); return; }
         await RestoreAsync(items);
     }
 
@@ -177,14 +177,14 @@ public partial class MainWindow
         var list = items.ToList();
         int n = await Task.Run(() => DesktopManager.Restore(list));
         await AfterTidyAsync();
-        ShowToast($"{n} élément(s) remis sur le bureau");
+        ShowToast(Loc.F("Desktop.ItemPutBackDesktop", n));
     }
 
     private async void Legacy_Click(object sender, RoutedEventArgs e)
     {
         int n = DesktopManager.RemoveEmptyThemeFolders();
         await ReloadAsync();
-        ShowToast($"{n} dossier(s) vide(s) supprimé(s)");
+        ShowToast(Loc.F("Desktop.EmptyFolderDeleted", n));
     }
 
     private void OpenStore_Click(object sender, RoutedEventArgs e) => Updates.Open(Settings.StoreDir);
@@ -223,7 +223,7 @@ public partial class MainWindow
     private void UpdateStyleStatus()
     {
         int n = IconStyler.Backups.Count;
-        StyleStatus.Text = n > 0 ? $"Style appliqué à {n} icône(s). Les icônes d'origine sont sauvegardées." : "Icônes d'origine de Windows.";
+        StyleStatus.Text = n > 0 ? Loc.F("Desktop.StyleAppliedIconOriginal", n) : Loc.T("Desktop.OriginalWindowsIcons");
         RevertStyleButton.IsEnabled = n > 0;
         UpdateDeskOptions();
     }
@@ -233,7 +233,7 @@ public partial class MainWindow
     {
         bool show = DeskOptionsPanel.Visibility != Visibility.Visible;
         DeskOptionsPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-        DeskOptionsToggle.Content = show ? "Réduire" : "Personnaliser";
+        DeskOptionsToggle.Content = show ? Loc.T("Desktop.Collapse") : Loc.T("Desktop.Customize");
     }
 
     /// <summary>
@@ -244,35 +244,35 @@ public partial class MainWindow
     {
         if (DeskOptionsSummary == null) return;
         bool folders = DesktopManager.FoldersMode, styled = IconStyler.IsStyled;
-        var parts = new List<string> { folders ? "Rangement dans des dossiers de catégorie" : "Rangement dans Centre PC" };
-        if (styled) parts.Add("icônes stylisées");
+        var parts = new List<string> { folders ? Loc.T("Desktop.PutAwayCategoryFolders") : Loc.T("Desktop.PutAwayCentrePc") };
+        if (styled) parts.Add(Loc.T("Desktop.StyledIcons"));
         DeskOptionsSummary.Text = string.Join(" · ", parts);
 
         StyleSection.Visibility = folders || styled ? Visibility.Visible : Visibility.Collapsed;
         StyleIntro.Text = folders
-            ? "Chaque icône prend la couleur de sa catégorie. Les icônes d'origine sont sauvegardées et peuvent revenir à tout moment."
-            : "Le bureau étant rangé dans Centre PC, l'apparence ne concerne que les éléments gardés sur le bureau.";
+            ? Loc.T("Desktop.EachIconTakesCategory")
+            : Loc.T("Desktop.SinceDesktopPutAway");
         OpenStoreButton.Visibility = folders ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private async void Preview_Click(object sender, RoutedEventArgs e)
     {
         var targets = StyleTargets();
-        if (targets.Count == 0) { ShowToast("Aucune icône sur le bureau à styliser."); return; }
+        if (targets.Count == 0) { ShowToast(Loc.T("Desktop.NoIconsDesktopStyle")); return; }
         PreviewButton.IsEnabled = false;
         try
         {
             PreviewList.ItemsSource = await IconStyler.PreviewAsync(targets);
             PreviewPanel.Visibility = Visibility.Visible;
         }
-        catch (Exception ex) { ShowToast("Aperçu impossible : " + ex.Message); }
+        catch (Exception ex) { ShowToast(Loc.T("Desktop.PreviewFailed") + ex.Message); }
         finally { PreviewButton.IsEnabled = true; }
     }
 
     private async void ApplyStyle_Click(object sender, RoutedEventArgs e)
     {
         var targets = StyleTargets();
-        if (targets.Count == 0) { ShowToast("Aucune icône sur le bureau à styliser."); return; }
+        if (targets.Count == 0) { ShowToast(Loc.T("Desktop.NoIconsDesktopStyle")); return; }
         ApplyStyleButton.IsEnabled = false;
         try
         {
@@ -282,9 +282,9 @@ public partial class MainWindow
             IconLoader.ClearCache();
             await ReloadAsync();
             UpdateStyleStatus();
-            ShowToast($"Nouveau style appliqué à {n} icône(s)");
+            ShowToast(Loc.F("Desktop.NewStyleAppliedIcon", n));
         }
-        catch (Exception ex) { ShowToast("Erreur : " + ex.Message); }
+        catch (Exception ex) { ShowToast(Loc.T("Desktop.Error") + ex.Message); }
         finally { ApplyStyleButton.IsEnabled = true; }
     }
 
@@ -297,9 +297,9 @@ public partial class MainWindow
             IconLoader.ClearCache();
             await ReloadAsync();
             PreviewPanel.Visibility = Visibility.Collapsed;
-            ShowToast($"{n} icône(s) remises à l'origine");
+            ShowToast(Loc.F("Desktop.IconRestoredOriginal", n));
         }
-        catch (Exception ex) { ShowToast("Erreur : " + ex.Message); }
+        catch (Exception ex) { ShowToast(Loc.T("Desktop.Error") + ex.Message); }
         finally { UpdateStyleStatus(); }
     }
 

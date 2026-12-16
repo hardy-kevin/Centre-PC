@@ -168,7 +168,7 @@ public static partial class DeviceHealth
     private static string Str(ManagementBaseObject o, string p) { try { return o[p]?.ToString(); } catch { return null; } }
     private static long Num(ManagementBaseObject o, string p) { try { return Convert.ToInt64(o[p] ?? 0); } catch { return 0; } }
 
-    private static string Size(double bytes) => bytes >= 1e12 ? $"{bytes / 1e12:0.#} To" : bytes >= 1e9 ? $"{bytes / 1e9:0} Go" : $"{bytes / 1e6:0} Mo";
+    private static string Size(double bytes) => bytes >= 1e12 ? $"{bytes / 1e12:0.#} {Loc.T("Unit.TB")}" : bytes >= 1e9 ? $"{bytes / 1e9:0} {Loc.T("Unit.GB")}" : $"{bytes / 1e6:0} {Loc.T("Unit.MB")}";
 
     /// <summary>Lance une commande en administrateur (Windows demande l'autorisation) ; message de résultat.</summary>
     private static async Task<string> Elevated(string file, string args, string done)
@@ -177,10 +177,10 @@ public static partial class DeviceHealth
         {
             var p = Process.Start(new ProcessStartInfo(Native.SystemTool(file), args) { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden });
             if (p != null) await p.WaitForExitAsync();
-            return p == null || p.ExitCode == 0 ? done : $"L'opération n'a pas abouti (code {p.ExitCode}).";
+            return p == null || p.ExitCode == 0 ? done : Loc.F("DeviceHealth.OperationDidnTComplete", p.ExitCode);
         }
-        catch (System.ComponentModel.Win32Exception) { return "Action annulée."; }
-        catch (Exception ex) { return "Impossible : " + ex.Message; }
+        catch (System.ComponentModel.Win32Exception) { return Loc.T("DeviceHealth.ActionCanceled"); }
+        catch (Exception ex) { return Loc.T("DeviceHealth.Failed") + ex.Message; }
     }
 
     /// <summary>
@@ -198,22 +198,22 @@ public static partial class DeviceHealth
         try
         {
             var p = Process.Start(new ProcessStartInfo(Native.SystemTool("pnputil.exe"), $"/enable-device \"{id}\"") { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden });
-            if (p == null) return "Impossible de lancer l'activation.";
+            if (p == null) return Loc.T("DeviceHealth.CouldnTStartActivation");
             await p.WaitForExitAsync();
             exit = p.ExitCode;
         }
-        catch (System.ComponentModel.Win32Exception) { return "Action annulée : Windows demande l'autorisation administrateur pour activer un périphérique."; }
-        catch (Exception ex) { return "Impossible : " + ex.Message; }
-        if (exit == 3010) return $"{name} sera activé au prochain redémarrage du PC.";
+        catch (System.ComponentModel.Win32Exception) { return Loc.T("DeviceHealth.ActionCanceledWindowsAsks"); }
+        catch (Exception ex) { return Loc.T("DeviceHealth.Failed") + ex.Message; }
+        if (exit == 3010) return Loc.F("DeviceHealth.WillTurnedNextPc", name);
         await Task.Delay(1500);
         InvalidateHardware();
         var code = Pnp($"DeviceID = '{id.Replace("\\", "\\\\").Replace("'", "\\'")}'").Select(o => Num(o, "ConfigManagerErrorCode")).DefaultIfEmpty(-1).First();
-        if (code == 0) return $"{name} est activé.";
+        if (code == 0) return Loc.F("DeviceHealth.Turned", name);
         if (code == 22)
             return exit == 0
-                ? $"{name} a été activé, mais quelque chose l'a aussitôt désactivé de nouveau : en général son propre logiciel, ou une règle de l'entreprise. Ouvrez ce logiciel pour l'activer."
-                : $"Windows n'a pas pu activer {name} (code {exit}) : essayez depuis le Gestionnaire de périphériques.";
-        return code > 0 ? $"{name} est activé, mais signale encore un problème (code {code})." : $"{name} n'est plus détecté.";
+                ? Loc.F("DeviceHealth.WasTurnedButSomething", name)
+                : Loc.F("DeviceHealth.WindowsCouldnTTurn", name, exit);
+        return code > 0 ? Loc.F("DeviceHealth.TurnedButStillReports", name, code) : Loc.F("DeviceHealth.NoLongerDetected", name);
     }
 
     /// <summary>L'accès à un capteur est-il refusé dans Confidentialité de Windows (« microphone », « webcam ») ?</summary>
@@ -231,12 +231,12 @@ public static partial class DeviceHealth
 
     private static readonly Dictionary<long, string> ErrorCodes = new()
     {
-        [1] = "n'est pas configuré correctement", [3] = "a un pilote endommagé ou la mémoire manque", [10] = "ne peut pas démarrer",
-        [12] = "manque de ressources (conflit avec un autre périphérique)", [14] = "attend un redémarrage du PC", [18] = "a besoin que ses pilotes soient réinstallés",
-        [19] = "a une configuration endommagée", [21] = "est en cours de suppression", [22] = "est désactivé", [28] = "n'a pas de pilote installé",
-        [29] = "est désactivé par le micrologiciel (BIOS)", [31] = "ne fonctionne pas : Windows ne peut pas charger son pilote", [32] = "a un pilote désactivé",
-        [37] = "a un pilote qui a échoué au démarrage", [39] = "a un pilote absent ou endommagé", [41] = "a un pilote chargé mais le matériel est introuvable",
-        [43] = "a été arrêté parce qu'il a signalé un problème", [48] = "a un pilote bloqué (incompatible)", [52] = "a un pilote non signé ou non vérifiable"
+        [1] = Loc.T("DeviceHealth.NotConfiguredCorrectly"), [3] = Loc.T("DeviceHealth.HasDamagedDriverMemory"), [10] = Loc.T("DeviceHealth.TStart"),
+        [12] = Loc.T("DeviceHealth.LacksResourcesConflictAnother"), [14] = Loc.T("DeviceHealth.WaitingPcRestart"), [18] = Loc.T("DeviceHealth.NeedsDriversReinstalled"),
+        [19] = Loc.T("DeviceHealth.HasDamagedConfiguration"), [21] = Loc.T("DeviceHealth.BeingRemoved"), [22] = Loc.T("DeviceHealth.TurnedOff"), [28] = Loc.T("DeviceHealth.HasNoDriverInstalled"),
+        [29] = Loc.T("DeviceHealth.TurnedOffFirmwareBios"), [31] = Loc.T("DeviceHealth.IsnTWorkingWindows"), [32] = Loc.T("DeviceHealth.HasDisabledDriver"),
+        [37] = Loc.T("DeviceHealth.HasDriverFailedStartup"), [39] = Loc.T("DeviceHealth.HasMissingDamagedDriver"), [41] = Loc.T("DeviceHealth.HasDriverLoadedBut"),
+        [43] = Loc.T("DeviceHealth.WasStoppedBecauseReported"), [48] = Loc.T("DeviceHealth.HasBlockedDriverIncompatible"), [52] = Loc.T("DeviceHealth.HasUnsignedUnverifiableDriver")
     };
 
     /// <summary>
@@ -260,13 +260,13 @@ public static partial class DeviceHealth
     {
         var c = new DeviceCard
         {
-            Key = "problems", Title = "Périphériques en erreur", Glyph = "\uE7BA", Color = "#EF4444",
+            Key = "problems", Title = Loc.T("DeviceHealth.DevicesErrors"), Glyph = "\uE7BA", Color = "#EF4444",
             Actions =
             {
-                new DeviceAction { Label = "Rechercher les pilotes", Glyph = "\uE895", Goto = "updates", Tip = "Pilotes proposés par Windows Update (page Mises à jour)" },
-                new DeviceAction { Label = "Détecter le matériel", Glyph = "\uE72C", Tip = "Windows recherche à nouveau les périphériques branchés (autorisation administrateur)",
-                                   Run = () => Elevated("pnputil.exe", "/scan-devices", "Détection terminée : relancez l'analyse pour voir le résultat.") },
-                new DeviceAction { Label = "Gestionnaire de périphériques", Glyph = "\uE7F8", Uri = "devmgmt.msc" }
+                new DeviceAction { Label = Loc.T("DeviceHealth.SearchDrivers"), Glyph = "\uE895", Goto = "updates", Tip = Loc.T("DeviceHealth.DriversOfferedWindowsUpdate") },
+                new DeviceAction { Label = Loc.T("DeviceHealth.DetectHardware"), Glyph = "\uE72C", Tip = Loc.T("DeviceHealth.WindowsSearchesAgainConnected"),
+                                   Run = () => Elevated("pnputil.exe", "/scan-devices", Loc.T("DeviceHealth.DetectionFinishedRunScan")) },
+                new DeviceAction { Label = Loc.T("DeviceHealth.DeviceManager"), Glyph = "\uE7F8", Uri = "devmgmt.msc" }
             }
         };
         var bad = Pnp("ConfigManagerErrorCode <> 0").Where(o => Num(o, "ConfigManagerErrorCode") is not (24 or 45)).ToList();
@@ -274,12 +274,12 @@ public static partial class DeviceHealth
         foreach (var o in bad.OrderBy(o => Num(o, "ConfigManagerErrorCode") == 22 ? 1 : 0))
         {
             var code = Num(o, "ConfigManagerErrorCode");
-            var name = Str(o, "Name") ?? "Périphérique inconnu";
+            var name = Str(o, "Name") ?? Loc.T("DeviceHealth.UnknownDevice");
             var id = Str(o, "DeviceID");
             var issue = new DeviceIssue
             {
                 Level = code == 22 ? DeviceStatus.Info : DeviceStatus.Problem,
-                Text = $"{name} {(ErrorCodes.TryGetValue(code, out var why) ? why : "rencontre un problème")} (code {code})"
+                Text = Loc.F("DeviceHealth.DeviceError", name, ErrorCodes.TryGetValue(code, out var why) ? why : Loc.T("DeviceHealth.HasProblem"), code)
             };
             if (code == 22 && IsVirtual(id, name))
             {
@@ -288,20 +288,20 @@ public static partial class DeviceHealth
                 continue;
             }
             if (code == 22)
-                issue.Actions.Add(new DeviceAction { Label = "Activer", Glyph = "\uE73E", Run = () => EnableAsync(id, name) });
+                issue.Actions.Add(new DeviceAction { Label = Loc.T("DeviceHealth.Turn"), Glyph = "\uE73E", Run = () => EnableAsync(id, name) });
             else if (code is 28 or 18 or 39 or 31 or 37)
-                issue.Actions.Add(new DeviceAction { Label = "Chercher un pilote", Glyph = "\uE895", Goto = "updates" });
+                issue.Actions.Add(new DeviceAction { Label = Loc.T("DeviceHealth.LookDriver"), Glyph = "\uE895", Goto = "updates" });
             else
-                issue.Actions.Add(new DeviceAction { Label = "Redémarrer le périphérique", Glyph = "\uE72C",
-                                                     Run = () => Elevated("pnputil.exe", $"/restart-device \"{id}\"", $"{name} a été redémarré.") });
+                issue.Actions.Add(new DeviceAction { Label = Loc.T("DeviceHealth.RestartDevice"), Glyph = "\uE72C",
+                                                     Run = () => Elevated("pnputil.exe", $"/restart-device \"{id}\"", Loc.F("DeviceHealth.WasRestarted", name)) });
             c.Issues.Add(issue);
         }
         if (virtualOff.Count > 0)
-            c.Lines.Add((virtualOff.Count == 1 ? "Désactivé par son logiciel quand il ne s'en sert pas (normal) : " : "Désactivés par leur logiciel quand ils ne s'en servent pas (normal) : ")
+            c.Lines.Add((virtualOff.Count == 1 ? Loc.T("DeviceHealth.TurnedOffSoftwareWhen") : Loc.T("DeviceHealth.TurnedOffTheirSoftware"))
                         + string.Join(", ", virtualOff.Distinct()));
         int real = c.Issues.Count(i => i.Level == DeviceStatus.Problem);
-        c.Headline = real == 0 ? (c.Issues.Count == 0 ? "Tous les périphériques reconnus par Windows fonctionnent." : "Aucun périphérique en panne · certains sont désactivés.")
-                   : real == 1 ? "1 périphérique ne fonctionne pas correctement." : $"{real} périphériques ne fonctionnent pas correctement.";
+        c.Headline = real == 0 ? (c.Issues.Count == 0 ? Loc.T("DeviceHealth.AllDevicesRecognizedWindows") : Loc.T("DeviceHealth.NoBrokenDevicesSome"))
+                   : real == 1 ? Loc.T("DeviceHealth.1DeviceIsnT") : Loc.F("DeviceHealth.DevicesArenTWorking", real);
         return c;
     }
 
@@ -310,7 +310,7 @@ public static partial class DeviceHealth
     {
         var c = new DeviceCard
         {
-            Key = "audio", Title = "Son et micro", Glyph = "\uE767", Color = "#EC4899", SettingsUri = "ms-settings:sound",
+            Key = "audio", Title = Loc.T("DeviceHealth.SoundMicrophone"), Glyph = "\uE767", Color = "#EC4899", SettingsUri = "ms-settings:sound",
             Software = new[] { "Realtek Audio Console::realtek", "Dolby Access", "Nahimic", "Sonic Studio::asus,xonar,VID_0B05,VEN_1043", "SteelSeries GG::steelseries,VID_1038",
                                "Logitech G HUB::logitech,VID_046D", "Razer Synapse::razer,VID_1532", "Corsair iCUE::corsair,VID_1B1C", "HyperX NGENUITY::hyperx,VID_0951,VID_03F0",
                                "Voicemeeter", "Elgato Wave Link::elgato,VID_0FD9",
@@ -321,44 +321,44 @@ public static partial class DeviceHealth
         var input = CoreAudio.Default(render: false);
         c.Hardware = string.Join(" ", Pnp("PNPClass = 'MEDIA' OR PNPClass = 'AudioEndpoint'").Select(o => $"{Str(o, "Name")} {Str(o, "Manufacturer")} {Str(o, "DeviceID")}"));
         if (output == null)
-            c.Issues.Add(new DeviceIssue { Level = DeviceStatus.Problem, Text = "Aucune sortie audio : branchez un casque ou des haut-parleurs, ou vérifiez le pilote audio.",
-                                           Actions = { new DeviceAction { Label = "Paramètres du son", Uri = "ms-settings:sound" } } });
+            c.Issues.Add(new DeviceIssue { Level = DeviceStatus.Problem, Text = Loc.T("DeviceHealth.NoAudioOutputPlug"),
+                                           Actions = { new DeviceAction { Label = Loc.T("DeviceHealth.SoundSettings"), Uri = "ms-settings:sound" } } });
         else
         {
-            c.Lines.Add($"Sortie : {output.Name} · volume {output.Volume:0} %{(output.Muted ? " · coupé" : "")}");
+            c.Lines.Add(Loc.F("DeviceHealth.OutputLine", output.Name, output.Volume) + (output.Muted ? Loc.T("DeviceHealth.MutedSuffix") : ""));
             if (output.Muted || output.Volume < 2)
                 c.Issues.Add(new DeviceIssue
                 {
-                    Text = output.Muted ? $"Le son est coupé sur {output.Name}." : $"Le volume de {output.Name} est à zéro.",
-                    Actions = { new DeviceAction { Label = "Réactiver le son", Glyph = "\uE767", Primary = true,
-                                                   Run = () => Task.Run(() => CoreAudio.Unmute(render: true) ? "Son réactivé." : "Impossible de modifier le volume.") } }
+                    Text = output.Muted ? Loc.F("DeviceHealth.SoundMuted", output.Name) : Loc.F("DeviceHealth.VolumeZero", output.Name),
+                    Actions = { new DeviceAction { Label = Loc.T("DeviceHealth.Unmute"), Glyph = "\uE767", Primary = true,
+                                                   Run = () => Task.Run(() => CoreAudio.Unmute(render: true) ? Loc.T("DeviceHealth.SoundUnmuted") : Loc.T("DeviceHealth.CouldnTChangeVolume")) } }
                 });
         }
-        if (input == null) c.Lines.Add("Micro : aucun");
+        if (input == null) c.Lines.Add(Loc.T("DeviceHealth.MicNone"));
         else
         {
-            c.Lines.Add($"Micro : {input.Name} · niveau {input.Volume:0} %{(input.Muted ? " · coupé" : "")}");
+            c.Lines.Add(Loc.F("DeviceHealth.MicLine", input.Name, input.Volume) + (input.Muted ? Loc.T("DeviceHealth.MutedSuffix") : ""));
             if (input.Muted || input.Volume < 2)
                 c.Issues.Add(new DeviceIssue
                 {
-                    Text = input.Muted ? $"Le micro {input.Name} est coupé : on ne vous entend pas en appel." : $"Le niveau du micro {input.Name} est à zéro.",
-                    Actions = { new DeviceAction { Label = "Réactiver le micro", Glyph = "\uE720", Primary = true,
-                                                   Run = () => Task.Run(() => CoreAudio.Unmute(render: false) ? "Micro réactivé." : "Impossible de modifier le micro.") } }
+                    Text = input.Muted ? Loc.F("DeviceHealth.MicrophoneMutedPeopleT", input.Name) : Loc.F("DeviceHealth.LevelMicrophoneZero", input.Name),
+                    Actions = { new DeviceAction { Label = Loc.T("DeviceHealth.UnmuteMicrophone"), Glyph = "\uE720", Primary = true,
+                                                   Run = () => Task.Run(() => CoreAudio.Unmute(render: false) ? Loc.T("DeviceHealth.MicrophoneUnmuted") : Loc.T("DeviceHealth.CouldnTChangeMicrophone")) } }
                 });
             if (PrivacyDenied("microphone"))
                 c.Issues.Add(new DeviceIssue
                 {
-                    Text = "Les applications n'ont pas le droit d'utiliser le micro (Confidentialité de Windows).",
-                    Actions = { new DeviceAction { Label = "Autoriser le micro", Glyph = "\uE72E", Uri = "ms-settings:privacy-microphone" } }
+                    Text = Loc.T("DeviceHealth.AppsArenTAllowed"),
+                    Actions = { new DeviceAction { Label = Loc.T("DeviceHealth.AllowMicrophone"), Glyph = "\uE72E", Uri = "ms-settings:privacy-microphone" } }
                 });
         }
         SoundCards(c);
         if (output != null) c.Present.Add("speakers");
         if (input != null) c.Present.Add("mic");
         try { c.Issues.AddRange(InputChecks.Audio()); } catch (Exception ex) { Log.Error("Réglages du son", ex); }
-        if (output != null) c.Actions.Add(new DeviceAction { Label = "Trouver la bonne sortie", Glyph = "\uE767", Goto = "test:speakers", Tip = "Teste chaque casque et enceinte branchés" });
-        if (input != null) c.Actions.Add(new DeviceAction { Label = "Trouver le bon micro", Glyph = "\uE720", Goto = "test:mic", Tip = "Montre quel micro reçoit votre voix" });
-        c.Headline = !c.Issues.Any(i => i.Level >= DeviceStatus.Warning) ? "Le son et le micro sont actifs." : "Le son ou le micro demande votre attention.";
+        if (output != null) c.Actions.Add(new DeviceAction { Label = Loc.T("DeviceHealth.FindRightOutput"), Glyph = "\uE767", Goto = "test:speakers", Tip = Loc.T("DeviceHealth.TestsEachConnectedHeadset") });
+        if (input != null) c.Actions.Add(new DeviceAction { Label = Loc.T("DeviceHealth.FindRightMicrophone"), Glyph = "\uE720", Goto = "test:mic", Tip = Loc.T("DeviceHealth.ShowsWhichMicrophoneReceives") });
+        c.Headline = !c.Issues.Any(i => i.Level >= DeviceStatus.Warning) ? Loc.T("DeviceHealth.SoundMicrophoneActive") : Loc.T("DeviceHealth.SoundMicrophoneNeedsAttention");
         return c;
     }
 
@@ -391,7 +391,7 @@ public static partial class DeviceHealth
                 {
                     if (n.OperationalStatus != OperationalStatus.Up || n.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel
                         || VirtualAdapter.IsMatch(n.Description + " " + n.Name)) continue;
-                    var kind = n.NetworkInterfaceType == NetworkInterfaceType.Wireless80211 ? "Wi-Fi" : n.NetworkInterfaceType == NetworkInterfaceType.Ethernet ? "Câble (Ethernet)" : "Réseau";
+                    var kind = n.NetworkInterfaceType == NetworkInterfaceType.Wireless80211 ? "Wi-Fi" : n.NetworkInterfaceType == NetworkInterfaceType.Ethernet ? Loc.T("DeviceHealth.CableEthernet") : Loc.T("DeviceHealth.Network");
                     long bps = 0;
                     try { bps = n.Speed; } catch (NetworkInformationException) { }
                     var speed = bps > 0 ? $" · {(bps >= 1_000_000_000 ? $"{bps / 1e9:0.#} Gbit/s" : $"{bps / 1e6:0} Mbit/s")}" : "";
@@ -407,21 +407,21 @@ public static partial class DeviceHealth
 
     private static async Task<DeviceCard> Network()
     {
-        var c = new DeviceCard { Key = "network", Title = "Réseau et Internet", Glyph = "\uE701", Color = "#3B82F6", SettingsUri = "ms-settings:network-status" };
+        var c = new DeviceCard { Key = "network", Title = Loc.T("DeviceHealth.NetworkInternet"), Glyph = "\uE701", Color = "#3B82F6", SettingsUri = "ms-settings:network-status" };
         var up = await ActiveAdaptersAsync();
         if (up == null)
             // Windows n'a pas pu lister les cartes (l'une d'elles changeait d'état) : le test d'Internet ci-dessous reste valable
-            c.Lines.Add("Cartes réseau : liste momentanément indisponible, réessayez dans un instant.");
+            c.Lines.Add(Loc.T("DeviceHealth.NetworkAdaptersListTemporarily"));
         else foreach (var (kind, description, speed) in up)
             c.Lines.Add($"{kind} : {description}{speed}");
         if (up != null && up.Count == 0)
         {
             c.Issues.Add(new DeviceIssue
             {
-                Level = DeviceStatus.Problem, Text = "Aucune connexion active : Wi-Fi désactivé ou déconnecté, ou câble débranché.",
-                Actions = { new DeviceAction { Label = "Paramètres Wi-Fi", Glyph = "\uE701", Uri = "ms-settings:network-wifi" } }
+                Level = DeviceStatus.Problem, Text = Loc.T("DeviceHealth.NoActiveConnectionWi"),
+                Actions = { new DeviceAction { Label = Loc.T("DeviceHealth.WiFiSettings"), Glyph = "\uE701", Uri = "ms-settings:network-wifi" } }
             });
-            c.Headline = "Le PC n'est connecté à aucun réseau.";
+            c.Headline = Loc.T("DeviceHealth.PcIsnTConnected");
             return c;
         }
 
@@ -438,29 +438,29 @@ public static partial class DeviceHealth
             try { using var ping = new Ping(); ip = (await ping.SendPingAsync("1.1.1.1", 2000)).Status == IPStatus.Success; } catch { }
             try { dns = (await System.Net.Dns.GetHostAddressesAsync("www.microsoft.com")).Length > 0; } catch { }
         }
-        if (web) c.Headline = "Connecté à Internet.";
+        if (web) c.Headline = Loc.T("DeviceHealth.ConnectedInternet");
         else if (ip && !dns)
         {
-            c.Headline = "Internet répond, mais les noms de sites ne sont pas trouvés (DNS).";
+            c.Headline = Loc.T("DeviceHealth.InternetRespondsButSite");
             c.Issues.Add(new DeviceIssue
             {
-                Level = DeviceStatus.Problem, Text = "La résolution des noms (DNS) échoue : les sites ne s'ouvrent pas alors que la connexion fonctionne.",
-                Actions = { new DeviceAction { Label = "Vider le cache DNS", Glyph = "\uE72C", Primary = true,
-                                               Run = () => Task.Run(() => DnsFlushResolverCache() ? "Cache DNS vidé : réessayez d'ouvrir un site." : "Impossible de vider le cache DNS.") } }
+                Level = DeviceStatus.Problem, Text = Loc.T("DeviceHealth.NameResolutionDnsFails"),
+                Actions = { new DeviceAction { Label = Loc.T("DeviceHealth.ClearDnsCache"), Glyph = "\uE72C", Primary = true,
+                                               Run = () => Task.Run(() => DnsFlushResolverCache() ? Loc.T("DeviceHealth.DnsCacheClearedTry") : Loc.T("DeviceHealth.CouldnTClearDns")) } }
             });
         }
         else if (ip)
         {
-            c.Headline = "Connecté, mais l'accès au web est filtré (portail Wi-Fi, proxy ou pare-feu ?).";
-            c.Issues.Add(new DeviceIssue { Level = DeviceStatus.Warning, Text = "Un réseau public peut demander une connexion dans le navigateur avant d'accéder à Internet." });
+            c.Headline = Loc.T("DeviceHealth.ConnectedButWebAccess");
+            c.Issues.Add(new DeviceIssue { Level = DeviceStatus.Warning, Text = Loc.T("DeviceHealth.PublicNetworkMayAsk") });
         }
         else
         {
-            c.Headline = "Connecté au réseau, mais pas à Internet.";
+            c.Headline = Loc.T("DeviceHealth.ConnectedNetworkButNot");
             c.Issues.Add(new DeviceIssue
             {
-                Level = DeviceStatus.Problem, Text = "La box ou le fournisseur d'accès ne répond pas : redémarrez la box, vérifiez ses voyants et les câbles.",
-                Actions = { new DeviceAction { Label = "Utilitaire de résolution", Glyph = "\uE90F", Uri = "ms-settings:troubleshoot" } }
+                Level = DeviceStatus.Problem, Text = Loc.T("DeviceHealth.RouterInternetProviderIsn"),
+                Actions = { new DeviceAction { Label = Loc.T("DeviceHealth.Troubleshooter"), Glyph = "\uE90F", Uri = "ms-settings:troubleshoot" } }
             });
         }
         return c;
@@ -471,7 +471,7 @@ public static partial class DeviceHealth
     {
         var c = new DeviceCard
         {
-            Key = "display", Title = "Écrans et carte graphique", Glyph = "\uE7F4", Color = "#8B5CF6", SettingsUri = "ms-settings:display",
+            Key = "display", Title = Loc.T("DeviceHealth.DisplaysGraphicsCard"), Glyph = "\uE7F4", Color = "#8B5CF6", SettingsUri = "ms-settings:display",
             Software = new[] { "NVIDIA App::nvidia", "NVIDIA Control Panel::nvidia", "Panneau de configuration NVIDIA::nvidia", "GeForce Experience::nvidia", "AMD Software::amd,radeon",
                                "Intel Graphics Command Center::intel", "Intel® Graphics Software::intel", "Intel Graphics Software::intel" }
         };
@@ -480,17 +480,17 @@ public static partial class DeviceHealth
         {
             n++;
             var name = d.Monitor;
-            c.Lines.Add($"{name} : {d.Width} × {d.Height} · {d.Hz} Hz");
+            c.Lines.Add(Loc.F("DeviceHealth.Hz", name, d.Width, d.Height, d.Hz));
             if (d.MaxHz > d.Hz + 1)
             {
                 var target = d;
                 c.Issues.Add(new DeviceIssue
                 {
                     Level = DeviceStatus.Warning,
-                    Text = $"{name} fonctionne à {d.Hz} Hz alors qu'il peut afficher {d.MaxHz} Hz : l'image serait plus fluide.",
-                    Actions = { new DeviceAction { Label = $"Passer à {d.MaxHz} Hz", Glyph = "\uE7F4", Primary = true,
-                                                   Run = () => Task.Run(() => DisplayModes.SetRefresh(target) ? $"{target.Monitor} affiche maintenant {target.MaxHz} Hz." : "Windows a refusé ce réglage.") },
-                                new DeviceAction { Label = "Paramètres avancés", Uri = "ms-settings:display-advancedgraphics" } }
+                    Text = Loc.F("DeviceHealth.RunsHzAlthoughDisplay", name, d.Hz, d.MaxHz),
+                    Actions = { new DeviceAction { Label = Loc.F("DeviceHealth.SwitchHz", d.MaxHz), Glyph = "\uE7F4", Primary = true,
+                                                   Run = () => Task.Run(() => DisplayModes.SetRefresh(target) ? Loc.F("DeviceHealth.NowDisplaysHz", target.Monitor, target.MaxHz) : Loc.T("DeviceHealth.WindowsRefusedSetting")) },
+                                new DeviceAction { Label = Loc.T("DeviceHealth.AdvancedSettings"), Uri = "ms-settings:display-advancedgraphics" } }
                 });
             }
         }
@@ -503,21 +503,21 @@ public static partial class DeviceHealth
                 continue;
             DateTime? date = null;
             try { var raw = Str(g, "DriverDate"); if (raw != null) date = ManagementDateTimeConverter.ToDateTime(raw); } catch { }
-            c.Lines.Add($"Carte graphique : {gname}" + (date != null ? $" · pilote du {date:d MMMM yyyy}" : ""));
+            c.Lines.Add(Loc.F("DeviceHealth.GraphicsCard", gname) + (date != null ? Loc.F("DeviceHealth.Driver", date) : ""));
             if (gname.Contains("Microsoft Basic Display", StringComparison.OrdinalIgnoreCase))
                 c.Issues.Add(new DeviceIssue
                 {
-                    Level = DeviceStatus.Problem, Text = "La carte graphique utilise le pilote de base de Windows : jeux et vidéos seront lents.",
-                    Actions = { new DeviceAction { Label = "Installer le pilote", Glyph = "\uE895", Goto = "updates", Primary = true } }
+                    Level = DeviceStatus.Problem, Text = Loc.T("DeviceHealth.GraphicsCardUsesWindows"),
+                    Actions = { new DeviceAction { Label = Loc.T("DeviceHealth.InstallDriver"), Glyph = "\uE895", Goto = "updates", Primary = true } }
                 });
             else if (date != null && DateTime.Now - date.Value > TimeSpan.FromDays(365))
                 c.Issues.Add(new DeviceIssue
                 {
-                    Level = DeviceStatus.Info, Text = $"Le pilote de {gname} a plus d'un an : une version récente améliore souvent les jeux.",
-                    Actions = { new DeviceAction { Label = "Voir les mises à jour", Glyph = "\uE895", Goto = "updates" } }
+                    Level = DeviceStatus.Info, Text = Loc.F("DeviceHealth.DriverOverYearOld", gname),
+                    Actions = { new DeviceAction { Label = Loc.T("DeviceHealth.SeeUpdates"), Glyph = "\uE895", Goto = "updates" } }
                 });
         }
-        c.Headline = n == 0 ? "Aucun écran détecté." : n == 1 ? "1 écran." : $"{n} écrans.";
+        c.Headline = n == 0 ? Loc.T("DeviceHealth.NoDisplayDetected") : n == 1 ? Loc.T("DeviceHealth.1Display") : Loc.F("DeviceHealth.Displays", n);
         return c;
     }
 
@@ -526,7 +526,7 @@ public static partial class DeviceHealth
     {
         var c = new DeviceCard
         {
-            Key = "storage", Title = "Disques", Glyph = "\uEDA2", Color = "#10B981", SettingsUri = "ms-settings:storagesense",
+            Key = "storage", Title = Loc.T("DeviceHealth.Drives"), Glyph = "\uEDA2", Color = "#10B981", SettingsUri = "ms-settings:storagesense",
             Software = new[] { "Samsung Magician::samsung", "Crucial Storage Executive::crucial,micron", "WD Dashboard::WDC,WD ,western digital,sandisk", "Western Digital Dashboard::WDC,WD ,western digital,sandisk",
                                "Kingston SSD Manager::kingston", "CrystalDiskInfo", "SeaTools::seagate" }
         };
@@ -542,15 +542,15 @@ public static partial class DeviceHealth
         var disks = new Dictionary<string, DeviceGroup>();
         foreach (var p in CachedQuery("SELECT DeviceId, FriendlyName, HealthStatus, MediaType, BusType, Size FROM MSFT_PhysicalDisk", ns))
         {
-            var name = Str(p, "FriendlyName") ?? "Disque";
+            var name = Str(p, "FriendlyName") ?? Loc.T("DeviceHealth.Drive");
             long bus = Num(p, "BusType"), media = Num(p, "MediaType"), health = Num(p, "HealthStatus");
-            var kind = bus == 17 ? "SSD NVMe" : media == 4 ? "SSD" : media == 3 ? "Disque dur" : bus == 7 ? "Disque USB" : "Disque";
+            var kind = bus == 17 ? Loc.T("DeviceHealth.NvmeSsd") : media == 4 ? "SSD" : media == 3 ? Loc.T("DeviceHealth.HardDrive") : bus == 7 ? Loc.T("DeviceHealth.UsbDrive") : Loc.T("DeviceHealth.Drive");
             var g = new DeviceGroup
             {
                 Title = name, Subtitle = $"{kind} · {Size(Num(p, "Size"))}" + (bus == 7 ? " · externe" : ""),
                 Glyph = media == 3 ? "\uEDA2" : bus == 7 ? "\uE88E" : "\uE8B7",
                 Level = health switch { 0 => DeviceStatus.Ok, 1 => DeviceStatus.Warning, 2 => DeviceStatus.Problem, _ => DeviceStatus.Info },
-                StatusText = health switch { 0 => "En bonne santé", 1 => "Avertissement", 2 => "Défaillant", _ => "État inconnu" },
+                StatusText = health switch { 0 => Loc.T("DeviceHealth.Healthy"), 1 => Loc.T("DeviceHealth.Warning"), 2 => Loc.T("DeviceHealth.Failing"), _ => Loc.T("DeviceHealth.UnknownStatus") },
                 External = bus == 7, IsDisk = true
             };
             disks[Str(p, "DeviceId") ?? name] = g;
@@ -559,7 +559,7 @@ public static partial class DeviceHealth
                 c.Issues.Add(new DeviceIssue
                 {
                     Level = health == 2 ? DeviceStatus.Problem : DeviceStatus.Warning,
-                    Text = $"{name} signale un problème de santé : sauvegardez vos fichiers importants sans attendre."
+                    Text = Loc.F("DeviceHealth.ReportsHealthProblemBack", name)
                 });
         }
         DeviceGroup others = null;
@@ -573,24 +573,24 @@ public static partial class DeviceHealth
             var level = pct < 5 || free < 5e9 ? DeviceStatus.Problem : pct < 10 || free < 10e9 ? DeviceStatus.Warning : DeviceStatus.Ok;
             var gauge = new DeviceGauge
             {
-                Label = label + (system ? " · Windows" : ""), Detail = $"{Size(free)} libres sur {Size(total)}",
+                Label = label + (system ? " · Windows" : ""), Detail = Loc.F("DeviceHealth.Free", Size(free), Size(total)),
                 Fraction = total > 0 ? 1 - free / total : 0, Level = level, Path = d.Name, IsSystem = system
             };
             if (letters.TryGetValue(char.ToUpperInvariant(letter[0]), out var num) && disks.TryGetValue(num, out var g)) { gauge.External = g.External; g.Gauges.Add(gauge); }
-            else (others ??= new DeviceGroup { Title = "Autres lecteurs", Glyph = "\uEDA2", Level = DeviceStatus.Ok }).Gauges.Add(gauge);
+            else (others ??= new DeviceGroup { Title = Loc.T("DeviceHealth.OtherDrives"), Glyph = "\uEDA2", Level = DeviceStatus.Ok }).Gauges.Add(gauge);
             if (level != DeviceStatus.Ok)
                 c.Issues.Add(new DeviceIssue
                 {
                     Level = level,
-                    Text = $"{label} est presque plein ({Size(free)} libres) : " + (system ? "Windows ralentit et les mises à jour peuvent échouer." : "vous ne pourrez bientôt plus y enregistrer de fichiers."),
-                    Actions = { new DeviceAction { Label = "Libérer de l'espace", Glyph = "\uE74D", Uri = "ms-settings:storagesense", Primary = system } }
+                    Text = Loc.F("DeviceHealth.AlmostFullFree", label, Size(free)) + (system ? Loc.T("DeviceHealth.WindowsSlowsDownUpdates") : Loc.T("DeviceHealth.LlSoonUnableSave")),
+                    Actions = { new DeviceAction { Label = Loc.T("DeviceHealth.FreeUpSpace"), Glyph = "\uE74D", Uri = "ms-settings:storagesense", Primary = system } }
                 });
         }
         // Disque système en premier, puis par lettre
         c.Groups.AddRange(disks.Values.OrderBy(g => g.Gauges.Any(x => x.Label.EndsWith("· Windows")) ? 0 : 1)
                                .ThenBy(g => g.Gauges.Count == 0 ? "~" : g.Gauges[0].Label));
         if (others != null) c.Groups.Add(others);
-        c.Headline = c.Issues.Count == 0 ? "Place disponible et disques en bonne santé." : "Un disque demande votre attention.";
+        c.Headline = c.Issues.Count == 0 ? Loc.T("DeviceHealth.SpaceAvailableDrivesHealthy") : Loc.T("DeviceHealth.DriveNeedsAttention");
         return c;
     }
 
@@ -599,12 +599,12 @@ public static partial class DeviceHealth
     {
         var bat = Query("SELECT EstimatedChargeRemaining, BatteryStatus FROM Win32_Battery");
         if (bat.Count == 0) return null;   // PC fixe : pas de carte
-        var c = new DeviceCard { Key = "battery", Title = "Batterie", Glyph = "\uE83F", Color = "#F59E0B", SettingsUri = "ms-settings:batterysaver" };
+        var c = new DeviceCard { Key = "battery", Title = Loc.T("DeviceHealth.Battery2"), Glyph = "\uE83F", Color = "#F59E0B", SettingsUri = "ms-settings:batterysaver" };
         var b = bat[0];
         var charge = Num(b, "EstimatedChargeRemaining");
         bool plugged = Num(b, "BatteryStatus") is 2 or 6 or 7 or 8 or 9;
-        var group = new DeviceGroup { Title = "Batterie", Subtitle = plugged ? "Branché sur secteur" : "Sur batterie", Glyph = "\uE83F", Level = DeviceStatus.Ok };
-        group.Gauges.Add(new DeviceGauge { Label = "Charge", Detail = $"{charge} %", Fraction = charge / 100.0,
+        var group = new DeviceGroup { Title = Loc.T("DeviceHealth.Battery2"), Subtitle = plugged ? Loc.T("DeviceHealth.Plugged") : Loc.T("DeviceHealth.Battery"), Glyph = "\uE83F", Level = DeviceStatus.Ok };
+        group.Gauges.Add(new DeviceGauge { Label = Loc.T("DeviceHealth.Charge"), Detail = $"{charge} %", Fraction = charge / 100.0,
                                            Level = charge < 10 && !plugged ? DeviceStatus.Problem : charge < 20 && !plugged ? DeviceStatus.Warning : DeviceStatus.Ok });
         c.Groups.Add(group);
         try
@@ -614,28 +614,28 @@ public static partial class DeviceHealth
             if (design > 0 && full > 0)
             {
                 var health = Math.Min(100, full * 100.0 / design);
-                group.Gauges.Add(new DeviceGauge { Label = "Capacité restante", Detail = $"{health:0} % de la capacité d'origine", Fraction = health / 100,
+                group.Gauges.Add(new DeviceGauge { Label = Loc.T("DeviceHealth.RemainingCapacity"), Detail = Loc.F("DeviceHealth.OriginalCapacity", health), Fraction = health / 100,
                                                    Level = health < 60 ? DeviceStatus.Warning : DeviceStatus.Ok });
                 if (health < 60)
-                    c.Issues.Add(new DeviceIssue { Level = DeviceStatus.Warning, Text = $"La batterie ne retient plus que {health:0} % de sa capacité : son autonomie est fortement réduite, un remplacement peut être envisagé." });
+                    c.Issues.Add(new DeviceIssue { Level = DeviceStatus.Warning, Text = Loc.F("DeviceHealth.BatteryOnlyHoldsCapacity", health) });
             }
         }
         catch { }
         c.Actions.Add(new DeviceAction
         {
-            Label = "Rapport détaillé", Glyph = "\uE9F9", Tip = "Rapport de Windows sur l'usure et l'autonomie (ouvert dans le navigateur)",
+            Label = Loc.T("DeviceHealth.DetailedReport"), Glyph = "\uE9F9", Tip = Loc.T("DeviceHealth.WindowsReportWearBattery"),
             Run = async () =>
             {
                 var file = Path.Combine(Path.GetTempPath(), "rapport-batterie.html");
                 var p = Process.Start(new ProcessStartInfo(Native.SystemTool("powercfg.exe"), $"/batteryreport /output \"{file}\"") { CreateNoWindow = true, UseShellExecute = false });
                 if (p != null) await p.WaitForExitAsync();
-                if (!File.Exists(file)) return "Rapport indisponible sur ce PC.";
+                if (!File.Exists(file)) return Loc.T("DeviceHealth.ReportUnavailablePc");
                 Process.Start(new ProcessStartInfo(file) { UseShellExecute = true });
                 return null;
             }
         });
-        if (charge < 15 && !plugged) c.Issues.Add(new DeviceIssue { Level = DeviceStatus.Warning, Text = "Batterie faible : branchez le chargeur." });
-        c.Headline = c.Issues.Count == 0 ? "Batterie en bon état." : "La batterie demande votre attention.";
+        if (charge < 15 && !plugged) c.Issues.Add(new DeviceIssue { Level = DeviceStatus.Warning, Text = Loc.T("DeviceHealth.BatteryLowPlugCharger") });
+        c.Headline = c.Issues.Count == 0 ? Loc.T("DeviceHealth.BatteryGoodCondition") : Loc.T("DeviceHealth.BatteryNeedsAttention");
         return c;
     }
 
@@ -647,7 +647,7 @@ public static partial class DeviceHealth
     {
         var c = new DeviceCard
         {
-            Key = "printers", Title = "Imprimantes", Glyph = "\uE749", Color = "#06B6D4", SettingsUri = "ms-settings:printers",
+            Key = "printers", Title = Loc.T("DeviceHealth.Printers"), Glyph = "\uE749", Color = "#06B6D4", SettingsUri = "ms-settings:printers",
             Software = new[] { "HP Smart::hp", "Epson::epson", "Canon::canon", "Brother::brother", "Samsung Printer::samsung", "Kyocera::kyocera", "Lexmark::lexmark", "Xerox::xerox" }
         };
         var all = QueryOrNull("SELECT Name, Default, WorkOffline, DetectedErrorState, PrinterStatus FROM Win32_Printer");
@@ -661,17 +661,17 @@ public static partial class DeviceHealth
             bool def = Str(p, "Default") == "True";
             int waiting = jobs.Count(j => j.Equals(name, StringComparison.OrdinalIgnoreCase));
             c.Lines.Add($"{name}{(def ? " · par défaut" : "")}{(waiting > 0 ? $" · {waiting} document(s) en attente" : "")}");
-            var queue = new DeviceAction { Label = "File d'attente", Glyph = "\uE9F9", Uri = $"rundll32.exe printui.dll,PrintUIEntry /o /n \"{name}\"" };
+            var queue = new DeviceAction { Label = Loc.T("DeviceHealth.Queue"), Glyph = "\uE9F9", Uri = $"rundll32.exe printui.dll,PrintUIEntry /o /n \"{name}\"" };
             if (Str(p, "WorkOffline") == "True" || Num(p, "PrinterStatus") == 7)
-                c.Issues.Add(new DeviceIssue { Text = $"{name} est hors ligne : allumez-la et vérifiez sa connexion (câble ou Wi-Fi).", Actions = { queue } });
+                c.Issues.Add(new DeviceIssue { Text = Loc.F("DeviceHealth.OfflineTurnCheckConnection", name), Actions = { queue } });
             var err = Num(p, "DetectedErrorState");
-            var errText = err switch { 3 => "papier presque épuisé", 4 => "plus de papier", 5 => "encre ou toner presque épuisé", 6 => "plus d'encre ou de toner",
-                                       7 => "capot ouvert", 8 => "bourrage papier", 10 => "intervention nécessaire", 11 => "bac de sortie plein", _ => null };
+            var errText = err switch { 3 => Loc.T("DeviceHealth.PaperAlmostOut"), 4 => Loc.T("DeviceHealth.OutPaper"), 5 => Loc.T("DeviceHealth.InkTonerAlmostOut"), 6 => Loc.T("DeviceHealth.OutInkToner"),
+                                       7 => Loc.T("DeviceHealth.CoverOpen"), 8 => Loc.T("DeviceHealth.PaperJam"), 10 => Loc.T("DeviceHealth.InterventionRequired"), 11 => Loc.T("DeviceHealth.OutputTrayFull"), _ => null };
             if (errText != null) c.Issues.Add(new DeviceIssue { Level = err is 3 or 5 ? DeviceStatus.Info : DeviceStatus.Warning, Text = $"{name} : {errText}.", Actions = { queue } });
             if (waiting > 0 && errText == null)
-                c.Issues.Add(new DeviceIssue { Level = DeviceStatus.Info, Text = $"{waiting} document(s) attendent sur {name} : s'ils sont bloqués, annulez-les depuis la file d'attente.", Actions = { queue } });
+                c.Issues.Add(new DeviceIssue { Level = DeviceStatus.Info, Text = Loc.F("DeviceHealth.DocumentWaitingIfThey", waiting, name), Actions = { queue } });
         }
-        c.Headline = c.Issues.Count == 0 ? (printers.Count == 1 ? "Imprimante prête." : $"{printers.Count} imprimantes prêtes.") : "Une imprimante demande votre attention.";
+        c.Headline = c.Issues.Count == 0 ? (printers.Count == 1 ? Loc.T("DeviceHealth.PrinterReady") : Loc.F("DeviceHealth.PrintersReady", printers.Count)) : Loc.T("DeviceHealth.PrinterNeedsAttention");
         return c;
     }
 
@@ -683,23 +683,23 @@ public static partial class DeviceHealth
     {
         var spooler = Query("SELECT State, StartMode FROM Win32_Service WHERE Name = 'Spooler'").FirstOrDefault();
         var state = spooler == null ? null : Str(spooler, "State");
-        c.Headline = "Impossible de lire les imprimantes.";
+        c.Headline = Loc.T("DeviceHealth.CouldnTReadPrinters");
         if (state != null && !state.Equals("Running", StringComparison.OrdinalIgnoreCase))
         {
             bool disabled = string.Equals(Str(spooler, "StartMode"), "Disabled", StringComparison.OrdinalIgnoreCase);
             c.Issues.Add(new DeviceIssue
             {
-                Text = $"Le service d'impression de Windows est arrêté{(disabled ? " et désactivé" : "")} : aucune imprimante ne peut fonctionner. "
-                     + (disabled ? "Réactivez le service « Spouleur d'impression » (démarrage automatique)." : "Redémarrez le PC ; si le problème revient, démarrez le service « Spouleur d'impression »."),
-                Actions = { new DeviceAction { Label = "Services de Windows", Glyph = "\uE713", Uri = "services.msc" } }
+                Text = Loc.T(disabled ? "DeviceHealth.SpoolerStoppedDisabled" : "DeviceHealth.SpoolerStopped") + " "
+                     + (disabled ? Loc.T("DeviceHealth.TurnPrintSpoolerService") : Loc.T("DeviceHealth.RestartPcIfProblem")),
+                Actions = { new DeviceAction { Label = Loc.T("DeviceHealth.WindowsServices"), Glyph = "\uE713", Uri = "services.msc" } }
             });
         }
         else
         {
             c.Issues.Add(new DeviceIssue
             {
-                Text = "Windows n'arrive pas à lire la liste des imprimantes : un pilote d'imprimante est probablement défaillant. Supprimez l'imprimante concernée, puis ajoutez-la de nouveau.",
-                Actions = { new DeviceAction { Label = "Imprimantes", Glyph = "\uE749", Uri = "ms-settings:printers" } }
+                Text = Loc.T("DeviceHealth.WindowsTReadList"),
+                Actions = { new DeviceAction { Label = Loc.T("DeviceHealth.Printers"), Glyph = "\uE749", Uri = "ms-settings:printers" } }
             });
         }
         return c;
@@ -723,17 +723,17 @@ public static partial class DeviceHealth
         };
         foreach (var a in adapters)
         {
-            c.Lines.Add($"Adaptateur : {Str(a, "Name")}");
+            c.Lines.Add(Loc.F("DeviceHealth.AdapterLine", Str(a, "Name")));
             if (Num(a, "ConfigManagerErrorCode") != 0)
-                c.Issues.Add(new DeviceIssue { Level = DeviceStatus.Problem, Text = $"L'adaptateur Bluetooth ne fonctionne pas (code {Num(a, "ConfigManagerErrorCode")}).",
-                                               Actions = { new DeviceAction { Label = "Gestionnaire de périphériques", Uri = "devmgmt.msc" } } });
+                c.Issues.Add(new DeviceIssue { Level = DeviceStatus.Problem, Text = Loc.F("DeviceHealth.BluetoothFailed", Num(a, "ConfigManagerErrorCode")),
+                                               Actions = { new DeviceAction { Label = Loc.T("DeviceHealth.DeviceManager"), Uri = "devmgmt.msc" } } });
         }
         var paired = all.Where(o => !adapters.Contains(o))
             .Select(o => Str(o, "Name")).Where(n => !string.IsNullOrWhiteSpace(n) && !BtNoise.IsMatch(n))
             .Distinct(StringComparer.CurrentCultureIgnoreCase).OrderBy(n => n).ToList();
-        if (paired.Count > 0) c.Lines.Add($"Appareils associés : {string.Join(", ", paired.Take(8))}{(paired.Count > 8 ? "…" : "")}");
-        c.Headline = c.Issues.Count == 0 ? $"Bluetooth disponible · {paired.Count} appareil(s) associé(s)." : "Le Bluetooth ne fonctionne pas.";
-        c.Lines.Add("Un appareil ne se connecte plus ? Vérifiez que le Bluetooth est activé, puis supprimez et associez-le à nouveau.");
+        if (paired.Count > 0) c.Lines.Add(Loc.F("DeviceHealth.Paired", string.Join(", ", paired.Take(8)) + (paired.Count > 8 ? "…" : "")));
+        c.Headline = c.Issues.Count == 0 ? Loc.F("DeviceHealth.BluetoothAvailablePairedDevice", paired.Count) : Loc.T("DeviceHealth.BluetoothIsnTWorking");
+        c.Lines.Add(Loc.T("DeviceHealth.DeviceNoLongerConnects"));
         return c;
     }
 
@@ -746,9 +746,9 @@ public static partial class DeviceHealth
         if (cams.Count == 0) return null;
         var c = new DeviceCard
         {
-            Key = "camera", Title = "Caméra", Glyph = "\uE714", Color = "#14B8A6", SettingsUri = "ms-settings:privacy-webcam",
+            Key = "camera", Title = Loc.T("DeviceHealth.Camera"), Glyph = "\uE714", Color = "#14B8A6", SettingsUri = "ms-settings:privacy-webcam",
             Software = new[] { "Logi Tune::logitech,VID_046D", "Logitech Capture::logitech,VID_046D", "Logitech G HUB::logitech,VID_046D", "Razer Synapse::razer,VID_1532", "Elgato Camera Hub::elgato,VID_0FD9" },
-            Actions = { new DeviceAction { Label = "Tester la caméra", Glyph = "\uE714", Uri = "microsoft.windows.camera:", Tip = "Ouvre l'application Caméra de Windows" } }
+            Actions = { new DeviceAction { Label = Loc.T("DeviceHealth.TestCamera"), Glyph = "\uE714", Uri = "microsoft.windows.camera:", Tip = Loc.T("DeviceHealth.OpensWindowsCameraApp") } }
         };
         foreach (var cam in cams)
         {
@@ -756,16 +756,16 @@ public static partial class DeviceHealth
             c.Hardware += $" {Str(cam, "Manufacturer")} {Str(cam, "DeviceID")}";
             var code = Num(cam, "ConfigManagerErrorCode");
             if (code == 22)
-                c.Issues.Add(new DeviceIssue { Text = $"{Str(cam, "Name")} est désactivée.",
-                                               Actions = { new DeviceAction { Label = "Activer", Glyph = "\uE73E", Primary = true,
+                c.Issues.Add(new DeviceIssue { Text = Loc.F("DeviceHealth.CameraDisabled", Str(cam, "Name")),
+                                               Actions = { new DeviceAction { Label = Loc.T("DeviceHealth.Turn"), Glyph = "\uE73E", Primary = true,
                                                                               Run = () => EnableAsync(Str(cam, "DeviceID"), Str(cam, "Name")) } } });
             else if (code != 0)
-                c.Issues.Add(new DeviceIssue { Level = DeviceStatus.Problem, Text = $"{Str(cam, "Name")} ne fonctionne pas (code {code})." });
+                c.Issues.Add(new DeviceIssue { Level = DeviceStatus.Problem, Text = Loc.F("DeviceHealth.DeviceNotWorking", Str(cam, "Name"), code) });
         }
         if (PrivacyDenied("webcam"))
-            c.Issues.Add(new DeviceIssue { Text = "Les applications n'ont pas le droit d'utiliser la caméra (Confidentialité de Windows).",
-                                           Actions = { new DeviceAction { Label = "Autoriser la caméra", Glyph = "\uE72E", Uri = "ms-settings:privacy-webcam", Primary = true } } });
-        c.Headline = c.Issues.Count == 0 ? "Caméra prête." : "La caméra demande votre attention.";
+            c.Issues.Add(new DeviceIssue { Text = Loc.T("DeviceHealth.AppsArenTAllowed2"),
+                                           Actions = { new DeviceAction { Label = Loc.T("DeviceHealth.AllowCamera"), Glyph = "\uE72E", Uri = "ms-settings:privacy-webcam", Primary = true } } });
+        c.Headline = c.Issues.Count == 0 ? Loc.T("DeviceHealth.CameraReady") : Loc.T("DeviceHealth.CameraNeedsAttention");
         return c;
     }
 
@@ -774,7 +774,7 @@ public static partial class DeviceHealth
     {
         var c = new DeviceCard
         {
-            Key = "input", Title = "Clavier, souris et manettes", Glyph = "\uE765", Color = "#64748B", SettingsUri = "ms-settings:mousetouchpad",
+            Key = "input", Title = Loc.T("DeviceHealth.KeyboardMouseControllers"), Glyph = "\uE765", Color = "#64748B", SettingsUri = "ms-settings:mousetouchpad",
             Software = new[] { "Logitech G HUB::logitech,VID_046D", "Logi Options+::logitech,VID_046D", "Logitech Options::logitech,VID_046D", "Razer Synapse::razer,VID_1532",
                                "Corsair iCUE::corsair,VID_1B1C", "SteelSeries GG::steelseries,VID_1038", "HyperX NGENUITY::hyperx,VID_0951,VID_03F0", "ROCCAT Swarm::roccat,VID_1E7D",
                                "Glorious Core::glorious,VID_258A", "Wootility::wooting,VID_31E3", "DS4Windows::VID_054C,dualshock,dualsense",
@@ -794,23 +794,23 @@ public static partial class DeviceHealth
         if (pads.Count > 0)
         {
             c.Present.Add("gamepad");
-            c.Actions.Add(new DeviceAction { Label = "Tester les manettes", Glyph = "\uE7FC", Goto = "test:gamepad", Tip = "Boutons, sticks, gâchettes et vibrations" });
-            c.Actions.Add(new DeviceAction { Label = "Calibrer (Windows)", Glyph = "\uE7FC", Uri = "joy.cpl", Tip = "Contrôleurs de jeu de Windows : calibrage" });
+            c.Actions.Add(new DeviceAction { Label = Loc.T("DeviceHealth.TestControllers"), Glyph = "\uE7FC", Goto = "test:gamepad", Tip = Loc.T("DeviceHealth.ButtonsSticksTriggersVibration") });
+            c.Actions.Add(new DeviceAction { Label = "Calibrer (Windows)", Glyph = "\uE7FC", Uri = "joy.cpl", Tip = Loc.T("DeviceHealth.WindowsGameControllersCalibration") });
         }
         bool laptop = InputChecks.IsLaptop();
         if (kb.Count > 0) c.Issues.AddRange(InputChecks.Keyboard(laptop));
         if (mice.Count > 0) c.Issues.AddRange(InputChecks.Mouse(laptop));
-        c.Lines.Add(Line("Claviers", kb));
-        c.Lines.Add(Line("Souris et pavés tactiles", mice));
-        c.Lines.Add(pads.Count == 0 ? "Manettes : aucune branchée" : Line("Manettes", pads));
+        c.Lines.Add(Line(Loc.T("DeviceHealth.Keyboards"), kb));
+        c.Lines.Add(Line(Loc.T("DeviceHealth.MiceTouchpads"), mice));
+        c.Lines.Add(pads.Count == 0 ? Loc.T("DeviceHealth.ControllersNoneConnected") : Line(Loc.T("DeviceHealth.Controllers"), pads));
         foreach (var o in kb.Concat(mice).Concat(pads).Where(o => Num(o, "ConfigManagerErrorCode") is not (0 or 24 or 45)))
-            c.Issues.Add(new DeviceIssue { Level = DeviceStatus.Problem, Text = $"{Str(o, "Name")} ne fonctionne pas (code {Num(o, "ConfigManagerErrorCode")}).",
-                                           Actions = { new DeviceAction { Label = "Redémarrer le périphérique", Glyph = "\uE72C",
-                                                                          Run = () => Elevated("pnputil.exe", $"/restart-device \"{Str(o, "DeviceID")}\"", "Périphérique redémarré.") } } });
-        c.Headline = c.Issues.Any(i => i.Level == DeviceStatus.Problem) ? "Un périphérique de saisie ne fonctionne pas."
-                   : c.Issues.Any(i => i.Level == DeviceStatus.Warning) ? "Un réglage gêne l'utilisation du clavier ou de la souris."
-                   : c.Issues.Count > 0 ? "Clavier et souris reconnus · quelques réglages à connaître."
-                   : pads.Count > 0 ? "Clavier, souris et manettes reconnus." : "Clavier et souris reconnus.";
+            c.Issues.Add(new DeviceIssue { Level = DeviceStatus.Problem, Text = Loc.F("DeviceHealth.DeviceNotWorking", Str(o, "Name"), Num(o, "ConfigManagerErrorCode")),
+                                           Actions = { new DeviceAction { Label = Loc.T("DeviceHealth.RestartDevice"), Glyph = "\uE72C",
+                                                                          Run = () => Elevated("pnputil.exe", $"/restart-device \"{Str(o, "DeviceID")}\"", Loc.T("DeviceHealth.DeviceRestarted")) } } });
+        c.Headline = c.Issues.Any(i => i.Level == DeviceStatus.Problem) ? Loc.T("DeviceHealth.InputDeviceIsnT")
+                   : c.Issues.Any(i => i.Level == DeviceStatus.Warning) ? Loc.T("DeviceHealth.SettingGetsWayUsing")
+                   : c.Issues.Count > 0 ? Loc.T("DeviceHealth.KeyboardMouseRecognizedFew")
+                   : pads.Count > 0 ? Loc.T("DeviceHealth.KeyboardMouseControllersRecognized") : Loc.T("DeviceHealth.KeyboardMouseRecognized");
         return c;
     }
 
@@ -866,7 +866,7 @@ internal static partial class CoreAudio
         {
             // eRender 0 / eCapture 1 ; eMultimedia 1 (eCommunications pour le micro : celui des appels)
             if (en.GetDefaultAudioEndpoint(render ? 0 : 1, render ? 1 : 2, out var dev) != 0 || dev == null) return null;
-            name = FriendlyName(dev) ?? (render ? "Sortie audio" : "Micro");
+            name = FriendlyName(dev) ?? (render ? Loc.T("DeviceHealth.AudioOutput") : Loc.T("DeviceHealth.Microphone"));
             var iid = typeof(IAudioEndpointVolume).GUID;
             dev.Activate(ref iid, 0x17, IntPtr.Zero, out var obj);   // CLSCTX_ALL
             Marshal.ReleaseComObject(dev);
@@ -960,7 +960,7 @@ internal static class DisplayModes
             var mon = new DISPLAY_DEVICE { cb = Marshal.SizeOf<DISPLAY_DEVICE>() };
             string name = EnumDisplayDevices(dd.DeviceName, 0, ref mon, 0) ? mon.DeviceString : null;
             if (string.IsNullOrWhiteSpace(name) || name.Contains("Generic", StringComparison.OrdinalIgnoreCase) || name.Contains("générique", StringComparison.OrdinalIgnoreCase))
-                name = $"Écran {res.Count + 1}";
+                name = Loc.F("DeviceHealth.Display", res.Count + 1);
             res.Add(new Display(dd.DeviceName, name, cur.dmPelsWidth, cur.dmPelsHeight, cur.dmDisplayFrequency, max));
         }
         return res;

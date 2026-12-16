@@ -658,7 +658,7 @@ public class AccessibleTextTests
     [Fact]
     public void Elements_de_liste_annonces_par_leur_nom()
     {
-        Assert.Equal("Jeux, 3 application(s)", new ThemeGroup { Name = "Jeux", Items = new() { new AppItem(), new AppItem(), new AppItem() } }.ToString());
+        Assert.Equal("Jeux, 3 applications", new ThemeGroup { Name = "Jeux", Items = new() { new AppItem(), new AppItem(), new AppItem() } }.ToString());
         Assert.Equal("Outil, 1.0 vers 2.0", new WingetUpdate { Name = "Outil", Version = "1.0", Available = "2.0" }.ToString());
     }
 }

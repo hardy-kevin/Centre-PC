@@ -135,7 +135,7 @@ public static class StartupPrograms
     /// </summary>
     public static string SetEnabled(StartupEntry e, bool enabled)
     {
-        if (e.Machine) return "Cette entrée concerne tous les utilisateurs du PC : elle se règle dans les paramètres de Windows.";
+        if (e.Machine) return Loc.T("StartupPrograms.EntryConcernsAllUsers");
         try
         {
             using var k = Registry.CurrentUser.CreateSubKey(Approved + e.ApprovedKey);

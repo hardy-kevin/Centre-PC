@@ -55,7 +55,7 @@ public static class PreviousInstall
     public static List<string> LegacyDirs() => new() { ExeDataDir, StoreDataDir };
 
     private static string Label(string dir) =>
-        Same(dir, ExeDataDir) ? "Version GitHub" : "Version Microsoft Store";
+        Same(dir, ExeDataDir) ? Loc.T("PreviousInstall.GithubVersion") : Loc.T("PreviousInstall.MicrosoftStoreVersion");
 
     private static bool Same(string a, string b) =>
         string.Equals(Path.GetFullPath(a).TrimEnd('\\'), Path.GetFullPath(b).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
@@ -141,7 +141,7 @@ public static class PreviousInstall
                 if (k == null || !File.Exists(SelfInstall.InstalledExe)) return null;
                 var v = FileVersionInfo.GetVersionInfo(SelfInstall.InstalledExe);
                 var installed = new Version(v.FileMajorPart, v.FileMinorPart, v.FileBuildPart);
-                return installed < FirstSharedVersion ? "La version téléchargée sur GitHub" : null;
+                return installed < FirstSharedVersion ? Loc.T("PreviousInstall.VersionDownloadedGithub") : null;
             }
             if (Same(dir, StoreDataDir))
             {
@@ -150,7 +150,7 @@ public static class PreviousInstall
                 // lisible d'ici : si elle est à jour, elle a déjà déplacé ses données elle-même à son démarrage.
                 var packages = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages");
                 return Directory.Exists(packages) && Directory.EnumerateDirectories(packages, "*.CentrePC_*").Any()
-                    ? "La version Microsoft Store" : null;
+                    ? Loc.T("PreviousInstall.MicrosoftStoreVersion2") : null;
             }
         }
         catch { }
@@ -162,7 +162,7 @@ public static class PreviousInstall
     {
         var cfg = Settings.Current;
         var moved = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        var archive = Path.Combine(Settings.DataDir, "Ancienne installation", Label(dir));
+        var archive = Path.Combine(Settings.DataDir, Loc.T("PreviousInstall.PreviousInstallation"), Label(dir));
 
         // 1) Réglages de l'ancienne version (lus avant de déplacer quoi que ce soit)
         Config old = null;
@@ -362,9 +362,8 @@ public static class PreviousInstall
         if (Settings.Current.OtherInstallNoticed.Contains(key, StringComparer.OrdinalIgnoreCase)) return null;
         Settings.Current.OtherInstallNoticed.Add(key);
         Settings.Save();
-        var kept = r.BlockedShortcuts > 0 ? $" et garde {Plural(r.BlockedShortcuts, "icône rangée", "icônes rangées")}" : "";
-        return $"{r.BlockedBy} de Centre PC (ancienne version) est encore installée{kept}. "
-             + "Mettez-la à jour ou désinstallez-la : ses réglages et ses icônes seront repris ici au démarrage suivant.";
+        var kept = r.BlockedShortcuts > 0 ? Loc.F("PreviousInstall.AndKeeps", Loc.Plural("PreviousInstall.Icons", r.BlockedShortcuts)) : "";
+        return Loc.F("PreviousInstall.StillInstalled", r.BlockedBy, kept);
     }
 
     /// <summary>Message après un déplacement, ou null.</summary>
@@ -373,15 +372,15 @@ public static class PreviousInstall
         var r = Last;
         if (r == null || !r.Imported) return null;
         var parts = new List<string>();
-        if (r.Shortcuts > 0) parts.Add(Plural(r.Shortcuts, "icône rangée", "icônes rangées"));
-        if (r.Documents > 0) parts.Add(Plural(r.Documents, "document", "documents"));
-        if (r.DocFolders > 0) parts.Add(Plural(r.DocFolders, "dossier de documents", "dossiers de documents"));
-        if (r.Choices) parts.Add("vos réglages");
+        if (r.Shortcuts > 0) parts.Add(Loc.Plural("PreviousInstall.Icons", r.Shortcuts));
+        if (r.Documents > 0) parts.Add(Loc.Plural("PreviousInstall.Documents", r.Documents));
+        if (r.DocFolders > 0) parts.Add(Loc.Plural("PreviousInstall.DocFolders", r.DocFolders));
+        if (r.Choices) parts.Add(Loc.T("PreviousInstall.YourSettings"));
         if (parts.Count == 0) return null;
-        var list = parts.Count == 1 ? parts[0] : string.Join(", ", parts.Take(parts.Count - 1)) + " et " + parts[^1];
+        var list = parts.Count == 1 ? parts[0] : string.Join(", ", parts.Take(parts.Count - 1)) + " " + Loc.T("Common.And") + " " + parts[^1];
         if (r.Shortcuts == 0 && r.Documents == 0 && !r.Choices)
-            return $"Centre PC a retrouvé {list} de son plan de rangement : ils figurent de nouveau dans la page Documents.";
-        return $"Données de l'ancienne version de Centre PC reprises : {list}. Tout se remet en place comme avant (page Bureau, « Remettre sur le bureau »).";
+            return Loc.F("PreviousInstall.FoundPlan", list);
+        return Loc.F("PreviousInstall.Imported", list);
     }
 
     private static string Plural(int n, string one, string many) => n == 1 ? $"1 {one}" : $"{n} {many}";

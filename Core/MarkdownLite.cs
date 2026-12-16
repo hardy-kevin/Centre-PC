@@ -114,6 +114,12 @@ public static class MarkdownLite
     /// <summary>Document intégré à Centre PC (CONDITIONS.md, CONFIDENTIALITE.md), le même que celui du dépôt.</summary>
     public static string Embedded(string name)
     {
+        // Traduction dans la langue de l'interface si elle existe (« CONDITIONS.en.md »), sinon le texte français
+        if (Loc.Language != Loc.Reference && name.EndsWith(".md", StringComparison.OrdinalIgnoreCase))
+        {
+            using var t = Assembly.GetExecutingAssembly().GetManifestResourceStream(name[..^3] + "." + Loc.Language + ".md");
+            if (t != null) { using var tr = new StreamReader(t); return tr.ReadToEnd(); }
+        }
         using var s = Assembly.GetExecutingAssembly().GetManifestResourceStream(name);
         if (s == null) return null;
         using var r = new StreamReader(s);

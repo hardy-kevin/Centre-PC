@@ -8,6 +8,10 @@ $ErrorActionPreference = 'Continue'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $opt = if ($ParamsJson) { $ParamsJson | ConvertFrom-Json } else { Get-Content -LiteralPath $Params -Raw -Encoding UTF8 | ConvertFrom-Json }
 $LogPath = $opt.Log
+# Langue de l'interface de Centre PC : textes affichés en français ou en anglais (les codes de statut restent les mêmes)
+# (noms des paramètres distincts de $Anglais : PowerShell ne distingue pas les majuscules des variables)
+$script:Anglais = "$($opt.Langue)" -eq 'en'
+function T([string]$texteFr, [string]$texteEn) { if ($script:Anglais) { $texteEn } else { $texteFr } }
 
 # Ce script tourne en administrateur mais écrit dans les dossiers de l'utilisateur (journal, réglages, raccourcis mis de
 # côté). Si l'un d'eux a été remplacé par un lien (jonction, lien symbolique) vers un autre endroit, un programme sans
@@ -29,7 +33,7 @@ function Log([string]$m) {
 }
 function Etape($cle, $statut, $detail = '') { Log "##ETAPE|$cle|$statut|$detail" }
 
-Log "Démarrage : $(Get-Date -Format 'dd/MM/yyyy HH:mm')"
+Log (T "Démarrage : $(Get-Date -Format 'dd/MM/yyyy HH:mm')" "Started: $(Get-Date -Format 'MM/dd/yyyy h:mm tt')")
 $reboot = $false
 
 # ---------------------------------------------------------------- Point de restauration
@@ -37,8 +41,8 @@ if ($opt.RestorePoint) {
     Etape 'restore' 'En cours'
     try {
         Checkpoint-Computer -Description 'Avant Centre PC' -RestorePointType MODIFY_SETTINGS -ErrorAction Stop
-        Etape 'restore' 'OK' 'créé'
-    } catch { Etape 'restore' 'IGNORÉ' 'protection système désactivée ou déjà créé aujourd''hui' }
+        Etape 'restore' 'OK' (T 'créé' 'created')
+    } catch { Etape 'restore' 'IGNORÉ' (T 'protection système désactivée ou déjà créé aujourd''hui' 'system protection turned off or already created today') }
 }
 
 # ---------------------------------------------------------------- Applications (winget)
@@ -85,7 +89,7 @@ function Net([string]$t) { ("$t" -replace '[|\r\n]', ' ').Trim() }
 function AppEtat([string]$id, [string]$statut, [string]$detail = '') { Log "##APP|$(Net $id)|$statut|$(Net $detail)" }
 
 function Manuel([string]$id, [string]$nom, [string]$message, [string]$installateur = '') {
-    Log "  ⚠ Action manuelle : $message"
+    Log (T "  ⚠ Action manuelle : $message" "  ⚠ Action needed: $message")
     Log "##MANUEL|$(Net $id)|$(Net $nom)|$(Net $message)|$(Net $installateur)"
     AppEtat $id 'À faire' $message
 }
@@ -159,7 +163,7 @@ if ($opt.Apps) {
         $winget = Get-ChildItem "$env:ProgramFiles\WindowsApps\Microsoft.DesktopAppInstaller_*_x64__8wekyb3d8bbwe\winget.exe" -ErrorAction SilentlyContinue |
             Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
     }
-    if (-not $winget) { Etape 'apps' 'ERREUR' 'winget introuvable (installez « Programme d''installation d''application » depuis le Microsoft Store)' }
+    if (-not $winget) { Etape 'apps' 'ERREUR' (T 'winget introuvable (installez « Programme d''installation d''application » depuis le Microsoft Store)' 'winget not found (install “App Installer” from the Microsoft Store)') }
     else {
         # Installateurs préparés : dans un dossier de Program Files, non modifiable sans droits. Ce script tourne en
         # administrateur et y supprime des dossiers : dans un dossier de l'utilisateur, un programme sans droits pourrait
@@ -183,12 +187,12 @@ if ($opt.Apps) {
             $id = "$($p.Id)"; $nom = if ($p.Name) { "$($p.Name)" } else { $id }
             if (-not $id) { continue }
             $total++
-            Log "> Mise à jour de $id"
-            AppEtat $id 'En cours' 'téléchargement et installation…'
+            Log (T "> Mise à jour de $id" "> Updating $id")
+            AppEtat $id 'En cours' (T 'téléchargement et installation…' 'downloading and installing…')
 
             if ($id.EndsWith('…')) {   # identifiant tronqué par winget : recherche partielle, sans contrôle possible
                 $r = Invoke-Winget (@('upgrade', '--query', $id.TrimEnd('…'), '--include-unknown') + $communs)
-                if ($r.Code -eq 0) { $ok++; AppEtat $id 'À jour' } else { $echecs++; Log "  ! échec ($($r.Code))"; AppEtat $id 'Échec' "code $($r.Code)" }
+                if ($r.Code -eq 0) { $ok++; AppEtat $id 'À jour' } else { $echecs++; Log (T "  ! échec ($($r.Code))" "  ! failed ($($r.Code))"); AppEtat $id 'Échec' "code $($r.Code)" }
                 continue
             }
 
@@ -202,36 +206,36 @@ if ($opt.Apps) {
 
             # ---------- 1) Vérifications préalables pour les mises à jour qui désinstallent d'abord
             if (Test-Risque $id) {
-                Log "  Cette mise à jour peut désinstaller l'ancienne version : vérification avant de commencer…"
-                AppEtat $id 'En cours' 'vérification avant de désinstaller l''ancienne version…'
+                Log (T "  Cette mise à jour peut désinstaller l'ancienne version : vérification avant de commencer…" "  This update may uninstall the old version: checking before starting…")
+                AppEtat $id 'En cours' (T 'vérification avant de désinstaller l''ancienne version…' 'checking before uninstalling the old version…')
                 $ouverts = Get-ProcessusDans $dossier
                 if ($ouverts.Count -gt 0) {
                     $noms = ($ouverts | Select-Object -ExpandProperty ProcessName -Unique) -join ', '
-                    Manuel $id $nom "$nom est ouvert ($noms) : fermez-le puis relancez la mise à jour. Aucune modification n'a été effectuée."
+                    Manuel $id $nom (T "$nom est ouvert ($noms) : fermez-le puis relancez la mise à jour. Aucune modification n'a été effectuée." "$nom is open ($noms): close it, then run the update again. Nothing was changed.")
                     $manuels++; continue
                 }
                 $pret = Get-Installateur $id
                 if ($pret.Code -ne 0 -or -not $pret.Fichier -or $pret.Fichier.Length -lt 1kb) {
-                    Manuel $id $nom "Impossible de préparer la nouvelle version de $nom (téléchargement ou vérification en échec, code $($pret.Code)). La mise à jour a été ignorée afin de ne pas désinstaller l'application : mettez-la à jour depuis l'application elle-même ou depuis le site de l'éditeur."
+                    Manuel $id $nom (T "Impossible de préparer la nouvelle version de $nom (téléchargement ou vérification en échec, code $($pret.Code)). La mise à jour a été ignorée afin de ne pas désinstaller l'application : mettez-la à jour depuis l'application elle-même ou depuis le site de l'éditeur." "Could not prepare the new version of $nom (download or check failed, code $($pret.Code)). The update was skipped so the app is not uninstalled: update it from the app itself or from the publisher's website.")
                     $manuels++; continue
                 }
                 $sig = Get-AuthenticodeSignature -LiteralPath $pret.Fichier.FullName -ErrorAction SilentlyContinue
                 if ($sig -and "$($sig.Status)" -in 'HashMismatch', 'NotTrusted', 'Incompatible') {
-                    Manuel $id $nom "L'installateur de $nom a une signature invalide ($($sig.Status)). Mise à jour ignorée par sécurité."
+                    Manuel $id $nom (T "L'installateur de $nom a une signature invalide ($($sig.Status)). Mise à jour ignorée par sécurité." "The installer for $nom has an invalid signature ($($sig.Status)). Update skipped for safety.")
                     Remove-Item -LiteralPath $pret.Dossier -Recurse -Force -ErrorAction SilentlyContinue
                     $manuels++; continue
                 }
                 $lettre = $env:SystemDrive.TrimEnd(':')
                 $libre = (Get-PSDrive -Name $lettre -ErrorAction SilentlyContinue).Free
                 if ($libre -and $libre -lt (3 * $pret.Fichier.Length + 500MB)) {
-                    Manuel $id $nom "Pas assez d'espace disque pour installer la nouvelle version de $nom. Libérez de l'espace puis relancez la mise à jour."
+                    Manuel $id $nom (T "Pas assez d'espace disque pour installer la nouvelle version de $nom. Libérez de l'espace puis relancez la mise à jour." "Not enough disk space to install the new version of $nom. Free up some space, then run the update again.")
                     $manuels++; continue
                 }
                 # Le manifeste confirme (ou non) la désinstallation préalable : mémorisé pour les prochaines fois
                 if ($pret.Manifeste -match '(?im)^\s*UpgradeBehavior:\s*(\w+)') {
                     $risque[$id] = ($Matches[1] -eq 'uninstallPrevious'); Save-Risque
                 }
-                Log "  Nouvelle version prête et vérifiée : $($pret.Fichier.Name)"
+                Log (T "  Nouvelle version prête et vérifiée : $($pret.Fichier.Name)" "  New version ready and checked: $($pret.Fichier.Name)")
             }
 
             # ---------- 2) Mise à jour
@@ -242,21 +246,21 @@ if ($opt.Apps) {
 
             # L'application exige son dossier d'installation : on lui redonne celui de la version actuelle
             if ($r.Code -eq $codes.EmplacementRequis -and $dossierImpose) {
-                Log "  Nouvel essai en conservant le dossier actuel : $dossierImpose"
+                Log (T "  Nouvel essai en conservant le dossier actuel : $dossierImpose" "  Trying again in the current folder: $dossierImpose")
                 $r = Invoke-Winget (@('upgrade', '--id', $id, '--exact', '--include-unknown', '--location', $dossierImpose) + $communs)
             }
             if ($r.Code -in $codes.RedemarrageAFinir, $codes.RedemarrageAvant) { $reboot = $true }
 
             # ---------- 3) Contrôle : l'application est-elle toujours là ?
             if ($etaitInstalle -and -not (Test-Installe $id)) {
-                Log "  ! $nom n'est plus installé après la mise à jour : réinstallation…"
+                Log (T "  ! $nom n'est plus installé après la mise à jour : réinstallation…" "  ! $nom is no longer installed after the update: reinstalling…")
                 $ri = Invoke-Winget (@('install', '--id', $id, '--exact') + $communs)
                 if ($ri.Code -in $codes.RedemarrageAFinir, $codes.RedemarrageAvant) { $reboot = $true }
-                if (Test-Installe $id) { Log "  Réinstallé correctement"; $ok++; AppEtat $id 'À jour' 'réinstallée automatiquement' }
+                if (Test-Installe $id) { Log (T "  Réinstallé correctement" "  Reinstalled successfully"); $ok++; AppEtat $id 'À jour' (T 'réinstallée automatiquement' 'reinstalled automatically') }
                 else {
                     if (-not $pret) { $pret = Get-Installateur $id }
                     $chemin = if ($pret -and $pret.Fichier) { $pret.Fichier.FullName } else { '' }
-                    Manuel $id $nom "$nom a été désinstallé par sa mise à jour mais la nouvelle version n'a pas pu s'installer. Lancez l'installateur préparé pour le réinstaller." $chemin
+                    Manuel $id $nom (T "$nom a été désinstallé par sa mise à jour mais la nouvelle version n'a pas pu s'installer. Lancez l'installateur préparé pour le réinstaller." "$nom was uninstalled by its update, but the new version could not be installed. Run the prepared installer to reinstall it.") $chemin
                     $manuels++; $pret = $null
                 }
                 if ($pret) { Remove-Item -LiteralPath $pret.Dossier -Recurse -Force -ErrorAction SilentlyContinue }
@@ -267,17 +271,17 @@ if ($opt.Apps) {
             # ---------- 4) Résultat
             switch ($r.Code) {
                 0                           { $ok++; AppEtat $id 'À jour' }
-                $codes.RedemarrageAFinir    { $ok++; AppEtat $id 'À jour' 'redémarrage nécessaire' }
-                $codes.RedemarrageAvant     { $ok++; Log "  Redémarrez le PC pour terminer."; AppEtat $id 'À jour' 'redémarrage nécessaire' }
-                $codes.NonApplicable        { $ok++; Log "  Déjà à jour."; AppEtat $id 'À jour' 'déjà à jour' }
-                $codes.HachageDifferent     { $reportes++; Log "  Reporté : l'éditeur a changé son fichier et le catalogue winget n'est pas encore à jour. Nouvel essai dans quelques jours."
-                                              AppEtat $id 'Reporté' "l'éditeur vient de changer son fichier ; nouvel essai à la prochaine mise à jour" }
-                $codes.EmplacementRequis    { $manuels++; Manuel $id $nom "$nom ne peut pas être mis à jour automatiquement : lancez $nom, qui se met à jour lui-même." }
-                $codes.TechnoDifferente     { $manuels++; Manuel $id $nom "La nouvelle version de $nom s'installe différemment de l'actuelle : elle doit être désinstallée puis réinstallée manuellement. Si $nom est installé par un autre logiciel (par exemple un lanceur de jeux), excluez-le des mises à jour dans Réglages." }
-                { $_ -in $codes.AppliOuverte, $codes.FichierUtilise } { $manuels++; Manuel $id $nom "$nom est ouvert : fermez-le puis relancez la mise à jour." }
-                $codes.DisquePlein          { $manuels++; Manuel $id $nom "Disque plein : libérez de l'espace puis relancez la mise à jour de $nom." }
-                $codes.PasDeReseau          { $echecs++; Log "  ! pas de connexion Internet"; AppEtat $id 'Échec' 'pas de connexion internet' }
-                default                     { $echecs++; Log "  ! échec ($($r.Code))"; AppEtat $id 'Échec' "erreur $($r.Code) (détails dans le journal)" }
+                $codes.RedemarrageAFinir    { $ok++; AppEtat $id 'À jour' (T 'redémarrage nécessaire' 'restart required') }
+                $codes.RedemarrageAvant     { $ok++; Log (T "  Redémarrez le PC pour terminer." "  Restart the PC to finish."); AppEtat $id 'À jour' (T 'redémarrage nécessaire' 'restart required') }
+                $codes.NonApplicable        { $ok++; Log (T "  Déjà à jour." "  Already up to date."); AppEtat $id 'À jour' (T 'déjà à jour' 'already up to date') }
+                $codes.HachageDifferent     { $reportes++; Log (T "  Reporté : l'éditeur a changé son fichier et le catalogue winget n'est pas encore à jour. Nouvel essai dans quelques jours." "  Postponed: the publisher changed its file and the winget catalog is not up to date yet. Will try again in a few days.")
+                                              AppEtat $id 'Reporté' (T "l'éditeur vient de changer son fichier ; nouvel essai à la prochaine mise à jour" "the publisher just changed its file; will try again at the next update") }
+                $codes.EmplacementRequis    { $manuels++; Manuel $id $nom (T "$nom ne peut pas être mis à jour automatiquement : lancez $nom, qui se met à jour lui-même." "$nom cannot be updated automatically: open $nom, which updates itself.") }
+                $codes.TechnoDifferente     { $manuels++; Manuel $id $nom (T "La nouvelle version de $nom s'installe différemment de l'actuelle : elle doit être désinstallée puis réinstallée manuellement. Si $nom est installé par un autre logiciel (par exemple un lanceur de jeux), excluez-le des mises à jour dans Réglages." "The new version of $nom installs differently from the current one: it must be uninstalled and reinstalled manually. If $nom is installed by another program (a game launcher, for example), exclude it from updates in Settings.") }
+                { $_ -in $codes.AppliOuverte, $codes.FichierUtilise } { $manuels++; Manuel $id $nom (T "$nom est ouvert : fermez-le puis relancez la mise à jour." "$nom is open: close it, then run the update again.") }
+                $codes.DisquePlein          { $manuels++; Manuel $id $nom (T "Disque plein : libérez de l'espace puis relancez la mise à jour de $nom." "Disk full: free up some space, then update $nom again.") }
+                $codes.PasDeReseau          { $echecs++; Log (T "  ! pas de connexion Internet" "  ! no Internet connection"); AppEtat $id 'Échec' (T 'pas de connexion internet' 'no Internet connection') }
+                default                     { $echecs++; Log (T "  ! échec ($($r.Code))" "  ! failed ($($r.Code))"); AppEtat $id 'Échec' (T "erreur $($r.Code) (détails dans le journal)" "error $($r.Code) (details in the log)") }
             }
         }
 
@@ -299,14 +303,14 @@ if ($opt.Apps) {
             }
         }
 
-        $resume = @("$ok à jour")
-        if ($manuels) { $resume += "$manuels action(s) requise(s)" }
-        if ($reportes) { $resume += "$reportes reportée(s)" }
-        if ($echecs) { $resume += "$echecs échec(s)" }
-        if ($total -eq 0) { Etape 'apps' 'IGNORÉ' 'aucune application sélectionnée' }
+        $resume = @((T "$ok à jour" "$ok up to date"))
+        if ($manuels) { $resume += (T "$manuels action(s) requise(s)" "$manuels action(s) needed") }
+        if ($reportes) { $resume += (T "$reportes reportée(s)" "$reportes postponed") }
+        if ($echecs) { $resume += (T "$echecs échec(s)" "$echecs failed") }
+        if ($total -eq 0) { Etape 'apps' 'IGNORÉ' (T 'aucune application sélectionnée' 'no app selected') }
         elseif ($echecs -gt 0) { Etape 'apps' 'PARTIEL' ($resume -join ', ') }
         elseif ($manuels -gt 0 -or $reportes -gt 0) { Etape 'apps' 'À VÉRIFIER' ($resume -join ', ') }
-        else { Etape 'apps' 'OK' "$total traitée(s)" }
+        else { Etape 'apps' 'OK' (T "$total traitée(s)" "$total done") }
     }
 }
 
@@ -323,47 +327,47 @@ if ($opt.WindowsUpdate) {
         $services = New-Object -ComObject Microsoft.Update.ServiceManager
         $muActif = { @($services.Services | Where-Object { $_.ServiceID -eq $mu }).Count -gt 0 }
         if (-not (& $muActif)) {
-            try { [void]$services.AddService2($mu, 7, '') } catch { Log "  Microsoft Update n'a pas pu être activé : $($_.Exception.Message)" }
+            try { [void]$services.AddService2($mu, 7, '') } catch { Log (T "  Microsoft Update n'a pas pu être activé : $($_.Exception.Message)" "  Microsoft Update could not be turned on: $($_.Exception.Message)") }
         }
         $searcher = $session.CreateUpdateSearcher()
         if (& $muActif) { $searcher.ServerSelection = 3; $searcher.ServiceID = $mu }
-        Log '> Recherche des mises à jour de Windows…'
+        Log (T '> Recherche des mises à jour de Windows…' '> Looking for Windows updates…')
         # Système seulement : les pilotes ont leur propre étape (choisis un par un dans Centre PC)
         $res = $searcher.Search("IsInstalled=0 and Type='Software' and IsHidden=0")
         $lot = New-Object -ComObject Microsoft.Update.UpdateColl
         $ignorees = 0
         foreach ($u in $res.Updates) {
-            if ($u.InstallationBehavior.CanRequestUserInput) { $ignorees++; Log "  (à installer depuis Windows Update) $($u.Title)"; continue }
+            if ($u.InstallationBehavior.CanRequestUserInput) { $ignorees++; Log (T "  (à installer depuis Windows Update) $($u.Title)" "  (to install from Windows Update) $($u.Title)"); continue }
             if (-not $u.EulaAccepted) { $u.AcceptEula() }
             Log "  • $($u.Title)"
             [void]$lot.Add($u)
         }
-        if ($lot.Count -eq 0) { Etape 'wu' 'OK' $(if ($ignorees) { "$ignorees mise(s) à jour à installer depuis Windows Update" } else { 'déjà à jour' }) }
+        if ($lot.Count -eq 0) { Etape 'wu' 'OK' $(if ($ignorees) { T "$ignorees mise(s) à jour à installer depuis Windows Update" "$ignorees update(s) to install from Windows Update" } else { T 'déjà à jour' 'already up to date' }) }
         else {
             $dl = $session.CreateUpdateDownloader(); $dl.Updates = $lot
             [void]$dl.Download()
             $prets = New-Object -ComObject Microsoft.Update.UpdateColl
             foreach ($u in $lot) { if ($u.IsDownloaded) { [void]$prets.Add($u) } }
             $okW = 0; $echecsW = $lot.Count - $prets.Count
-            if ($echecsW) { Log "  ! $echecsW mise(s) à jour non téléchargée(s)" }
+            if ($echecsW) { Log (T "  ! $echecsW mise(s) à jour non téléchargée(s)" "  ! $echecsW update(s) not downloaded") }
             if ($prets.Count -gt 0) {
                 $inst = $session.CreateUpdateInstaller(); $inst.Updates = $prets
                 $r = $inst.Install()
                 for ($i = 0; $i -lt $prets.Count; $i++) {
                     $ur = $r.GetUpdateResult($i)
-                    if ($ur.ResultCode -in 2, 3) { $okW++; Log "  Installée : $($prets.Item($i).Title)" }
-                    else { $echecsW++; Log ("  ! Échec (0x{0:X8}) : {1}" -f $ur.HResult, $prets.Item($i).Title) }
+                    if ($ur.ResultCode -in 2, 3) { $okW++; Log (T "  Installée : $($prets.Item($i).Title)" "  Installed: $($prets.Item($i).Title)") }
+                    else { $echecsW++; Log ((T "  ! Échec (0x{0:X8}) : {1}" "  ! Failed (0x{0:X8}): {1}") -f $ur.HResult, $prets.Item($i).Title) }
                 }
                 if ($r.RebootRequired) { $reboot = $true }
             }
-            $resume = @("$okW installée(s)")
-            if ($echecsW) { $resume += "$echecsW échec(s)" }
-            if ($ignorees) { $resume += "$ignorees à installer depuis Windows Update" }
+            $resume = @((T "$okW installée(s)" "$okW installed"))
+            if ($echecsW) { $resume += (T "$echecsW échec(s)" "$echecsW failed") }
+            if ($ignorees) { $resume += (T "$ignorees à installer depuis Windows Update" "$ignorees to install from Windows Update") }
             Etape 'wu' $(if ($echecsW) { 'PARTIEL' } else { 'OK' }) ($resume -join ', ')
         }
         try { if ((New-Object -ComObject Microsoft.Update.SystemInfo).RebootRequired) { $reboot = $true } } catch { }
     } catch {
-        Log "Erreur : $($_.Exception.Message)"
+        Log (T "Erreur : $($_.Exception.Message)" "Error: $($_.Exception.Message)")
         Etape 'wu' 'ERREUR' $_.Exception.Message
     }
 }
@@ -381,7 +385,7 @@ if ($opt.Drivers -and @($opt.DriverUpdates).Count -gt 0) {
         $session.ClientApplicationID = 'Centre PC'
         $voulus = @{}
         foreach ($d in @($opt.DriverUpdates)) { $voulus["$($d.Id)"] = "$($d.Name)" }
-        Log '> Recherche des pilotes sélectionnés…'
+        Log (T '> Recherche des pilotes sélectionnés…' '> Looking for the selected drivers…')
         $trouves = @{}
         $res = $session.CreateUpdateSearcher().Search("IsInstalled=0 and Type='Driver' and IsHidden=0")
         foreach ($u in $res.Updates) { if ($voulus.ContainsKey($u.Identity.UpdateID)) { $trouves[$u.Identity.UpdateID] = $u } }
@@ -389,41 +393,41 @@ if ($opt.Drivers -and @($opt.DriverUpdates).Count -gt 0) {
         foreach ($id in $voulus.Keys) {
             $nom = $voulus[$id]
             if (-not $trouves.ContainsKey($id)) {
-                Log "  $nom : plus proposé par Windows Update (déjà installé ou remplacé)"
-                PiloteEtat $id 'À jour' 'déjà installé ou remplacé par une version plus récente'
+                Log (T "  $nom : plus proposé par Windows Update (déjà installé ou remplacé)" "  ${nom}: no longer offered by Windows Update (already installed or replaced)")
+                PiloteEtat $id 'À jour' (T 'déjà installé ou remplacé par une version plus récente' 'already installed or replaced by a newer version')
                 $okP++; continue
             }
             $u = $trouves[$id]
-            Log "> Pilote : $nom ($($u.Title))"
-            PiloteEtat $id 'En cours' 'téléchargement…'
+            Log (T "> Pilote : $nom ($($u.Title))" "> Driver: $nom ($($u.Title))")
+            PiloteEtat $id 'En cours' (T 'téléchargement…' 'downloading…')
             try {
                 if (-not $u.EulaAccepted) { $u.AcceptEula() }
                 $lot = New-Object -ComObject Microsoft.Update.UpdateColl
                 [void]$lot.Add($u)
                 $dl = $session.CreateUpdateDownloader(); $dl.Updates = $lot
                 $r = $dl.Download()
-                if ($r.ResultCode -notin 2, 3) { throw "téléchargement impossible (code $($r.ResultCode))" }
-                PiloteEtat $id 'En cours' 'installation…'
+                if ($r.ResultCode -notin 2, 3) { throw (T "téléchargement impossible (code $($r.ResultCode))" "download failed (code $($r.ResultCode))") }
+                PiloteEtat $id 'En cours' (T 'installation…' 'installing…')
                 $inst = $session.CreateUpdateInstaller(); $inst.Updates = $lot
                 $r = $inst.Install()
                 $hr = $r.GetUpdateResult(0)
                 if ($hr.RebootRequired) { $reboot = $true }
                 switch ($r.ResultCode) {
-                    2 { $okP++; PiloteEtat $id 'À jour' $(if ($hr.RebootRequired) { 'redémarrage nécessaire' } else { 'installé' }); Log '  Installé correctement' }
-                    3 { $okP++; PiloteEtat $id 'À jour' 'installé avec avertissements'; Log '  Installé avec avertissements' }
-                    5 { $reportesP++; PiloteEtat $id 'Reporté' 'installation interrompue'; Log '  Interrompu' }
-                    default { $echecsP++; PiloteEtat $id 'Échec' ('erreur 0x{0:X8}' -f $hr.HResult); Log ("  ! échec (0x{0:X8})" -f $hr.HResult) }
+                    2 { $okP++; PiloteEtat $id 'À jour' $(if ($hr.RebootRequired) { T 'redémarrage nécessaire' 'restart required' } else { T 'installé' 'installed' }); Log (T '  Installé correctement' '  Installed successfully') }
+                    3 { $okP++; PiloteEtat $id 'À jour' (T 'installé avec avertissements' 'installed with warnings'); Log (T '  Installé avec avertissements' '  Installed with warnings') }
+                    5 { $reportesP++; PiloteEtat $id 'Reporté' (T 'installation interrompue' 'installation interrupted'); Log (T '  Interrompu' '  Interrupted') }
+                    default { $echecsP++; PiloteEtat $id 'Échec' ((T 'erreur 0x{0:X8}' 'error 0x{0:X8}') -f $hr.HResult); Log ((T "  ! échec (0x{0:X8})" "  ! failed (0x{0:X8})") -f $hr.HResult) }
                 }
             } catch {
-                $echecsP++; PiloteEtat $id 'Échec' $_.Exception.Message; Log "  ! échec : $($_.Exception.Message)"
+                $echecsP++; PiloteEtat $id 'Échec' $_.Exception.Message; Log (T "  ! échec : $($_.Exception.Message)" "  ! failed: $($_.Exception.Message)")
             }
         }
-        $resume = @("$okP installé(s)")
-        if ($reportesP) { $resume += "$reportesP reporté(s)" }
-        if ($echecsP) { $resume += "$echecsP échec(s)" }
+        $resume = @((T "$okP installé(s)" "$okP installed"))
+        if ($reportesP) { $resume += (T "$reportesP reporté(s)" "$reportesP postponed") }
+        if ($echecsP) { $resume += (T "$echecsP échec(s)" "$echecsP failed") }
         Etape 'drivers' $(if ($echecsP) { 'PARTIEL' } else { 'OK' }) ($resume -join ', ')
     } catch {
-        Log "Erreur : $($_.Exception.Message)"
+        Log (T "Erreur : $($_.Exception.Message)" "Error: $($_.Exception.Message)")
         Etape 'drivers' 'ERREUR' $_.Exception.Message
     }
 }
@@ -434,8 +438,8 @@ if ($opt.Store) {
     try {
         Get-CimInstance -Namespace 'root\cimv2\mdm\dmmap' -ClassName 'MDM_EnterpriseModernAppManagement_AppManagement01' -ErrorAction Stop |
             Invoke-CimMethod -MethodName UpdateScanMethod -ErrorAction Stop | Out-Null
-        Etape 'store' 'OK' 'mises à jour lancées en arrière-plan'
-    } catch { Etape 'store' 'PARTIEL' 'ouvrez Microsoft Store > Bibliothèque > Obtenir les mises à jour' }
+        Etape 'store' 'OK' (T 'mises à jour lancées en arrière-plan' 'updates started in the background')
+    } catch { Etape 'store' 'PARTIEL' (T 'ouvrez Microsoft Store > Bibliothèque > Obtenir les mises à jour' 'open Microsoft Store > Library > Get updates') }
 }
 
 # ---------------------------------------------------------------- Defender
@@ -444,12 +448,12 @@ if ($opt.Defender) {
     try {
         Update-MpSignature -ErrorAction Stop
         Etape 'defender' 'OK' (Get-MpComputerStatus).AntivirusSignatureVersion
-    } catch { Etape 'defender' 'IGNORÉ' 'Defender désactivé ou autre antivirus' }
+    } catch { Etape 'defender' 'IGNORÉ' (T 'Defender désactivé ou autre antivirus' 'Defender turned off or another antivirus in use') }
 }
 
 # ---------------------------------------------------------------- Fin
 $cles = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired',
         'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending'
 if ($cles | Where-Object { Test-Path $_ }) { $reboot = $true }
-Log "Terminé : $(Get-Date -Format 'HH:mm')"
+Log (T "Terminé : $(Get-Date -Format 'HH:mm')" "Finished: $(Get-Date -Format 'h:mm tt')")
 Log "##FIN|$([int]$reboot)"

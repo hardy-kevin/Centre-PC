@@ -15,8 +15,10 @@ public static class AccessibleText
     {
         if (string.IsNullOrEmpty(text)) return "";
         // Séparateurs visuels lus naturellement : « Documents › Administratif · 1 élément » → « Documents, Administratif, 1 élément »
-        text = text.Replace(" › ", ", ").Replace("›", ",").Replace(" · ", ", ").Replace("·", ",").Replace(" → ", " vers ").Replace("→", " vers ");
-        text = Units(text).Replace("✓", ", réussi").Replace("▶", "").Replace("…", "");
+        bool en = Loc.Language == "en";
+        var to = en ? " to " : " vers ";
+        text = text.Replace(" › ", ", ").Replace("›", ",").Replace(" · ", ", ").Replace("·", ",").Replace(" → ", to).Replace("→", to);
+        text = Units(text).Replace("✓", en ? ", passed" : ", réussi").Replace("▶", "").Replace("…", "");
         var sb = new StringBuilder(text.Length);
         bool space = false;
         foreach (var c in text)
@@ -41,28 +43,48 @@ public static class AccessibleText
         ("Mo", "mégaoctet", "mégaoctets"), ("Ko", "kilooctet", "kilooctets"), ("s", "seconde", "secondes"), ("h", "heure", "heures"), ("W", "watt", "watts"),
     };
 
-    private static readonly System.Text.RegularExpressions.Regex UnitPattern = new(
-        @"(?<n>\d+(?:[.,]\d+)?)\s?(?<u>" + string.Join("|", UnitWords.Select(u => System.Text.RegularExpressions.Regex.Escape(u.abbr))) + @")(?![\p{L}/])",
+    // Les mêmes en anglais (pluriel dès que le nombre n'est pas 1)
+    private static readonly (string abbr, string one, string many)[] UnitWordsEn =
+    {
+        ("RPM", "revolution per minute", "revolutions per minute"), ("Mbit/s", "megabit per second", "megabits per second"),
+        ("GB/s", "gigabyte per second", "gigabytes per second"), ("MB/s", "megabyte per second", "megabytes per second"),
+        ("MT/s", "megatransfer per second", "megatransfers per second"), ("TFLOPS", "teraflops", "teraflops"), ("GFLOPS", "gigaflops", "gigaflops"),
+        ("GHz", "gigahertz", "gigahertz"), ("MHz", "megahertz", "megahertz"), ("ms", "millisecond", "milliseconds"),
+        ("min", "minute", "minutes"), ("°C", "degree Celsius", "degrees Celsius"), ("TB", "terabyte", "terabytes"), ("GB", "gigabyte", "gigabytes"),
+        ("MB", "megabyte", "megabytes"), ("KB", "kilobyte", "kilobytes"), ("s", "second", "seconds"), ("h", "hour", "hours"), ("W", "watt", "watts"),
+    };
+
+    private static System.Text.RegularExpressions.Regex PatternOf((string abbr, string one, string many)[] words) => new(
+        @"(?<n>\d+(?:[.,]\d+)?)\s?(?<u>" + string.Join("|", words.Select(u => System.Text.RegularExpressions.Regex.Escape(u.abbr))) + @")(?![\p{L}/])",
         System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    private static readonly System.Text.RegularExpressions.Regex UnitPattern = PatternOf(UnitWords);
+    private static readonly System.Text.RegularExpressions.Regex UnitPatternEn = PatternOf(UnitWordsEn);
 
     public static string Units(string text)
     {
         if (string.IsNullOrEmpty(text)) return text;
-        text = UnitPattern.Replace(text, m =>
+        bool en = Loc.Language == "en";
+        var words = en ? UnitWordsEn : UnitWords;
+        text = (en ? UnitPatternEn : UnitPattern).Replace(text, m =>
         {
-            var u = UnitWords.First(x => x.abbr == m.Groups["u"].Value);
+            var u = words.First(x => x.abbr == m.Groups["u"].Value);
             double.TryParse(m.Groups["n"].Value.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var n);
-            return $"{m.Groups["n"].Value} {(n >= 2 ? u.many : u.one)}";
+            return $"{m.Groups["n"].Value} {((en ? n != 1 : n >= 2) ? u.many : u.one)}";
         });
         // « 10 boucles × 30 secondes » → « 10 boucles de 30 secondes »
-        return text.Replace(" × ", " de ");
+        return text.Replace(" × ", en ? " of " : " de ");
     }
 
     private static readonly string[] GenericVerbs =
     {
         "ouvrir", "afficher", "annuler", "garder", "supprimer", "modifier", "renommer", "ignorer", "mettre", "désinstaller", "réactiver",
         "désactiver", "activer", "tester", "corriger", "lancer", "voir", "copier", "choisir", "autre", "ne", "retirer", "éjecter", "vérifier",
-        "options", "installer", "ranger", "remettre", "masquer", "réafficher", "identifier", "exclure", "inclure", "détail", "plus"
+        "options", "installer", "ranger", "remettre", "masquer", "réafficher", "identifier", "exclure", "inclure", "détail", "plus",
+        // English
+        "open", "show", "cancel", "keep", "delete", "edit", "change", "rename", "ignore", "put", "uninstall", "reactivate", "disable", "enable",
+        "turn", "test", "fix", "run", "start", "see", "view", "copy", "choose", "other", "don't", "remove", "eject", "check", "install", "tidy",
+        "restore", "hide", "unhide", "identify", "exclude", "include", "details", "more", "undo"
     };
 
     /// <summary>

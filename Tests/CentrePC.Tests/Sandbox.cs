@@ -45,6 +45,8 @@ public static class Sandbox
         PersonNames.UseForTests(TestFirstNames, TestLastNames);
         // Pays fixe : les tests ne dépendent pas du pays réglé sur la machine (les machines de GitHub sont réglées sur les États-Unis)
         Feedback.RegionsForTests = new[] { "FR" };
+        // Signal d'âge de Windows : inconnu, sans jamais interroger le vrai Windows
+        AgeSignal.ResetForTests(null);
         Directory.CreateDirectory(Desktop);
         Directory.CreateDirectory(Programs);
     }

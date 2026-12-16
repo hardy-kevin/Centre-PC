@@ -40,16 +40,16 @@ public static class PackagedStartup
             return state switch
             {
                 StartupTaskState.Enabled or StartupTaskState.EnabledByPolicy => null,
-                StartupTaskState.DisabledByUser => "Le démarrage de Centre PC a été désactivé dans les paramètres de Windows : "
-                                                   + "rallumez-le dans Paramètres › Applications › Démarrage.",
-                StartupTaskState.DisabledByPolicy => "Le démarrage automatique est interdit sur ce PC par une stratégie de l'organisation.",
+                StartupTaskState.DisabledByUser => Loc.T("PackagedStartup.CentrePcStartupWas")
+                                                   + Loc.T("PackagedStartup.TurnBackSettingsApps"),
+                StartupTaskState.DisabledByPolicy => Loc.T("PackagedStartup.AutomaticStartupBlockedPc"),
                 _ => null
             };
         }
         catch (Exception ex)
         {
             Log.Error("Démarrage avec Windows (Store)", ex);
-            return "Le démarrage avec Windows n'a pas pu être réglé.";
+            return Loc.T("PackagedStartup.StartingWindowsCouldnT");
         }
     }
 }

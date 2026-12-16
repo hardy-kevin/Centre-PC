@@ -91,9 +91,9 @@ public static class DiskUsage
     }
 
     public static string Size(long bytes) =>
-        bytes >= 1L << 40 ? $"{bytes / (double)(1L << 40):0.##} To"
-        : bytes >= 1L << 30 ? $"{bytes / (double)(1L << 30):0.#} Go"
-        : bytes >= 1L << 20 ? $"{bytes / (double)(1L << 20):0} Mo"
-        : bytes >= 1L << 10 ? $"{bytes / 1024.0:0} Ko"
-        : $"{bytes} octets";
+        bytes >= 1L << 40 ? $"{bytes / (double)(1L << 40):0.##} {Loc.T("Unit.TB")}"
+        : bytes >= 1L << 30 ? $"{bytes / (double)(1L << 30):0.#} {Loc.T("Unit.GB")}"
+        : bytes >= 1L << 20 ? $"{bytes / (double)(1L << 20):0} {Loc.T("Unit.MB")}"
+        : bytes >= 1L << 10 ? $"{bytes / 1024.0:0} {Loc.T("Unit.KB")}"
+        : $"{bytes} {Loc.T("Unit.Bytes")}";
 }

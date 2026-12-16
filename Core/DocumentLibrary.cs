@@ -45,11 +45,11 @@ public static class DocumentLibrary
     public static List<DocRoot> Roots => new()
     {
         new() { Key = "documents", Name = "Documents", Glyph = "", Color = "#3B82F6", Path = Paths.Get(Environment.SpecialFolder.MyDocuments) },
-        new() { Key = "images", Name = "Images", Glyph = "", Color = "#EC4899", Path = Paths.Get(Environment.SpecialFolder.MyPictures) },
-        new() { Key = "musique", Name = "Musique", Glyph = "", Color = "#10B981", Path = Paths.Get(Environment.SpecialFolder.MyMusic) },
-        new() { Key = "videos", Name = "Vidéos", Glyph = "", Color = "#F59E0B", Path = Paths.Get(Environment.SpecialFolder.MyVideos) },
+        new() { Key = "images", Name = Loc.T("DocLibrary.Pictures"), Glyph = "", Color = "#EC4899", Path = Paths.Get(Environment.SpecialFolder.MyPictures) },
+        new() { Key = "musique", Name = Loc.T("DocLibrary.Music"), Glyph = "", Color = "#10B981", Path = Paths.Get(Environment.SpecialFolder.MyMusic) },
+        new() { Key = "videos", Name = Loc.T("DocLibrary.Videos"), Glyph = "", Color = "#F59E0B", Path = Paths.Get(Environment.SpecialFolder.MyVideos) },
         // Téléchargements : reçoit les programmes d'installation, archives et images disque du plan de rangement
-        new() { Key = "telechargements", Name = "Téléchargements", Glyph = "\uE896", Color = "#8B93A7", Path = Paths.Downloads },
+        new() { Key = "telechargements", Name = Loc.T("DocLibrary.Downloads"), Glyph = "\uE896", Color = "#8B93A7", Path = Paths.Downloads },
     };
 
     /// <summary>Arborescence proposée au premier lancement (l'utilisateur la modifie ensuite à sa guise).</summary>
@@ -73,21 +73,21 @@ public static class DocumentLibrary
 
     public static string KindOf(string path, bool isFolder)
     {
-        if (isFolder) return "Dossier";
+        if (isFolder) return Loc.T("DocLibrary.Kind.Folder");
         var ext = System.IO.Path.GetExtension(path).ToLowerInvariant();
-        if (ImageExt.Contains(ext)) return "Image";
-        if (AudioExt.Contains(ext)) return "Son";
-        if (VideoExt.Contains(ext)) return "Vidéo";
+        if (ImageExt.Contains(ext)) return Loc.T("DocLibrary.Kind.Image");
+        if (AudioExt.Contains(ext)) return Loc.T("DocLibrary.Kind.Sound");
+        if (VideoExt.Contains(ext)) return Loc.T("DocLibrary.Video");
         return ext switch
         {
             ".pdf" => "PDF",
-            ".doc" or ".docx" or ".odt" or ".rtf" => "Texte",
-            ".xls" or ".xlsx" or ".ods" or ".csv" => "Tableur",
-            ".ppt" or ".pptx" or ".odp" => "Présentation",
-            ".txt" or ".md" => "Note",
-            ".zip" or ".rar" or ".7z" => "Archive",
-            ".exe" or ".msi" => "Programme d'installation",
-            _ => ext.Length > 1 ? ext.TrimStart('.').ToUpperInvariant() : "Fichier"
+            ".doc" or ".docx" or ".odt" or ".rtf" => Loc.T("DocLibrary.Kind.Text"),
+            ".xls" or ".xlsx" or ".ods" or ".csv" => Loc.T("DocLibrary.Kind.Spreadsheet"),
+            ".ppt" or ".pptx" or ".odp" => Loc.T("DocLibrary.Presentation"),
+            ".txt" or ".md" => Loc.T("DocLibrary.Kind.Note"),
+            ".zip" or ".rar" or ".7z" => Loc.T("DocLibrary.Kind.Archive"),
+            ".exe" or ".msi" => Loc.T("DocLibrary.Kind.Installer"),
+            _ => ext.Length > 1 ? ext.TrimStart('.').ToUpperInvariant() : Loc.T("DocLibrary.Kind.File")
         };
     }
 
@@ -109,7 +109,7 @@ public static class DocumentLibrary
             }
         }
         // Dossiers ajoutés ailleurs (autre disque…) : groupe « Autres emplacements »
-        var other = new DocRoot { Key = "ailleurs", Name = "Autres emplacements", Glyph = "\uE8B7", Color = "#6B7280", Path = "" };
+        var other = new DocRoot { Key = "ailleurs", Name = Loc.T("DocLibrary.OtherLocations"), Glyph = "\uE8B7", Color = "#6B7280", Path = "" };
         foreach (var p in Settings.Current.DocFolders.Where(p => Directory.Exists(p) && !roots.Any(r => IsUnder(p, r.Path))))
             res.Add(new DocFolder { Path = p, Root = other, Relative = System.IO.Path.GetFileName(p.TrimEnd('\\')), FileCount = withCounts ? CountFiles(p) : 0 });
         return res;
@@ -129,10 +129,10 @@ public static class DocumentLibrary
     public static string CheckName(string name)
     {
         name = (name ?? "").Trim();
-        if (name.Length == 0) return "Indiquez un nom de dossier.";
-        if (BadName.IsMatch(name)) return "Un nom de dossier ne peut pas contenir \\ / : * ? \" < > |";
-        if (name.EndsWith('.')) return "Un nom de dossier ne peut pas finir par un point.";
-        if (Regex.IsMatch(name, @"^(CON|PRN|AUX|NUL|COM\d|LPT\d)$", RegexOptions.IgnoreCase)) return "Ce nom est réservé par Windows.";
+        if (name.Length == 0) return Loc.T("DocLibrary.EnterFolderName");
+        if (BadName.IsMatch(name)) return Loc.T("DocLibrary.FolderNameTContain");
+        if (name.EndsWith('.')) return Loc.T("DocLibrary.FolderNameTEnd");
+        if (Regex.IsMatch(name, @"^(CON|PRN|AUX|NUL|COM\d|LPT\d)$", RegexOptions.IgnoreCase)) return Loc.T("DocLibrary.NameReservedWindows");
         return null;
     }
 
@@ -167,7 +167,7 @@ public static class DocumentLibrary
         foreach (var (rootKey, rel) in Starter)
         {
             var root = Roots.First(r => r.Key == rootKey);
-            if (!string.IsNullOrEmpty(root.Path)) CreateFolder(root.Path, rel);
+            if (!string.IsNullOrEmpty(root.Path)) CreateFolder(root.Path, DocPlanner.LocalPath(rel));   // noms dans la langue de l'interface
         }
     }
 
@@ -218,13 +218,13 @@ public static class DocumentLibrary
             {
                 if (IsHiddenOrSystem(f) || IsShortcut(f)) continue;
                 if (keep.Any(k => k.Equals(System.IO.Path.GetFileName(f), StringComparison.OrdinalIgnoreCase))) continue;
-                res.Add(new DocItem { Path = f, Origin = "sur le bureau" });
+                res.Add(new DocItem { Path = f, Origin = Loc.T("Documents.Desktop") });
             }
             foreach (var d in Directory.GetDirectories(desk))
             {
                 if (IsHiddenOrSystem(d) || DesktopManager.IsThemeFolder(d)) continue;
                 if (keep.Any(k => k.Equals(System.IO.Path.GetFileName(d), StringComparison.OrdinalIgnoreCase))) continue;
-                res.Add(new DocItem { Path = d, IsFolder = true, Origin = "sur le bureau" });
+                res.Add(new DocItem { Path = d, IsFolder = true, Origin = Loc.T("Documents.Desktop") });
             }
         }
         catch { }
@@ -233,7 +233,7 @@ public static class DocumentLibrary
         {
             if (Directory.Exists(Settings.StoreDir))
                 foreach (var f in Directory.GetFiles(Settings.StoreDir).Where(f => !IsHiddenOrSystem(f) && !IsShortcut(f)))
-                    res.Add(new DocItem { Path = f, Origin = "ancien rangement de Centre PC (dossier caché)" });
+                    res.Add(new DocItem { Path = f, Origin = Loc.T("DocLibrary.FormerCentrePcStorage") });
         }
         catch { }
         return res;
@@ -308,7 +308,7 @@ public static class DocumentLibrary
         };
         int r = SHFileOperation(ref op);
         if (r != 0 || op.fAnyOperationsAborted || File.Exists(item.Path) || Directory.Exists(item.Path))
-            throw new IOException("impossible de l'envoyer à la Corbeille");
+            throw new IOException(Loc.T("DocLibrary.CouldnTSendRecycle"));
         ForgetStored(item.Path);
     }
 

@@ -348,9 +348,12 @@ public static class AppScanner
         return drop.Count == 0 ? apps : apps.Where(a => !drop.Contains(a)).ToList();
     }
 
+    /// <summary>Noms de Centre PC selon la langue (raccourcis du menu Démarrer et du bureau de l'édition Store).</summary>
+    public static readonly string[] OwnNames = { "Centre PC", "PC Center" };
+
     public static bool IsOwnApp(AppItem a)
     {
-        if (a.Name.Equals("Centre PC", StringComparison.OrdinalIgnoreCase)) return true;
+        if (OwnNames.Any(n => a.Name.Equals(n, StringComparison.OrdinalIgnoreCase))) return true;
         var t = a.Target ?? "";
         return t.Contains("CentrePC.exe", StringComparison.OrdinalIgnoreCase)
             || t.Contains(@"\RangeBureau\", StringComparison.OrdinalIgnoreCase)

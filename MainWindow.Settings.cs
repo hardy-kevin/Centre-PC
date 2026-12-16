@@ -20,54 +20,93 @@ namespace CentrePC;
 public partial class MainWindow
 {
     // ---------- Page Réglages
+    // ------------------------------------------------------------------ langue
+    private void BuildLanguageChips()
+    {
+        LanguageChips.Children.Clear();
+        var current = Settings.Current.Language ?? "";
+        // « Langue de Windows » puis les langues terminées (nom de chaque langue écrit dans cette langue)
+        var choices = new List<(string code, string label)> { ("", Loc.T("Settings.LanguageWindows")) };
+        foreach (var l in Loc.Shipped) choices.Add((l, Loc.T("Settings.LanguageName." + l)));
+        foreach (var (code, label) in choices)
+        {
+            var rb = new RadioButton { Style = (Style)FindResource("Chip"), Content = label, Tag = code, GroupName = "language",
+                                       IsChecked = code == current, Margin = new Thickness(0, 0, 8, 8) };
+            rb.Checked += (s, _) =>
+            {
+                var chosen = (string)((RadioButton)s).Tag;
+                if ((Settings.Current.Language ?? "") == chosen) return;
+                Settings.Current.Language = chosen.Length == 0 ? null : chosen;
+                Settings.Save();
+                bool changes = Loc.Choose(Settings.Current.Language, System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName) != Loc.Language;
+                LanguageRestartPanel.Visibility = changes ? Visibility.Visible : Visibility.Collapsed;
+            };
+            LanguageChips.Children.Add(rb);
+        }
+    }
+
+    private void LanguageRestart_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            App.ReleaseInstanceLock();
+            // « --updated » : la nouvelle instance attend que celle-ci soit fermée
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath, "--updated") { UseShellExecute = false });
+            _quitting = true;
+            Application.Current.Shutdown();
+        }
+        catch (Exception ex) { Log.Error("Redémarrage (langue)", ex); ShowToast(Loc.T("Settings.LanguageRestartNeeded")); }
+    }
+
     private void RefreshSettingsPage()
     {
+        BuildLanguageChips();
         _settingsInit = true;
         AutoOnlineCheck.IsChecked = Settings.Current.OnlineAllowed;
         RemoteCatalogCheck.IsChecked = Settings.Current.RemoteCatalog;
         RemoteCatalogCheck.Visibility = RemoteCatalogStatus.Visibility = RemoteCatalog.Active ? Visibility.Visible : Visibility.Collapsed;
-        RemoteCatalogStatus.Text = RemoteCatalog.Current is { } cat ? $"Catalogue du {cat.Date} : {cat.Classement.Count} application(s) reconnue(s)." : "Aucun catalogue reçu pour l'instant.";
+        RemoteCatalogStatus.Text = RemoteCatalog.Current is { } cat ? Loc.Plural("Settings.Catalog.Status", cat.Classement.Count, cat.Date) : Loc.T("Settings.Catalog.None");
         _settingsInit = false;
         int unsorted = SortCandidates(includeSkipped: true).Count;
         OnlineSummary.Text = unsorted == 0
-            ? "Toutes les applications ont une catégorie. Pour corriger un classement : « Vérifier le tri automatique »."
-            : $"{unsorted} application(s) encore dans « Autres ».";
+            ? Loc.T("Settings.Online.AllSorted")
+            : Loc.Plural("Settings.Online.Unsorted", unsorted);
         // Boutons utiles seulement s'il reste des applications non classées
         SortUnsortedButton.Visibility = unsorted > 0 ? Visibility.Visible : Visibility.Collapsed;
-        SortUnsortedText.Text = unsorted == 1 ? "Trier l'application non classée" : $"Trier les {unsorted} applications non classées";
+        SortUnsortedText.Text = Loc.Plural("Settings.SortUnsorted", unsorted);
         RetryOnlineButton.Visibility = unsorted > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         var rows = new List<ChoiceRow>();
         foreach (var kv in Settings.Current.Overrides.OrderBy(k => k.Key, StringComparer.CurrentCultureIgnoreCase))
-            rows.Add(new ChoiceRow { Name = kv.Key, Kind = "theme", Label = kv.Value, Brush = Settings.BrushOf(kv.Value) });
+            rows.Add(new ChoiceRow { Name = kv.Key, Kind = "theme", Label = Settings.DisplayName(kv.Value), Brush = Settings.BrushOf(kv.Value) });
         foreach (var n in Settings.Current.HiddenApps.OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase))
-            rows.Add(new ChoiceRow { Name = n, Kind = "hidden", Label = "Masquée", Brush = Brushes.Gray });
+            rows.Add(new ChoiceRow { Name = n, Kind = "hidden", Label = Loc.T("Settings.Choice.Hidden"), Brush = Brushes.Gray });
         foreach (var n in Settings.Current.SortSkipped.OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase))
-            rows.Add(new ChoiceRow { Name = n, Kind = "skipped", Label = "Laissée dans Autres", Brush = Settings.BrushOf(Settings.Current.DefaultCategory) });
+            rows.Add(new ChoiceRow { Name = n, Kind = "skipped", Label = Loc.T("Settings.Choice.LeftInOther"), Brush = Settings.BrushOf(Settings.Current.DefaultCategory) });
         ChoicesList.ItemsSource = rows;
         ChoicesEmpty.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        ChoicesSummary.Text = rows.Count == 0 ? "Aucun choix à réinitialiser." : $"{rows.Count} choix enregistré(s). « Annuler » rétablit le classement automatique.";
+        ChoicesSummary.Text = rows.Count == 0 ? Loc.T("Settings.Choices.None") : Loc.Plural("Settings.Choices.Count", rows.Count);
         ResetChoicesButton.IsEnabled = rows.Count > 0;
         ThemesList.ItemsSource = Settings.Current.Categories.Select(c => new ThemeRow
         {
             Name = c.Name, Glyph = Settings.GlyphOf(c.Name), Brush = Settings.BrushOf(c.Name),
-            Detail = $"{c.Keywords?.Count ?? 0} mots-clés · {_apps.Count(a => a.Theme == c.Name)} applications"
+            Detail = Loc.F("Settings.Category.Detail", c.Keywords?.Count ?? 0, _apps.Count(a => a.Theme == c.Name))
         }).ToList();
-        AppVersionText.Text = $"Version {AppUpdater.Current}" + (Native.IsPackaged ? " · Microsoft Store" : "");
+        AppVersionText.Text = Loc.F("Settings.VersionN", AppUpdater.Current) + (Native.IsPackaged ? " · Microsoft Store" : "");
         TermsStatusText.Text = Settings.Current.TermsAcceptedOn is DateTime accepted
-            ? $"Conditions d'utilisation du {DateTime.ParseExact(Terms.Version, "yyyy-MM-dd", null):d MMMM yyyy} acceptées le {accepted:d MMMM yyyy}."
+            ? Loc.F("Settings.Terms.Accepted", DateTime.ParseExact(Terms.Version, "yyyy-MM-dd", null), accepted)
             : "";
         if (Native.IsPackaged)
         {
-            AppUpdateStatus.Text = "Les mises à jour sont installées automatiquement par le Microsoft Store.";
-            AppUpdateButtonText.Text = "Ouvrir le Microsoft Store";
+            AppUpdateStatus.Text = Loc.T("Settings.AppUpdate.ByStore");
+            AppUpdateButtonText.Text = Loc.T("Settings.AppUpdate.OpenStore");
             AutoAppUpdateCheck.Visibility = Visibility.Collapsed;
         }
         _settingsInit = true;
         AutoAppUpdateCheck.IsChecked = Settings.Current.AutoCheckAppUpdate;
         _settingsInit = false;
         if (string.IsNullOrEmpty(AppUpdateStatus.Text))
-            AppUpdateStatus.Text = _online ? "Cliquez sur « Rechercher une mise à jour » pour vérifier." : "Hors connexion : la vérification aura lieu au retour de la connexion.";
+            AppUpdateStatus.Text = Loc.T(_online ? "Settings.AppUpdate.ClickToCheck" : "Settings.AppUpdate.Offline");
         RefreshExclusions();
         _settingsInit = true;
         DailyCheckBox.IsChecked = Settings.Current.DailyCheck;
@@ -75,9 +114,9 @@ public partial class MainWindow
         _settingsInit = false;
         bool canSchedule = !Native.IsPackaged && SelfInstall.IsInstalledCopy;
         DailyCheckBox.IsEnabled = TestNotifButton.IsEnabled = canSchedule;
-        DailyCheckBox.ToolTip = canSchedule ? null : "Disponible dans la version installée de Centre PC";
+        DailyCheckBox.ToolTip = canSchedule ? null : Loc.T("Settings.Daily.InstalledOnly");
         InitQuickAccessSettings();
-        AboutText.Text = $"© 2026 Kevin Hardy · licence libre GNU GPL version 3 · réglages enregistrés dans {Settings.DataDir}";
+        AboutText.Text = Loc.F("Settings.About", Settings.DataDir);
     }
 
     private bool _settingsInit;
@@ -88,7 +127,7 @@ public partial class MainWindow
         Settings.Current.DailyCheck = DailyCheckBox.IsChecked == true;
         Settings.Save();
         await Task.Run(() => BackgroundCheck.Apply(Settings.Current.DailyCheck));
-        ShowToast(Settings.Current.DailyCheck ? "Vérification quotidienne activée." : "Vérification quotidienne désactivée.");
+        ShowToast(Settings.Current.DailyCheck ? Loc.T("Settings.Daily.On") : Loc.T("Settings.Daily.Off"));
     }
 
     private async void TestNotif_Click(object sender, RoutedEventArgs e)
@@ -96,7 +135,7 @@ public partial class MainWindow
         await Task.Run(() =>
         {
             BackgroundCheck.RegisterNotifications();
-            BackgroundCheck.Notify("Centre PC", "Les notifications sont opérationnelles. Un clic ici ouvre la page Mises à jour.");
+            BackgroundCheck.Notify("Centre PC", Loc.T("Settings.Notif.Test"));
         });
     }
     private async void AutoOnline_Changed(object sender, RoutedEventArgs e)
@@ -120,7 +159,7 @@ public partial class MainWindow
     {
         // Seules les applications encore dans « Autres » et les recherches sans résultat sont relancées
         var unsorted = _apps.Where(a => a.Theme == Settings.Current.DefaultCategory).Select(a => a.Name).ToList();
-        if (unsorted.Count == 0) { ShowToast("Toutes les applications ont une catégorie : aucune recherche en ligne nécessaire."); return; }
+        if (unsorted.Count == 0) { ShowToast(Loc.T("Settings.Online.NothingToSearch")); return; }
         OnlineClassifier.Forget(unsorted);
         foreach (var x in _apps.Concat(_desk).Where(x => x.IsShortcut))
             x.Theme = Settings.Classify(x.Name, x.Target, x.Context, x.LooksLikeGame);
@@ -141,19 +180,19 @@ public partial class MainWindow
         Reclassify(r.Name);
         RefreshAll();
         RefreshSettingsPage();
-        ShowToast($"{r.Name} : choix annulé");
+        ShowToast(Loc.F("Settings.Choice.Undone", r.Name));
     }
 
     private void ResetChoices_Click(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show("Réinitialiser tous les choix de classement ?\n\nLes catégories définies manuellement, les applications masquées et celles laissées dans « Autres » reviendront au classement automatique.",
-                "Centre PC", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        if (MessageBox.Show(Loc.T("Settings.Choices.ResetConfirm"),
+                Loc.T("App.Name"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         Settings.ResetUserChoices();
         foreach (var x in _apps.Concat(_desk).Where(x => x.IsShortcut))
             x.Theme = Settings.Classify(x.Name, x.Target, x.Context, x.LooksLikeGame);
         RefreshAll();
         RefreshSettingsPage();
-        ShowToast("Choix réinitialisés : classement automatique rétabli");
+        ShowToast(Loc.T("Settings.Choices.ResetDone"));
     }
 
     // ---------- Thèmes : éditeur, export / import
@@ -179,8 +218,8 @@ public partial class MainWindow
     {
         _editingTheme = name;
         var c = name == null ? null : Settings.Find(name);
-        ThemeEditorTitle.Text = c == null ? "Nouvelle catégorie" : "Modifier la catégorie";
-        ThemeNameBox.Text = c?.Name ?? "";
+        ThemeEditorTitle.Text = Loc.T(c == null ? "CategoryEditor.New" : "CategoryEditor.EditTitle");
+        ThemeNameBox.Text = c == null ? "" : Settings.DisplayName(c.Name);
         ThemeKeywordsBox.Text = string.Join(Environment.NewLine, c?.Keywords ?? new List<string>());
         _pickedColor = c?.Color ?? Palette[new Random().Next(Palette.Length)];
         _pickedGlyph = c?.Glyph ?? GlyphChoices[0];
@@ -203,7 +242,7 @@ public partial class MainWindow
                 Width = 28, Height = 28, CornerRadius = new CornerRadius(14), Background = brush, Margin = new Thickness(0, 0, 8, 8),
                 Cursor = Cursors.Hand, BorderBrush = Brushes.White, BorderThickness = new Thickness(hex == _pickedColor ? 3 : 0), Tag = hex
             };
-            System.Windows.Automation.AutomationProperties.SetName(b, $"Couleur {colorIndex}" + (hex == _pickedColor ? ", choisie" : ""));
+            System.Windows.Automation.AutomationProperties.SetName(b, Loc.F("Settings.ColorN", colorIndex) + (hex == _pickedColor ? Loc.T("Settings.ColorPicked") : ""));
             b.MouseLeftButtonUp += (s, _) => { _pickedColor = (string)((Border)s).Tag; BuildPickers(); };
             ThemeColors.Children.Add(b);
         }
@@ -220,7 +259,7 @@ public partial class MainWindow
                 Child = new TextBlock { Text = g, FontFamily = (FontFamily)FindResource("Icons"), FontSize = 15, Foreground = Brushes.White,
                                         HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
             };
-            System.Windows.Automation.AutomationProperties.SetName(b, $"Icône {glyphIndex}" + (g == _pickedGlyph ? ", choisie" : ""));
+            System.Windows.Automation.AutomationProperties.SetName(b, Loc.F(g == _pickedGlyph ? "CategoryEditor.IconChosen" : "CategoryEditor.Icon", glyphIndex));
             b.MouseLeftButtonUp += (s, _) => { _pickedGlyph = (string)((Border)s).Tag; BuildPickers(); };
             ThemeGlyphs.Children.Add(b);
         }
@@ -231,11 +270,14 @@ public partial class MainWindow
     private async void SaveTheme_Click(object sender, RoutedEventArgs e)
     {
         var name = Settings.Normalize(ThemeNameBox.Text);
-        if (name.Length == 0) { ShowToast("Indiquez un nom de catégorie."); return; }
+        if (name.Length == 0) { ShowToast(Loc.T("CategoryEditor.NameMissing")); return; }
+        // Nom affiché inchangé : la catégorie garde son identifiant (nom français des catégories fournies)
+        if (_editingTheme != null && name.Equals(Settings.DisplayName(_editingTheme), StringComparison.CurrentCulture)) name = _editingTheme;
+        else if (_editingTheme == null) name = Settings.IdOf(name);
         var reserved = new[] { Settings.Current.DefaultCategory, Settings.FilesCategory, Settings.FavoritesCategory };
-        if (reserved.Contains(name, StringComparer.OrdinalIgnoreCase) ||
-            Settings.Current.Categories.Any(c => c.Name.Equals(name, StringComparison.OrdinalIgnoreCase) && c.Name != _editingTheme))
-        { ShowToast("Ce nom est déjà utilisé."); return; }
+        if (reserved.Any(r => r.Equals(name, StringComparison.OrdinalIgnoreCase) || Settings.DisplayName(r).Equals(name, StringComparison.CurrentCultureIgnoreCase)) ||
+            Settings.Current.Categories.Any(c => c.Name != _editingTheme && (c.Name.Equals(name, StringComparison.OrdinalIgnoreCase) || Settings.DisplayName(c.Name).Equals(name, StringComparison.CurrentCultureIgnoreCase))))
+        { ShowToast(Loc.T("CategoryEditor.NameUsed")); return; }
         var keywords = ThemeKeywordsBox.Text.Split('\n').Select(k => k.Trim()).Where(k => k.Length > 0)
             .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
@@ -256,7 +298,7 @@ public partial class MainWindow
         if (addedKeywords.Count > 0 && Feedback.Enabled)
             Feedback.RecordKeywords(name, addedKeywords, AppsInfo(_apps.SelectMany(a => a.IsSuite ? a.Members : new List<AppItem> { a }).Select(a => a.Name)));
         ThemeEditor.Visibility = Visibility.Collapsed;
-        await AfterThemesChangedAsync($"Catégorie « {name} » enregistrée");
+        await AfterThemesChangedAsync(Loc.F("CategoryEditor.Saved", Settings.DisplayName(name)));
     }
 
     private void RenameTheme(string oldName, string newName)
@@ -288,38 +330,38 @@ public partial class MainWindow
     {
         var cat = _editingTheme == null ? null : Settings.Find(_editingTheme);
         if (cat == null) return;
-        if (MessageBox.Show($"Supprimer la catégorie « {cat.Name} » ?\n\nSes applications seront reclassées dans les autres catégories.", "Centre PC",
+        if (MessageBox.Show(Loc.F("CategoryEditor.DeleteConfirm", Settings.DisplayName(cat.Name)), "Centre PC",
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         Settings.RemoveCategory(cat);
         ThemeEditor.Visibility = Visibility.Collapsed;
-        await AfterThemesChangedAsync($"Catégorie « {cat.Name} » supprimée");
+        await AfterThemesChangedAsync(Loc.F("CategoryEditor.Deleted", Settings.DisplayName(cat.Name)));
     }
 
     private async void ResetThemes_Click(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show("Revenir aux catégories et mots-clés par défaut ?\n\nLes catégories personnalisées seront supprimées. Les autres choix sont conservés.",
-                "Centre PC", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        if (MessageBox.Show(Loc.T("Settings.Categories.DefaultConfirm"),
+                Loc.T("App.Name"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         Settings.ResetThemes();
-        await AfterThemesChangedAsync("Catégories par défaut rétablies");
+        await AfterThemesChangedAsync(Loc.T("Settings.Categories.DefaultDone"));
     }
 
     private void ExportConfig_Click(object sender, RoutedEventArgs e)
     {
         var dlg = new Microsoft.Win32.SaveFileDialog
         {
-            FileName = "CentrePC.config.json", Filter = "Configuration Centre PC (*.json)|*.json",
+            FileName = "CentrePC.config.json", Filter = Loc.T("Settings.Config.Filter"),
             InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
         };
         if (dlg.ShowDialog(this) != true) return;
-        try { Settings.Export(dlg.FileName); ShowToast("Configuration exportée"); }
-        catch (Exception ex) { ShowToast("Export impossible : " + ex.Message); }
+        try { Settings.Export(dlg.FileName); ShowToast(Loc.T("Settings.Config.Exported")); }
+        catch (Exception ex) { ShowToast(Loc.F("Settings.Config.ExportFailed", ex.Message)); }
     }
 
     private async void ImportConfig_Click(object sender, RoutedEventArgs e)
     {
-        var dlg = new Microsoft.Win32.OpenFileDialog { Filter = "Configuration Centre PC (*.json)|*.json" };
+        var dlg = new Microsoft.Win32.OpenFileDialog { Filter = Loc.T("Settings.Config.Filter") };
         if (dlg.ShowDialog(this) != true) return;
-        if (MessageBox.Show("Remplacer les catégories, choix et préférences actuels par ceux de ce fichier ?", "Centre PC",
+        if (MessageBox.Show(Loc.T("Settings.Config.ImportConfirm"), "Centre PC",
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         try
         {
@@ -329,9 +371,9 @@ public partial class MainWindow
             _modeInit = false;
             TidyFilesCheck.IsChecked = Settings.Current.TidyFiles;
             StyleFoldersCheck.IsChecked = Settings.Current.StyleFolders;
-            await AfterThemesChangedAsync("Configuration importée");
+            await AfterThemesChangedAsync(Loc.T("Settings.Config.Imported"));
         }
-        catch (Exception ex) { ShowToast("Import impossible : " + ex.Message); }
+        catch (Exception ex) { ShowToast(Loc.F("Settings.Config.ImportFailed", ex.Message)); }
     }
 
     /// <summary>Après un changement de thèmes : tout est retrié, et les raccourcis rangés suivent en mode « dossiers ».</summary>
@@ -355,7 +397,7 @@ public partial class MainWindow
     private void ApplyOnlineState()
     {
         OnlineDot.Fill = _online ? Brushes.MediumSeaGreen : Brushes.Goldenrod;
-        FooterText.Text = $"Centre PC {AppUpdater.Current}" + (_online ? "" : " · hors connexion");
+        FooterText.Text = Loc.F(_online ? "Shell.Footer" : "Shell.FooterOffline", AppUpdater.Current);
         OfflineBanner.Visibility = _online ? Visibility.Collapsed : Visibility.Visible;
         ScanButton.IsEnabled = _online;
         if (!_installRunning) InstallButton.IsEnabled = _online;
@@ -413,40 +455,40 @@ public partial class MainWindow
             Updates.Open("ms-windows-store://downloadsandupdates");
             return;
         }
-        AppUpdateStatus.Text = "Recherche d'une nouvelle version…";
+        AppUpdateStatus.Text = Loc.T("Settings.AppUpdate.Checking");
         _online = await Network.IsOnlineAsync(force: fromUser);
         ApplyOnlineState();
         if (!_online)
         {
-            AppUpdateStatus.Text = "Hors connexion : la vérification aura lieu au retour de la connexion.";
-            if (fromUser) ShowToast("Pas de connexion Internet.");
+            AppUpdateStatus.Text = Loc.T("Settings.AppUpdate.Offline");
+            if (fromUser) ShowToast(Loc.T("Common.NoInternet"));
             return;
         }
         var r = await AppUpdater.GetLatestAsync();
         if (AppUpdater.IsNewer(r))
         {
             _latest = r;
-            AppUpdateStatus.Text = $"La version {r.Version} est disponible.";
-            AppUpdateButtonText.Text = $"Installer la version {r.Version}";
+            AppUpdateStatus.Text = Loc.F("Settings.AppUpdate.Available", r.Version);
+            AppUpdateButtonText.Text = Loc.F("Settings.AppUpdate.Install", r.Version);
             AppUpdateBadge.Visibility = Visibility.Visible;
-            AppUpdateBadgeText.Text = $"Version {r.Version} disponible";
+            AppUpdateBadgeText.Text = Loc.F("Nav.VersionAvailable", r.Version);
             // Proposée au démarrage, sauf si elle a déjà été refusée (elle reste installable dans Réglages)
             if (fromUser) ShowAppUpdateOverlay();
             else if (Settings.Current.SkippedAppVersion != r.Version.ToString() && !_launchScreen) { _launchScreen = true; ShowAppUpdateOverlay(); }
         }
         else
         {
-            AppUpdateStatus.Text = $"Centre PC est à jour (vérifié à {DateTime.Now:HH:mm}).";
-            AppUpdateButtonText.Text = "Rechercher une mise à jour";
+            AppUpdateStatus.Text = Loc.F("Settings.AppUpdate.UpToDateAt", DateTime.Now);
+            AppUpdateButtonText.Text = Loc.T("Settings.CheckUpdate");
             AppUpdateBadge.Visibility = Visibility.Collapsed;
-            if (fromUser) ShowToast("Centre PC est à jour");
+            if (fromUser) ShowToast(Loc.T("Settings.AppUpdate.UpToDate"));
         }
     }
 
     private void ShowAppUpdateOverlay()
     {
         if (_latest == null) return;
-        AppUpdateSubtitle.Text = $"Version {_latest.Version} · version installée : {AppUpdater.Current}";
+        AppUpdateSubtitle.Text = Loc.F("AppUpdate.Subtitle", _latest.Version, AppUpdater.Current);
         var notes = (_latest.Notes ?? "").Trim();
         AppUpdateNotes.Text = notes.Length > 600 ? notes[..600] + "…" : notes;
         AppUpdateNotes.Visibility = notes.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -466,8 +508,8 @@ public partial class MainWindow
         if (_latest != null) { Settings.Current.SkippedAppVersion = _latest.Version.ToString(); Settings.Save(); }
         AppUpdateOverlay.Visibility = Visibility.Collapsed;
         ShowToast(Settings.Current.AutoCheckAppUpdate
-            ? "Mise à jour reportée : elle s'installera quand Centre PC sera réduit près de l'horloge. Elle reste aussi disponible dans Réglages."
-            : "Mise à jour reportée. Elle reste disponible dans Réglages.");
+            ? Loc.T("AppUpdate.PostponedAuto")
+            : Loc.T("AppUpdate.Postponed"));
     }
 
     private async void AppUpdateNow_Click(object sender, RoutedEventArgs e)
@@ -476,7 +518,7 @@ public partial class MainWindow
         AppUpdateNowButton.IsEnabled = AppUpdateLaterButton.IsEnabled = false;
         AppUpdateProgress.Visibility = Visibility.Visible;
         AppUpdateProgress.Value = 0;
-        AppUpdateSubtitle.Text = "Téléchargement en cours…";
+        AppUpdateSubtitle.Text = Loc.T("AppUpdate.Downloading");
         try
         {
             await AppUpdater.InstallAsync(_latest, new Progress<double>(v => AppUpdateProgress.Value = v));
@@ -486,7 +528,7 @@ public partial class MainWindow
         }
         catch (Exception ex)
         {
-            AppUpdateSubtitle.Text = "La mise à jour a échoué : " + ex.Message;
+            AppUpdateSubtitle.Text = Loc.T("AppUpdate.Failed") + ex.Message;
             AppUpdateNowButton.IsEnabled = AppUpdateLaterButton.IsEnabled = true;
             AppUpdateProgress.Visibility = Visibility.Collapsed;
         }
@@ -509,10 +551,10 @@ public partial class MainWindow
         FeedbackCheck.IsEnabled = Feedback.Available;
         HoverSpeechCheck.IsChecked = Settings.Current.HoverSpeech;
         int n = Feedback.Enabled ? Feedback.Queue().Count : 0;
-        FeedbackStatus.Text = !Feedback.Available ? "Non proposé dans le pays réglé dans Windows : les retours ne sont proposés que dans les pays dont les règles de protection des données ont été vérifiées. Rien n'est enregistré ni envoyé."
-            : !Feedback.Enabled ? "Rien n'est enregistré ni envoyé."
-            : (n == 0 ? "Aucun retour en attente." : n == 1 ? "1 retour en attente." : $"{n} retours en attente.")
-              + (Feedback.CanSend ? " Envoi groupé, une fois par jour au plus." : " L'envoi n'est pas actif dans cette version : rien ne quitte ce PC.")
+        FeedbackStatus.Text = !Feedback.Available ? Loc.T("Settings.Feedback.NotAvailable")
+            : !Feedback.Enabled ? Loc.T("Settings.Feedback.Off")
+            : (n == 0 ? Loc.T("Settings.Feedback.QueueEmpty") : Loc.Plural("Settings.Feedback.Queue", n))
+              + " " + Loc.T(Feedback.CanSend ? "Settings.Feedback.SendDaily" : "Settings.Feedback.SendInactive")
               + (Feedback.Enabled && Feedback.LastResult != null ? " " + Feedback.LastResult : "");
         FeedbackSendButton.IsEnabled = Feedback.Enabled && Feedback.CanSend && n > 0;
     }
@@ -531,14 +573,14 @@ public partial class MainWindow
         Feedback.SetConsent(FeedbackCheck.IsChecked == true);
         if (!Feedback.Enabled) _ = Feedback.EraseAsync();   // ce qui avait déjà été envoyé
         RefreshFeedbackUi();
-        ShowToast(Feedback.Enabled ? "Merci. Vous pouvez voir à tout moment ce qui serait envoyé."
-                  : "Retours désactivés : la file d'attente est effacée, et l'effacement de ce qui avait déjà été envoyé est demandé.");
+        ShowToast(Feedback.Enabled ? Loc.T("Settings.Feedback.Thanks")
+                  : Loc.T("Settings.Feedback.Disabled"));
     }
 
     private void FeedbackView_Click(object sender, RoutedEventArgs e)
     {
         if (File.Exists(Feedback.QueuePath)) Updates.Open("notepad.exe", $"\"{Feedback.QueuePath}\"");
-        else ShowToast(Feedback.Enabled ? "Aucun retour en attente pour l'instant." : "Rien n'est enregistré : les retours sont désactivés.");
+        else ShowToast(Feedback.Enabled ? Loc.T("Settings.Feedback.PreviewEmpty") : Loc.T("Settings.Feedback.PreviewOff"));
     }
 
     private async void FeedbackSend_Click(object sender, RoutedEventArgs e)
@@ -546,14 +588,14 @@ public partial class MainWindow
         FeedbackSendButton.IsEnabled = false;
         int n = await Feedback.SendAsync(DateTime.Now, force: true);
         RefreshFeedbackUi();
-        ShowToast(n > 0 ? $"{n} retour(s) envoyé(s). Merci." : Feedback.LastResult ?? "Rien à envoyer.");
+        ShowToast(n > 0 ? Loc.Plural("Settings.Feedback.Sent", n) : Feedback.LastResult ?? Loc.T("Settings.Feedback.NothingToSend"));
     }
 
     private void FeedbackClear_Click(object sender, RoutedEventArgs e)
     {
         Feedback.Clear();
         RefreshFeedbackUi();
-        ShowToast("File d'attente effacée.");
+        ShowToast(Loc.T("Settings.Feedback.Cleared"));
     }
 
     private void ResetHiddenNotes_Click(object sender, RoutedEventArgs e)
@@ -562,7 +604,7 @@ public partial class MainWindow
         Settings.Current.HiddenDeviceNotes.Clear();
         Settings.Save();
         _deviceViews.Clear();
-        ShowToast(n == 0 ? "Aucune information n'était masquée." : "Les informations masquées sont de nouveau visibles dans Périphériques.");
+        ShowToast(n == 0 ? Loc.T("Settings.Hints.NoneHidden") : Loc.T("Settings.Hints.Restored"));
     }
 
     // Conditions, confidentialité, usage professionnel : lus dans l'appli (un seul document), jamais sur GitHub
@@ -577,6 +619,6 @@ public partial class MainWindow
     {
         bool show = LogBox.Visibility != Visibility.Visible;
         LogBox.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-        LogToggle.Content = show ? "Masquer les détails" : "Afficher les détails";
+        LogToggle.Content = Loc.T(show ? "Updates.HideDetails" : "Updates.ShowDetails2");
     }
 }

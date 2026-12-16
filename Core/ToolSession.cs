@@ -14,17 +14,17 @@ public static class ToolSession
 
     public static readonly Tool[] Tools =
     {
-        new("CPU-Z", "CPUID.CPU-Z", "cpuz*.exe", "processeur, carte mère, mémoire (timings, SPD)"),
-        new("GPU-Z", "TechPowerUp.GPU-Z", "GPU-Z*.exe", "carte graphique (BIOS, bus PCIe, capteurs)"),
-        new("CrystalDiskInfo", "CrystalDewWorld.CrystalDiskInfo", "DiskInfo64*.exe", "santé S.M.A.R.T. détaillée des disques"),
-        new("CrystalDiskMark", "CrystalDewWorld.CrystalDiskMark", "DiskMark64*.exe", "mesure de référence des disques"),
-        new("HWiNFO", "REALiX.HWiNFO", "HWiNFO64*.exe", "tous les capteurs et l'inventaire complet"),
+        new("CPU-Z", "CPUID.CPU-Z", "cpuz*.exe", Loc.T("ToolSession.ProcessorMotherboardMemoryTimings")),
+        new("GPU-Z", "TechPowerUp.GPU-Z", "GPU-Z*.exe", Loc.T("ToolSession.GraphicsCardBiosPcie")),
+        new("CrystalDiskInfo", "CrystalDewWorld.CrystalDiskInfo", "DiskInfo64*.exe", Loc.T("ToolSession.DetailedMRT")),
+        new("CrystalDiskMark", "CrystalDewWorld.CrystalDiskMark", "DiskMark64*.exe", Loc.T("ToolSession.ReferenceDriveBenchmark")),
+        new("HWiNFO", "REALiX.HWiNFO", "HWiNFO64*.exe", Loc.T("ToolSession.AllSensorsFullInventory")),
     };
 
     /// <summary>Ouvre l'outil (Windows demande l'autorisation). Renvoie un message d'erreur, ou null.</summary>
     public static string Open(Tool t)
     {
-        if (RemoteCatalog.IsDisabled("outils-expert")) return "Les outils d'expert sont suspendus pour l'instant (un correctif est en préparation).";
+        if (RemoteCatalog.IsDisabled("outils-expert")) return Loc.T("ToolSession.ExpertToolsSuspendedNow");
         try
         {
             var dir = Path.Combine(Path.GetTempPath(), "CentrePC-outils");
@@ -37,7 +37,7 @@ public static class ToolSession
             Updates.StartVerifiedElevated(script, Script, ("Id", t.WingetId), ("Filter", t.ExeFilter), ("Marker", marker), ("Log", log));
             return null;
         }
-        catch (System.ComponentModel.Win32Exception) { return "Autorisation refusée."; }
+        catch (System.ComponentModel.Win32Exception) { return Loc.T("ToolSession.PermissionDenied"); }
         catch (Exception ex) { Log.Error("Outil " + t.Name, ex); return ex.Message; }
     }
 

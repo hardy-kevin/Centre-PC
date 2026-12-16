@@ -118,7 +118,7 @@ internal static partial class CoreAudio
             {
                 if (list.Item(i, out var dev) != 0 || dev == null) continue;
                 dev.GetId(out var id);
-                var name = FriendlyName(dev) ?? (render ? "Sortie audio" : "Micro");
+                var name = FriendlyName(dev) ?? Loc.T(render ? "Audio.FallbackOutput" : "Audio.FallbackMic");
                 res.Add(new AudioDevice(id, name, string.Equals(id, defaultId, StringComparison.OrdinalIgnoreCase), render, AudioDevices.WaveIndexOf(id, render)));
                 Marshal.ReleaseComObject(dev);
             }

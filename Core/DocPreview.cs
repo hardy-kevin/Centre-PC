@@ -64,7 +64,7 @@ public static class DocPreview
             if (text.Length > 0 && text[0] == '﻿') text = text[1..];
             return text.Length > 200_000 ? text[..200_000] + "\n…" : text;
         }
-        catch (Exception ex) { return "Lecture impossible : " + ex.Message; }
+        catch (Exception ex) { return Loc.T("DocPreview.CouldnTRead") + ex.Message; }
     });
 
     // ------------------------------------------------------------------ gestionnaires d'aperçu de Windows

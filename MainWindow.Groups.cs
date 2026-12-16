@@ -94,8 +94,8 @@ public partial class MainWindow
             var labels = MembersOf(target).Concat(MembersOf(source)).Where(m => !m.IsCompanion).Select(m => m.Label).ToList();
             var prefix = AppSuites.CommonPrefix(labels);
             var suggestion = target.IsSuite ? target.Name : prefix.Length >= 2 ? prefix : target.Label;
-            folder = await PromptAsync("Nouveau dossier d'applications",
-                $"« {source.Label} » et « {target.Label} » seront réunies sous une seule tuile. Un clic sur la tuile affiche ses applications.",
+            folder = await PromptAsync(Loc.T("Groups.NewAppFolder"),
+                Loc.F("Groups.WillCombinedUnderSingle", source.Label, target.Label),
                 suggestion, n => CheckFolderName(n, null));
             if (string.IsNullOrWhiteSpace(folder)) return;
             folder = folder.Trim();
@@ -114,16 +114,16 @@ public partial class MainWindow
         Settings.Save();
         Feedback.RecordGroup(target.IsUserGroup ? "ajout" : "creation", folder, AppsInfo(names), ReportableNames());
         RefreshAll();
-        ShowToast($"« {source.Label} » rangée dans « {folder} »");
+        ShowToast(Loc.F("Groups.Put", source.Label, folder));
     }
 
     private static string CheckFolderName(string name, string current)
     {
         name = (name ?? "").Trim();
-        if (name.Length < 2) return "Saisissez un nom d'au moins 2 caractères.";
-        if (name.Length > 40) return "Nom trop long (40 caractères au plus).";
+        if (name.Length < 2) return Loc.T("Groups.EnterNameLeast2");
+        if (name.Length > 40) return Loc.T("Groups.NameTooLong40");
         if (!name.Equals(current, StringComparison.CurrentCultureIgnoreCase) && Settings.Current.AppFolders.ContainsKey(name))
-            return "Un dossier porte déjà ce nom.";
+            return Loc.T("Groups.FolderAlreadyHasName");
         return null;
     }
 
@@ -145,7 +145,7 @@ public partial class MainWindow
     private void AddGroupActions(ContextMenu menu, AppItem suite)
     {
         var folders = Settings.Current.AppFolders;
-        var remove = MakeItem(suite.IsUserGroup ? "Retirer une application du dossier" : "Retirer une application du groupe", "", null);
+        var remove = MakeItem(suite.IsUserGroup ? Loc.T("Groups.RemoveAppFolder") : Loc.T("Groups.RemoveAppGroup"), "", null);
         foreach (var m in suite.Members)
         {
             var app = m;
@@ -162,38 +162,38 @@ public partial class MainWindow
                 Settings.Save();
                 Feedback.RecordGroup(suite.IsUserGroup ? "retrait" : "sortie-groupe-auto", suite.Name, AppsInfo(new[] { app.Name }), ReportableNames());
                 RefreshAll();
-                ShowToast($"« {app.Label} » a sa propre tuile");
+                ShowToast(Loc.F("Groups.HasOwnTile", app.Label));
             }));
         }
         menu.Items.Add(remove);
         if (suite.IsUserGroup)
         {
-            menu.Items.Add(MakeItem("Renommer le dossier…", "", async () =>
+            menu.Items.Add(MakeItem(Loc.T("Groups.RenameFolder"), "", async () =>
             {
-                var name = await PromptAsync("Renommer le dossier", "Nouveau nom du dossier d'applications.", suite.Name, n => CheckFolderName(n, suite.Name));
+                var name = await PromptAsync(Loc.T("Groups.RenameFolder2"), Loc.T("Groups.NewNameAppFolder"), suite.Name, n => CheckFolderName(n, suite.Name));
                 if (string.IsNullOrWhiteSpace(name) || !folders.TryGetValue(suite.Name, out var list)) return;
                 folders.Remove(suite.Name);
                 folders[name.Trim()] = list;
                 Settings.Save();
                 RefreshAll();
             }));
-            menu.Items.Add(MakeItem("Supprimer le dossier (les applications restent)", "", () =>
+            menu.Items.Add(MakeItem(Loc.T("Groups.DeleteFolderAppsStay"), "", () =>
             {
                 folders.Remove(suite.Name);
                 Settings.Save();
                 RefreshAll();
-                ShowToast($"Dossier « {suite.Name} » supprimé : ses applications ont retrouvé leur place.");
+                ShowToast(Loc.F("Groups.FolderDeletedAppsBack", suite.Name));
             }));
         }
         else
-            menu.Items.Add(MakeItem("Dissocier ce groupe", "", () =>
+            menu.Items.Add(MakeItem(Loc.T("Groups.Ungroup"), "", () =>
             {
                 foreach (var m in suite.Members.Where(m => !Settings.Current.SuiteExcluded.Contains(m.Name, StringComparer.CurrentCultureIgnoreCase)))
                     Settings.Current.SuiteExcluded.Add(m.Name);
                 Settings.Save();
                 Feedback.RecordGroup("dissociation", suite.Name, AppsInfo(suite.Members.Select(m => m.Name)), ReportableNames());
                 RefreshAll();
-                ShowToast($"Les applications de « {suite.Name} » ont chacune leur tuile.");
+                ShowToast(Loc.F("Groups.AppsEachHaveTheir", suite.Name));
             }));
     }
 
@@ -204,8 +204,8 @@ public partial class MainWindow
     {
         var dlg = new Microsoft.Win32.SaveFileDialog
         {
-            FileName = $"Centre PC - diagnostic du classement {DateTime.Now:yyyy-MM-dd}.csv",
-            Filter = "Tableau CSV (*.csv)|*.csv",
+            FileName = Loc.F("Groups.CentrePcSortingDiagnostics", DateTime.Now),
+            Filter = Loc.T("Groups.CsvTableCsvCsv"),
             InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
         };
         if (dlg.ShowDialog(this) != true) return;
@@ -215,14 +215,14 @@ public partial class MainWindow
             string Group(AppItem a) => tiles.FirstOrDefault(t => t.IsSuite && t.Members.Contains(a))?.Name ?? "";
             static string C(string s) => "\"" + (s ?? "").Replace("\"", "\"\"").Replace("\r", " ").Replace("\n", " ") + "\"";
             var sb = new System.Text.StringBuilder();
-            sb.AppendLine("Nom;Catégorie;Raison;Regroupée dans;Annexe;Obsolète;Emplacement;Dossier du menu Démarrer;Cible;Éditeur;Dossier d'installation;Site;Indices");
+            sb.AppendLine(Loc.T("Groups.NameCategoryReasonGrouped"));
             foreach (var a in _apps.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase))
                 sb.AppendLine(string.Join(";", C(a.Name), C(a.Theme), C(Settings.Explain(a.Name, a.Target, a.Context, a.LooksLikeGame)), C(Group(a)),
-                    C(a.IsCompanion ? "oui" : ""), C(a.IsObsolete ? "oui" : ""), C(a.Location.ToString()), C(a.StartFolder), C(a.Target),
+                    C(a.IsCompanion ? Loc.T("Common.Yes") : ""), C(a.IsObsolete ? Loc.T("Common.Yes") : ""), C(a.Location.ToString()), C(a.StartFolder), C(a.Target),
                     C(a.Publisher), C(a.InstallRoot), C(a.Homepage), C(a.Context)));
             File.WriteAllText(dlg.FileName, sb.ToString(), new System.Text.UTF8Encoding(true));
-            ShowToast("Diagnostic enregistré : " + System.IO.Path.GetFileName(dlg.FileName));
+            ShowToast(Loc.T("Groups.DiagnosticsSaved") + System.IO.Path.GetFileName(dlg.FileName));
         }
-        catch (Exception ex) { ShowToast("Enregistrement impossible : " + ex.Message); }
+        catch (Exception ex) { ShowToast(Loc.T("Groups.CouldnTSave") + ex.Message); }
     }
 }

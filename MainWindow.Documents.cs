@@ -23,8 +23,8 @@ public partial class MainWindow
         {
             var pending = DocumentLibrary.Pending();
             DocPendingCount.Text = pending.Count.ToString();
-            DocPendingLabel.Text = "à ranger";
-            DocPendingDetail.Text = "Analyse en cours…";
+            DocPendingLabel.Text = Loc.T("Documents.TidyUp");
+            DocPendingDetail.Text = Loc.T("Documents.Analyzing");
             DocSortButton.IsEnabled = pending.Count > 0;
         }
 
@@ -50,7 +50,7 @@ public partial class MainWindow
                           ? _plan.Sum(f => f.Items.Count) + _planManual.Count + _docLeftover.Count : DocumentLibrary.Pending().Count);
         DocsBadge.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
         DocsBadgeText.Text = n.ToString();
-        AutomationProperties.SetName(DocsBadgeText, n == 1 ? "1 document à ranger" : $"{n} documents à ranger");
+        AutomationProperties.SetName(DocsBadgeText, n == 1 ? Loc.T("Documents.1DocumentTidyUp") : Loc.F("Documents.DocumentsTidyUp", n));
     }
 
     private static Brush BrushOf(string hex) => (Brush)new BrushConverter().ConvertFromString(hex);
@@ -93,17 +93,17 @@ public partial class MainWindow
         var rootFolder = folders.FirstOrDefault(f => f.Depth == 0);
         var subs = folders.Count(f => f.Depth > 0);
         var info = new List<string>();
-        if (string.IsNullOrEmpty(root.Path)) info.Add("Dossiers ajoutés depuis un autre endroit");
-        if (subs > 0) info.Add(Plural(subs, "dossier", "dossiers"));
-        if (rootFolder != null && rootFolder.FileCount > 0) info.Add($"{Plural(rootFolder.FileCount, "fichier", "fichiers")} hors dossier");
+        if (string.IsNullOrEmpty(root.Path)) info.Add(Loc.T("Documents.FoldersAddedAnotherLocation"));
+        if (subs > 0) info.Add(Loc.Plural("Common.Folders", subs));
+        if (rootFolder != null && rootFolder.FileCount > 0) info.Add(Loc.Plural("Documents.FilesOutside", rootFolder.FileCount));
         if (info.Count > 0) title.Children.Add(new TextBlock { Text = string.Join(" · ", info), Style = (Style)FindResource("Subtle"), FontSize = 12 });
         Grid.SetColumn(title, 1);
         head.Children.Add(title);
         var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         if (!string.IsNullOrEmpty(root.Path))
         {
-            actions.Children.Add(SmallButton("\uE8F4", "Nouveau dossier", async (s, _) => await NewFolderAsync(root.Path, root.Name), tip: $"Créer un dossier dans {root.Name}"));
-            actions.Children.Add(SmallButton("\uE838", null, (s, _) => DocumentLibrary.ShowInExplorer(root.Path), tip: $"Ouvrir {root.Name} dans l'Explorateur"));
+            actions.Children.Add(SmallButton("\uE8F4", Loc.T("Documents.NewFolder"), async (s, _) => await NewFolderAsync(root.Path, root.Name), tip: Loc.F("Documents.CreateFolder", root.Name)));
+            actions.Children.Add(SmallButton("\uE838", null, (s, _) => DocumentLibrary.ShowInExplorer(root.Path), tip: Loc.F("Documents.OpenFileExplorer", root.Name)));
         }
         Grid.SetColumn(actions, 2);
         head.Children.Add(actions);
@@ -118,7 +118,7 @@ public partial class MainWindow
         if (wrap.Children.Count == 0)
             wrap.Children.Add(new TextBlock
             {
-                Text = "Aucun dossier pour l'instant : « Nouveau dossier » pour classer par sujet.",
+                Text = Loc.T("Documents.NoFoldersYetNew"),
                 Style = (Style)FindResource("Subtle"), FontSize = 12.5, Margin = new Thickness(42, -4, 0, 0)
             });
         panel.Children.Add(wrap);
@@ -139,8 +139,8 @@ public partial class MainWindow
         var txt = new StackPanel { Margin = new Thickness(12, 0, 0, 0) };
         txt.Children.Add(new TextBlock { Text = f.Name, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
         var parts = new List<string>();
-        if (f.FileCount > 0 || children.Count == 0) parts.Add(Plural(f.FileCount, "fichier", "fichiers"));
-        if (children.Count > 0) parts.Add(Plural(children.Count, "sous-dossier", "sous-dossiers"));
+        if (f.FileCount > 0 || children.Count == 0) parts.Add(Loc.Plural("Common.Files", f.FileCount));
+        if (children.Count > 0) parts.Add(Loc.Plural("Common.Subfolders", children.Count));
         txt.Children.Add(new TextBlock { Text = string.Join(" · ", parts), Style = (Style)FindResource("Subtle"), FontSize = 12 });
         if (children.Count > 0)
         {
@@ -151,7 +151,7 @@ public partial class MainWindow
                 var chip = new Button
                 {
                     Style = (Style)FindResource("BaseButton"), Padding = new Thickness(9, 3, 9, 3), Margin = new Thickness(0, 0, 6, 6), FontSize = 12,
-                    Content = c.FileCount > 0 ? $"{rel} · {c.FileCount}" : rel, ToolTip = c.Path + "\n(clic droit : plus d'options)", Cursor = Cursors.Hand
+                    Content = c.FileCount > 0 ? $"{rel} · {c.FileCount}" : rel, ToolTip = c.Path + Loc.T("Documents.RightClickMoreOptions"), Cursor = Cursors.Hand
                 };
                 var folder = c;
                 chip.Click += (_, e) => { DocumentLibrary.ShowInExplorer(folder.Path); e.Handled = true; };
@@ -169,7 +169,7 @@ public partial class MainWindow
             Background = (Brush)FindResource("Surface2"), CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 12, 12, children.Count > 0 ? 6 : 12),
             Width = children.Count > 0 ? 340 : 230, MinHeight = 62, Margin = new Thickness(0, 0, 10, 10), Child = grid, Cursor = Cursors.Hand,
             BorderBrush = (Brush)FindResource("Line"), BorderThickness = new Thickness(1),
-            ToolTip = f.Path + "\n(clic : ouvrir · clic droit : plus d'options)", ContextMenu = FolderMenu(f)
+            ToolTip = f.Path + Loc.T("Documents.ClickOpenRightClick"), ContextMenu = FolderMenu(f)
         };
         tile.MouseEnter += (_, _) => tile.BorderBrush = BrushOf(f.Root.Color);
         tile.MouseLeave += (_, _) => tile.BorderBrush = (Brush)FindResource("Line");
@@ -181,10 +181,10 @@ public partial class MainWindow
     {
         var menu = new ContextMenu();
         void Item(string text, Action act) { var mi = new MenuItem { Header = text }; mi.Click += (_, _) => act(); menu.Items.Add(mi); }
-        Item("Ouvrir", () => DocumentLibrary.ShowInExplorer(f.Path));
-        Item("Nouveau sous-dossier…", async () => await NewFolderAsync(f.Path, f.Label));
-        Item("Renommer…", async () => await RenameFolderAsync(f));
-        Item("Retirer de Centre PC (le dossier reste sur le disque)", () => RemoveFolder(f));
+        Item(Loc.T("Documents.Open"), () => DocumentLibrary.ShowInExplorer(f.Path));
+        Item(Loc.T("Documents.NewSubfolder"), async () => await NewFolderAsync(f.Path, f.Label));
+        Item(Loc.T("Documents.Rename"), async () => await RenameFolderAsync(f));
+        Item(Loc.T("Documents.RemoveCentrePcFolder"), () => RemoveFolder(f));
         return menu;
     }
 
@@ -210,7 +210,7 @@ public partial class MainWindow
             var names = g.Select(System.IO.Path.GetFileName).ToList();
 
             var head = new Grid { Margin = new Thickness(8, 6, 8, 6), Background = Brushes.Transparent, Cursor = Cursors.Hand,
-                                  ToolTip = open ? "Replier" : "Voir le détail" };
+                                  ToolTip = open ? Loc.T("Documents.Collapse") : Loc.T("Documents.SeeDetails") };
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition());
@@ -221,23 +221,23 @@ public partial class MainWindow
                                        VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 12, 0) };
             Grid.SetColumn(icon, 1); head.Children.Add(icon);
             var sp = new StackPanel();
-            sp.Children.Add(new TextBlock { Text = $"{FriendlyFolder(key)}  ·  {Plural(names.Count, "élément", "éléments")}", FontWeight = FontWeights.SemiBold });
+            sp.Children.Add(new TextBlock { Text = FriendlyFolder(key) + "  ·  " + Loc.Plural("Common.Items", names.Count), FontWeight = FontWeights.SemiBold });
             if (!open)
                 sp.Children.Add(new TextBlock
                 {
-                    Text = string.Join(", ", names.Take(6)) + (names.Count > 6 ? (names.Count == 7 ? " et 1 autre" : $" et {names.Count - 6} autres") : ""),
+                    Text = string.Join(", ", names.Take(6)) + (names.Count > 6 ? (names.Count == 7 ? Loc.T("Documents.OneMore") : Loc.F("Documents.More", names.Count - 6)) : ""),
                     Style = (Style)FindResource("Subtle"), FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis
                 });
             Grid.SetColumn(sp, 2); head.Children.Add(sp);
-            var show = SmallButton("\uE838", "Afficher l'emplacement", (_, e) => { DocumentLibrary.ShowInExplorer(g.First()); e.Handled = true; },
-                                   tip: "Ouvrir ce dossier dans l'Explorateur");
+            var show = SmallButton("\uE838", Loc.T("Documents.ShowLocation"), (_, e) => { DocumentLibrary.ShowInExplorer(g.First()); e.Handled = true; },
+                                   tip: Loc.T("Documents.OpenFolderFileExplorer"));
             show.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(show, 3); head.Children.Add(show);
             // Rubrique activable au clavier (Entrée) comme à la souris ; son état est annoncé
             var headBox = new ClickBorder { Child = head, Background = Brushes.Transparent, CornerRadius = new CornerRadius(8), Cursor = Cursors.Hand };
             System.Windows.Automation.AutomationProperties.SetName(headBox,
-                $"{FriendlyFolder(key)}, {Plural(names.Count, "élément", "éléments")}, {(open ? "déplié" : "replié")}"
-                + (open ? "" : ". " + string.Join(", ", names.Take(3)) + (names.Count > 3 ? $" et {names.Count - 3} autre(s)" : "")));
+                Loc.F("Documents.GroupName", FriendlyFolder(key), Loc.Plural("Common.Items", names.Count), Loc.T(open ? "Common.Expanded" : "Common.Collapsed"))
+                + (open ? "" : ". " + string.Join(", ", names.Take(3)) + (names.Count > 3 ? Loc.F("Documents.More2", names.Count - 3) : "")));
             headBox.MouseLeftButtonUp += (_, e) =>
             {
                 if (e.Handled) return;
@@ -261,8 +261,8 @@ public partial class MainWindow
                     // Case de sélection : plusieurs éléments à ouvrir ou à remettre à leur place en une fois
                     var picked = path;
                     var pick = new CheckBox { IsChecked = _recentSel.Contains(path), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0),
-                                              ToolTip = "Sélectionner pour traiter plusieurs éléments ensemble" };
-                    System.Windows.Automation.AutomationProperties.SetName(pick, "Sélectionner " + System.IO.Path.GetFileName(path));
+                                              ToolTip = Loc.T("Documents.SelectHandleSeveralItems") };
+                    System.Windows.Automation.AutomationProperties.SetName(pick, Loc.T("Documents.Select") + System.IO.Path.GetFileName(path));
                     pick.Click += (_, _) => { if (pick.IsChecked == true) _recentSel.Add(picked); else _recentSel.Remove(picked); BuildRecent(recent); };
                     row.Children.Add(pick);
                     var kind = new TextBlock { Text = isDir ? "\uE8B7" : "\uE8A5", FontFamily = (FontFamily)FindResource("Icons"), FontSize = 13, Opacity = 0.6,
@@ -273,8 +273,8 @@ public partial class MainWindow
                     Grid.SetColumn(name, 2); row.Children.Add(name);
                     var acts = new StackPanel { Orientation = Orientation.Horizontal };
                     var item = path;
-                    acts.Children.Add(SmallButton("\uE8A7", "Ouvrir", (_, _) => Updates.Open(item), tip: isDir ? "Ouvrir le dossier" : "Ouvrir avec l'application habituelle"));
-                    acts.Children.Add(SmallButton("\uE838", null, (_, _) => DocumentLibrary.ShowInExplorer(item), tip: "Afficher l'emplacement"));
+                    acts.Children.Add(SmallButton("\uE8A7", Loc.T("Documents.Open"), (_, _) => Updates.Open(item), tip: isDir ? Loc.T("Documents.OpenFolder") : Loc.T("Documents.OpenUsualApp")));
+                    acts.Children.Add(SmallButton("\uE838", null, (_, _) => DocumentLibrary.ShowInExplorer(item), tip: Loc.T("Documents.ShowLocation")));
                     Grid.SetColumn(acts, 3); row.Children.Add(acts);
                     list.Children.Add(row);
                 }
@@ -283,7 +283,7 @@ public partial class MainWindow
         }
         if (groups.Count > 4)
         {
-            var more = new Button { Style = (Style)FindResource("BaseButton"), Content = _recentAll ? "Afficher moins" : $"Tout afficher ({groups.Count} dossiers)",
+            var more = new Button { Style = (Style)FindResource("BaseButton"), Content = _recentAll ? Loc.T("Documents.ShowLess") : Loc.F("Documents.ShowAllFolders", groups.Count),
                                     HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(8, 4, 0, 6), Padding = new Thickness(12, 5, 12, 5) };
             more.Click += (_, _) => { _recentAll = !_recentAll; BuildRecent(recent); };
             DocRecentPanel.Children.Add(more);
@@ -295,12 +295,12 @@ public partial class MainWindow
     {
         var sel = recent.Where(_recentSel.Contains).ToList();
         var bar = new WrapPanel { Margin = new Thickness(8, 0, 8, 10) };
-        var label = new TextBlock { Text = sel.Count == 1 ? "1 élément sélectionné" : $"{sel.Count} éléments sélectionnés", FontWeight = FontWeights.SemiBold,
+        var label = new TextBlock { Text = sel.Count == 1 ? Loc.T("Documents.1ItemSelected") : Loc.F("Documents.ItemsSelected", sel.Count), FontWeight = FontWeights.SemiBold,
                                     VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
         bar.Children.Add(label);
-        var open = SmallButton("\uE8A7", "Ouvrir", (_, _) => { foreach (var x in sel) Updates.Open(x); }, tip: "Ouvrir chaque élément avec son application habituelle");
-        var back = SmallButton("\uE7A7", "Remettre à leur place", (_, _) => UndoRecent(sel), tip: "Chaque élément retourne là où il était avant le rangement");
-        var clear = SmallButton("\uE8E6", "Désélectionner", (_, _) => { _recentSel.Clear(); BuildRecent(recent); });
+        var open = SmallButton("\uE8A7", Loc.T("Documents.Open"), (_, _) => { foreach (var x in sel) Updates.Open(x); }, tip: Loc.T("Documents.OpenEachItemUsual"));
+        var back = SmallButton("\uE7A7", Loc.T("Documents.PutBack"), (_, _) => UndoRecent(sel), tip: Loc.T("Documents.EachItemReturnsWhere"));
+        var clear = SmallButton("\uE8E6", Loc.T("Documents.Deselect"), (_, _) => { _recentSel.Clear(); BuildRecent(recent); });
         foreach (var b in new[] { open, back, clear }) { b.Margin = new Thickness(0, 0, 8, 0); bar.Children.Add(b); }
         return bar;
     }
@@ -316,8 +316,8 @@ public partial class MainWindow
             if (e == null || History.Undo(e) != null) failed++; else done++;
         }
         _recentSel.Clear();
-        ShowToast(failed == 0 ? (done == 1 ? "L'élément est revenu à sa place." : $"{done} éléments sont revenus à leur place.")
-                              : $"{done} élément(s) remis à leur place, {failed} impossible(s) : déplacé(s) depuis, ou ouvert(s).");
+        ShowToast(failed == 0 ? (done == 1 ? Loc.T("Documents.ItemBackPlace") : Loc.F("Documents.ItemsBackTheirPlace", done))
+                              : Loc.F("Documents.ItemPutBackCouldn", done, failed));
         RefreshDocuments();
     }
 
@@ -335,8 +335,8 @@ public partial class MainWindow
 
     private void DocStarter_Click(object sender, RoutedEventArgs e)
     {
-        try { DocumentLibrary.CreateStarter(); ShowToast("Dossiers créés : vous pouvez les renommer ou en ajouter."); }
-        catch (Exception ex) { ShowToast("Impossible de créer les dossiers : " + ex.Message); }
+        try { DocumentLibrary.CreateStarter(); ShowToast(Loc.T("Documents.FoldersCreatedRenameThem")); }
+        catch (Exception ex) { ShowToast(Loc.T("Documents.CouldnTCreateFolders") + ex.Message); }
         RefreshDocuments();
     }
 
@@ -351,52 +351,52 @@ public partial class MainWindow
     {
         var dlg = new Microsoft.Win32.OpenFolderDialog
         {
-            Title = "Choisissez un dossier à ajouter à l'arborescence",
+            Title = Loc.T("Documents.ChooseFolderAddFolder"),
             InitialDirectory = DocumentLibrary.Roots[0].Path
         };
         if (dlg.ShowDialog(this) != true) return;
         var path = dlg.FolderName;
         if (DocumentLibrary.Roots.Any(r => string.Equals(r.Path?.TrimEnd('\\'), path.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)))
         {
-            ShowToast("Ce dossier est déjà affiché.");
+            ShowToast(Loc.T("Documents.FolderAlreadyShown"));
             return;
         }
         DocumentLibrary.AddFolder(path);
         Feedback.RecordFolder("ajout", path, ReportableNames());
         RefreshDocuments();
-        ShowToast($"« {System.IO.Path.GetFileName(path)} » ajouté.");
+        ShowToast(Loc.F("Documents.Added", System.IO.Path.GetFileName(path)));
     }
 
     private async Task<string> NewFolderAsync(string parent, string parentLabel)
     {
-        var name = await PromptAsync("Nouveau dossier", $"Dans {parentLabel}", "", DocumentLibrary.CheckName);
+        var name = await PromptAsync(Loc.T("Documents.NewFolder"), Loc.F("DocPlan.InOrigin", parentLabel), "", DocumentLibrary.CheckName);
         if (name == null) return null;
         try
         {
             var path = DocumentLibrary.CreateFolder(parent, name);
             Feedback.RecordFolder("creation", path, ReportableNames());
             RefreshDocuments();
-            ShowToast($"Dossier « {name.Trim()} » créé.");
+            ShowToast(Loc.F("Documents.FolderCreated", name.Trim()));
             return path;
         }
-        catch (Exception ex) { ShowToast("Impossible de créer le dossier : " + ex.Message); return null; }
+        catch (Exception ex) { ShowToast(Loc.T("Documents.CouldnTCreateFolder") + ex.Message); return null; }
     }
 
     private async Task RenameFolderAsync(DocFolder f)
     {
-        var name = await PromptAsync("Renommer le dossier", f.Label, f.Name, n =>
+        var name = await PromptAsync(Loc.T("Documents.RenameFolder"), f.Label, f.Name, n =>
             DocumentLibrary.CheckName(n) ?? (Directory.Exists(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(f.Path), n.Trim()))
-                && !n.Trim().Equals(f.Name, StringComparison.OrdinalIgnoreCase) ? "Un dossier porte déjà ce nom." : null));
+                && !n.Trim().Equals(f.Name, StringComparison.OrdinalIgnoreCase) ? Loc.T("Documents.FolderAlreadyHasName") : null));
         if (name == null || name.Trim() == f.Name) return;
         try { DocumentLibrary.RenameFolder(f.Path, name); RefreshDocuments(); }
-        catch (Exception ex) { ShowToast("Renommage impossible (un fichier du dossier est peut-être ouvert) : " + ex.Message); }
+        catch (Exception ex) { ShowToast(Loc.T("Documents.CouldnTRenameFile") + ex.Message); }
     }
 
     private void RemoveFolder(DocFolder f)
     {
         bool deleted = DocumentLibrary.RemoveFolder(f.Path);
         RefreshDocuments();
-        ShowToast(deleted ? $"« {f.Name} » était vide : supprimé." : $"« {f.Name} » n'est plus affiché. Son contenu reste dans {FriendlyFolder(System.IO.Path.GetDirectoryName(f.Path))}.");
+        ShowToast(deleted ? Loc.F("Documents.WasEmptyDeleted", f.Name) : Loc.F("Documents.NoLongerShownContent", f.Name, FriendlyFolder(System.IO.Path.GetDirectoryName(f.Path))));
     }
 
     // =====================================================================================
@@ -462,7 +462,7 @@ public partial class MainWindow
     private void OpenDocSorter(List<DocItem> items)
     {
         _docQueue = items;
-        if (_docQueue.Count == 0) { ShowToast("Aucun fichier à ranger."); return; }
+        if (_docQueue.Count == 0) { ShowToast(Loc.T("Documents.NoFilesTidyUp")); return; }
         _docIndex = 0; _docDone = 0;
         _docHistory.Clear();
         ShowDocItem();
@@ -486,17 +486,17 @@ public partial class MainWindow
             {
                 var di = new DirectoryInfo(it.Path);
                 when = di.LastWriteTime;
-                size = $"{di.EnumerateFiles("*", SearchOption.AllDirectories).Count()} fichier(s)";
+                size = Loc.Plural("Common.Files", di.EnumerateFiles("*", SearchOption.AllDirectories).Count());
             }
             else
             {
                 var fi = new FileInfo(it.Path);
                 when = fi.LastWriteTime;
-                size = fi.Length >= 1 << 20 ? $"{fi.Length / 1048576.0:0.#} Mo" : $"{Math.Max(1, fi.Length / 1024)} Ko";
+                size = fi.Length >= 1 << 20 ? $"{fi.Length / 1048576.0:0.#} {Loc.T("Unit.MB")}" : $"{Math.Max(1, fi.Length / 1024)} {Loc.T("Unit.KB")}";
             }
         }
         catch { }
-        DocSorterInfo.Text = $"{DocumentLibrary.KindOf(it.Path, it.IsFolder)} · {size} · modifié le {when:dd/MM/yyyy} · {it.Origin}";
+        DocSorterInfo.Text = Loc.F("Documents.Modified", DocumentLibrary.KindOf(it.Path, it.IsFolder), size, when, it.Origin);
         DocSorterIcon.Source = null;
         var path = it.Path;
         _ = Native.RunSta(() => Native.GetIcon(path, 96)).ContinueWith(t =>
@@ -510,7 +510,7 @@ public partial class MainWindow
         var all = DocumentLibrary.Folders();
         _docTargets = all.Where(f => f.Root.Key == suggest).Concat(all.Where(f => f.Root.Key != suggest)).ToList();
         var suggestName = DocumentLibrary.Roots.First(r => r.Key == suggest).Name;
-        DocSorterSuggest.Text = $"Conseillé : {suggestName}" + (_docTargets.Any(f => f.Root.Key == suggest && f.Depth > 0) ? " ou un de ses sous-dossiers" : "");
+        DocSorterSuggest.Text = Loc.F("Documents.Suggested", suggestName) + (_docTargets.Any(f => f.Root.Key == suggest && f.Depth > 0) ? Loc.T("Documents.OneSubfolders") : "");
 
         DocSorterTargets.Children.Clear();
         int n = 1;
@@ -559,7 +559,7 @@ public partial class MainWindow
             _docIndex++;
             ShowDocItem();
         }
-        catch (Exception ex) { Log.Error("Rangement de " + it.Path, ex); ShowToast($"Impossible de déplacer « {it.Name} » (fichier ouvert dans une autre application ?) : {ex.Message}"); }
+        catch (Exception ex) { Log.Error("Rangement de " + it.Path, ex); ShowToast(Loc.F("Documents.MoveFailed", it.Name, ex.Message)); }
     }
 
     private void DocSorterLater_Click(object sender, RoutedEventArgs e)
@@ -578,7 +578,7 @@ public partial class MainWindow
         try
         {
             string moved = null;
-            if (!it.Origin.StartsWith("sur le bureau")) moved = DocumentLibrary.Move(it, AppScanner.UserDesktop);
+            if (!it.Origin.StartsWith(Loc.T("Documents.Desktop"))) moved = DocumentLibrary.Move(it, AppScanner.UserDesktop);
             var name = System.IO.Path.GetFileName(moved ?? it.Path);
             if (!Settings.Current.KeepOnDesktop.Contains(name, StringComparer.OrdinalIgnoreCase)) Settings.Current.KeepOnDesktop.Add(name);
             Settings.Save();
@@ -586,7 +586,7 @@ public partial class MainWindow
             _docIndex++;
             ShowDocItem();
         }
-        catch (Exception ex) { ShowToast("Impossible : " + ex.Message); }
+        catch (Exception ex) { ShowToast(Loc.T("Documents.Failed") + ex.Message); }
     }
 
     private void DocSorterRecycle_Click(object sender, RoutedEventArgs e)
@@ -599,7 +599,7 @@ public partial class MainWindow
             _docHistory.Push((_docIndex, it, "", null, true));   // "" = Corbeille (récupérable depuis la Corbeille de Windows)
             _docDone++;
             _docIndex++;
-            ShowToast($"« {it.Name} » envoyé à la Corbeille.");
+            ShowToast(Loc.F("Documents.SentRecycleBin", it.Name));
             ShowDocItem();
         }
         catch (Exception ex) { ShowToast($"« {it.Name} » : {ex.Message}"); }
@@ -610,7 +610,7 @@ public partial class MainWindow
         if (_docIndex >= _docQueue.Count) return;
         var it = _docQueue[_docIndex];
         var root = DocumentLibrary.Roots.First(r => r.Key == DocumentLibrary.SuggestRoot(it.Path, it.IsFolder));
-        var path = await NewFolderAsync(root.Path, root.Name + " (saisissez « Jeux\\Dofus » pour créer un sous-dossier)");
+        var path = await NewFolderAsync(root.Path, root.Name + Loc.T("Documents.TypeGamesDofusCreate"));
         if (path == null) { ShowDocItem(); return; }
         var target = DocumentLibrary.Folders().FirstOrDefault(f => f.Path.Equals(path, StringComparison.OrdinalIgnoreCase));
         if (target != null) DocMoveTo(target); else ShowDocItem();
@@ -627,12 +627,12 @@ public partial class MainWindow
         var (index, item, movedTo, keptName, counted) = _docHistory.Pop();
         try
         {
-            if (movedTo == "") ShowToast($"« {item.Name} » se trouve dans la Corbeille : restaurez-le depuis la Corbeille de Windows.");
+            if (movedTo == "") ShowToast(Loc.F("Documents.RecycleBinRestoreWindows", item.Name));
             else if (movedTo != null) DocumentLibrary.Undo(movedTo, item.Path, item.IsFolder);
             if (keptName != null) { Settings.Current.KeepOnDesktop.RemoveAll(k => k.Equals(keptName, StringComparison.OrdinalIgnoreCase)); Settings.Save(); }
             if (counted) _docDone--;
         }
-        catch (Exception ex) { ShowToast("Retour impossible : " + ex.Message); }
+        catch (Exception ex) { ShowToast(Loc.T("Documents.CouldnTGoBack") + ex.Message); }
         _docIndex = index;
         ShowDocItem();
     }
@@ -646,7 +646,7 @@ public partial class MainWindow
         _docHistory.Clear();
         RefreshDocuments();
         await ReloadAsync();
-        if (n > 0) ShowToast(_docIndex >= _docQueue.Count ? $"Rangement terminé : {n} élément(s) rangé(s)." : $"{n} élément(s) rangé(s). Les autres éléments restent sur le bureau.");
+        if (n > 0) ShowToast(_docIndex >= _docQueue.Count ? Loc.F("Documents.TidyingFinishedItemPut", n) : Loc.F("Documents.ItemPutAwayOther", n));
     }
 
     /// <summary>Clavier de l'assistant. Renvoie vrai si la touche a été utilisée.</summary>

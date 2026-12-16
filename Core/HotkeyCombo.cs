@@ -39,12 +39,12 @@ public sealed record HotkeyCombo(int Mods, int Vk)
     {
         get
         {
-            if (IsNone) return "Aucun raccourci";
+            if (IsNone) return Loc.T("Hotkey.None");
             var parts = new List<string>();
             if (Has(Win)) parts.Add("Windows");
             if (Has(Ctrl)) parts.Add("Ctrl");
             if (Has(Alt)) parts.Add("Alt");
-            if (Has(Shift)) parts.Add("Maj");
+            if (Has(Shift)) parts.Add(Loc.T("QuickAccess.Shift"));
             parts.Add(KeyLabel(Vk));
             return string.Join(" + ", parts);
         }
@@ -54,12 +54,12 @@ public sealed record HotkeyCombo(int Mods, int Vk)
 
     public static string KeyLabel(int vk) => vk switch
     {
-        0x20 => "Espace", 0x0D => "Entrée", 0x09 => "Tab", 0x1B => "Échap", 0x08 => "Retour arrière", 0x2E => "Suppr", 0x2D => "Inser",
-        0x24 => "Origine", 0x23 => "Fin", 0x21 => "Page préc.", 0x22 => "Page suiv.", 0x25 => "Gauche", 0x26 => "Haut", 0x27 => "Droite", 0x28 => "Bas",
-        0x13 => "Pause", 0x91 => "Arrêt défil.", 0x2C => "Impr. écran",
+        0x20 => Loc.T("Keys.Space"), 0x0D => Loc.T("Keys.Enter"), 0x09 => "Tab", 0x1B => Loc.T("Keys.Esc"), 0x08 => Loc.T("Keys.Backspace"), 0x2E => Loc.T("Keys.Delete"), 0x2D => Loc.T("Keys.Insert"),
+        0x24 => Loc.T("Keys.Home"), 0x23 => Loc.T("Keys.End"), 0x21 => Loc.T("Keys.PageUp"), 0x22 => Loc.T("Keys.PageDown"), 0x25 => Loc.T("Keys.Left"), 0x26 => Loc.T("Keys.Up"), 0x27 => Loc.T("Keys.Right"), 0x28 => Loc.T("Keys.Down"),
+        0x13 => "Pause", 0x91 => Loc.T("Keys.ScrollLock"), 0x2C => Loc.T("Keys.PrintScreen"),
         >= 0x30 and <= 0x39 => ((char)vk).ToString(),
         >= 0x41 and <= 0x5A => ((char)vk).ToString(),
-        >= 0x60 and <= 0x69 => "Pavé " + (vk - 0x60),
+        >= 0x60 and <= 0x69 => Loc.F("Keys.Numpad", vk - 0x60),
         >= 0x70 and <= 0x87 => "F" + (vk - 0x6F),
         _ => LayoutName(vk)
     };
@@ -74,7 +74,7 @@ public sealed record HotkeyCombo(int Mods, int Vk)
             if (scan != 0 && GetKeyNameText((int)(scan << 16), sb, sb.Capacity) > 0) return sb.ToString();
         }
         catch { }
-        return $"touche {vk}";
+        return Loc.F("Keys.KeyCode", vk);
     }
 
     // ------------------------------------------------------------------ formats des autres logiciels
