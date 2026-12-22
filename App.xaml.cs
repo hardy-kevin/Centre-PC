@@ -8,6 +8,8 @@ public partial class App : Application
 {
     /// <summary>Lancé par un clic sur la notification : ouvrir directement la page Mises à jour.</summary>
     public static bool OpenUpdatesPage;
+    /// <summary>Lancé par Windows à l'ouverture de session (« --tray » ou tâche de démarrage du paquet).</summary>
+    public static bool StartedAtLogon;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -113,6 +115,7 @@ public partial class App : Application
         // Ouverture de session (clé « Run » avec --tray, ou tâche de démarrage de la version Store) : Centre PC démarre
         // discrètement, seulement l'icône près de l'horloge. Conditions d'utilisation à accepter : la fenêtre s'ouvre.
         bool atLogon = args.Contains("--tray") || PackagedStartup.LaunchedAtLogon();
+        StartedAtLogon = atLogon;
         if (atLogon && Settings.Current.QuickAccess && !Terms.NeedsAcceptance(Settings.Current)) main.StartInBackground();
         else main.Show();
         // Version Store : le Microsoft Store ferme Centre PC pour le mettre à jour et ne le relance pas. Windows le relance

@@ -335,7 +335,7 @@ public static class AppScanner
     internal static List<AppItem> MergeLanguageDuplicates(List<AppItem> apps, string uiLanguage)
     {
         bool french = string.Equals(uiLanguage, "fr", StringComparison.OrdinalIgnoreCase);
-        var byName = apps.GroupBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.CurrentCultureIgnoreCase);
+        var byName = apps.Where(a => a.Name != null).GroupBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.CurrentCultureIgnoreCase);
         var drop = new HashSet<AppItem>();
         foreach (var (fr, en) in LanguagePairs)
         {

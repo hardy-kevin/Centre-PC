@@ -10,6 +10,8 @@ namespace CentrePC.Core;
 public sealed class TrayHost : IDisposable
 {
     public event Action LeftClick, OpenLauncher, OpenMain, Quit, Hotkey;
+    /// <summary>Clic sur la bulle d'information.</summary>
+    public event Action BalloonClick;
 
     private const int WM_APP_TRAY = 0x8001, WM_HOTKEY = 0x0312, HotkeyId = 0xC0DE;
     private readonly HwndSource _source;
@@ -98,6 +100,7 @@ public sealed class TrayHost : IDisposable
             int ev = (int)((long)lParam & 0xFFFF);
             if (ev == 0x0202) LeftClick?.Invoke();          // WM_LBUTTONUP
             else if (ev == 0x0205) ShowMenu();              // WM_RBUTTONUP
+            else if (ev == 0x0405) BalloonClick?.Invoke();  // NIN_BALLOONUSERCLICK
             handled = true;
         }
         else if (msg == WM_HOTKEY && (int)wParam == HotkeyId) { Hotkey?.Invoke(); handled = true; }

@@ -10,6 +10,11 @@ public partial class MainWindow
     private List<ManagedAppRow> _managerRows = new();
     private List<ArpEntry> _installed;
     private bool _managerObsolete;
+    /// <summary>Vue « Par taille » : toutes les applications, les plus volumineuses d'abord.</summary>
+    private bool _managerBySize;
+    private CancellationTokenSource _managerMeasure;
+    /// <summary>Terminée quand la mesure de la dernière ouverture est finie ou abandonnée (vérification des calculs).</summary>
+    private TaskCompletionSource<bool> _managerMeasured = new();
 
     /// <summary>Applications obsolètes présentes (suites comprises), hors celles que l'utilisateur a choisi de garder.</summary>
     private List<AppItem> ObsoleteToReport() => _apps
@@ -40,18 +45,19 @@ public partial class MainWindow
     private void OpenManager_Click(object sender, RoutedEventArgs e) => OpenManager(null, obsolete: false);
     private void OpenObsolete_Click(object sender, RoutedEventArgs e) => OpenManager(null, obsolete: true);
 
-    private async void OpenManager(string search, bool obsolete)
+    private async void OpenManager(string search, bool obsolete, bool bySize = false)
     {
+        _managerMeasure?.Cancel();
+        var cts = _managerMeasure = new CancellationTokenSource();
+        var measured = _managerMeasured = new TaskCompletionSource<bool>();
         // Une ligne par application ou par suite (une suite se désinstalle en une fois)
-        _managerRows = AppSuites.Group(_apps)
-            .OrderBy(a => a.IsObsolete ? 0 : 1).ThenBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)
-            .Select(a => new ManagedAppRow { App = a, Items = a.IsSuite ? a.Members : new List<AppItem> { a } })
-            .ToList();
+        _managerRows = NewManagerRows();
         int nObs = _managerRows.Count(r => r.App.IsObsolete);
         ManagerObsoleteText.Text = Loc.F("Manager.Outdated4", nObs);
         ManagerAllText.Text = Loc.F("Manager.AllCount", _managerRows.Count);
         _managerObsolete = obsolete && nObs > 0;
-        (_managerObsolete ? ManagerObsoleteChip : ManagerAllChip).IsChecked = true;
+        _managerBySize = bySize && !_managerObsolete;
+        (_managerObsolete ? ManagerObsoleteChip : _managerBySize ? ManagerSizeChip : ManagerAllChip).IsChecked = true;
         ManagerSearch.Text = search ?? "";
         ManagerFooter.Text = "";
         FilterManager();
@@ -63,27 +69,81 @@ public partial class MainWindow
         {
             _installed = await Task.Run(() => AppUninstaller.ReadInstalled());
             var rows = _managerRows;
-            var plans = await Task.Run(() => rows.Select(r =>
-            {
-                // Suite : le premier membre qui a un programme de désinstallation
-                UninstallPlan first = null;
-                foreach (var m in r.Items)
-                {
-                    var p = AppUninstaller.Plan(m, _installed);
-                    first ??= p;
-                    if (p.CanUninstall) return p;
-                }
-                return first ?? new UninstallPlan { Reason = Loc.T("Manager.UninstallerNotFound") };
-            }).ToList());
+            var installed = _installed;
+            var plans = await Task.Run(() => rows.Select(r => PlanFor(r, installed)).ToList());
             for (int i = 0; i < rows.Count; i++) rows[i].Plan = plans[i];
+            _managerStartupEntries = await Task.Run(StartupPrograms.List);
+            foreach (var r in rows) r.StartupText = StartupLabel(StartupApp(r), _managerStartupEntries);
             int ok = plans.Count(p => p.CanUninstall);
             ManagerFooter.Text = Loc.F("Manager.AppUninstalledHereTools", ok);
+            await MeasureManagerRows(rows, cts.Token);
         }
+        catch (OperationCanceledException) { measured.TrySetResult(false); }
         catch (Exception ex)
         {
             Log.Error("Gestionnaire d'applications", ex);
             ManagerFooter.Text = Loc.T("Manager.ListInstalledProgramsUnavailable");
         }
+        measured.TrySetResult(true);
+    }
+
+    /// <summary>
+    /// Place occupée et dernière utilisation de chaque ligne, en arrière-plan, ligne par ligne (la liste reste utilisable).
+    /// Lecture seule ; rien n'est gardé ni envoyé.
+    /// </summary>
+    private async Task MeasureManagerRows(List<ManagedAppRow> rows, CancellationToken ct)
+    {
+        ManagerSizeText.Text = Loc.T("Manager.BySizeMeasuring");
+        try { await MeasureRowsAsync(rows, null, ct); }
+        finally { ManagerSizeText.Text = Loc.T("Manager.BySize"); }
+        // Total sans compter deux fois un dossier partagé par plusieurs lignes
+        long total = rows.Where(r => r.Footprint != null)
+            .GroupBy(r => r.Footprint.Folder ?? r.Name, StringComparer.OrdinalIgnoreCase).Sum(g => g.First().Footprint.Bytes);
+        int measured = rows.Count(r => r.Footprint != null);
+        if (measured > 0) ManagerFooter.Text = Loc.F("Manager.SizeTotal", AppFootprint.Format(total), measured) + " " + ManagerFooter.Text;
+        if (_managerBySize) FilterManager();
+    }
+
+    /// <summary>Plan de désinstallation d'une ligne (suite : le premier membre qui a un programme de désinstallation).</summary>
+    private static UninstallPlan PlanFor(ManagedAppRow r, List<ArpEntry> installed)
+    {
+        UninstallPlan first = null;
+        foreach (var m in r.Items)
+        {
+            var p = AppUninstaller.Plan(m, installed);
+            first ??= p;
+            if (p.CanUninstall) return p;
+        }
+        return first ?? new UninstallPlan { Reason = Loc.T("Manager.UninstallerNotFound") };
+    }
+
+    /// <summary>Lignes du gestionnaire (une par application ou par suite), sans plan ni mesure.</summary>
+    private List<ManagedAppRow> NewManagerRows() => AppSuites.Group(_apps)
+        .OrderBy(a => a.IsObsolete ? 0 : 1).ThenBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)
+        .Select(a => new ManagedAppRow { App = a, Items = a.IsSuite ? a.Members : new List<AppItem> { a } })
+        .ToList();
+
+    /// <summary>
+    /// Dernière utilisation puis place occupée de chaque ligne, une par une ; <paramref name="done"/> reçoit le nombre de
+    /// lignes mesurées. Les applications installées dans le dossier d'une autre sont comptées une seule fois.
+    /// </summary>
+    private static async Task MeasureRowsAsync(List<ManagedAppRow> rows, Action<int> done, CancellationToken ct)
+    {
+        var usage = await Task.Run(() => UsageHistory.Read(), ct);
+        foreach (var r in rows) r.LastUse = UsageHistory.LastUse(r.Items, usage);
+        int n = 0;
+        foreach (var r in rows)
+        {
+            ct.ThrowIfCancellationRequested();
+            var plan = r.Plan;
+            try { r.Footprint = await Task.Run(() => AppFootprint.Measure(r.Items, plan, ct), ct); }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex) { Log.Info("Taille de « " + r.Name + " » indisponible : " + ex.Message); }
+            done?.Invoke(++n);
+        }
+        // Jeux installés dans la bibliothèque d'un lanceur (Steam…) : comptés une seule fois, à part
+        var adjusted = AppFootprint.ExcludeNested(rows.Select(r => r.Footprint).ToList());
+        for (int i = 0; i < rows.Count; i++) rows[i].Footprint = adjusted[i];
     }
 
     private void FilterManager()
@@ -95,6 +155,7 @@ public partial class MainWindow
         if (q.Length > 0)
             rows = rows.Where(r => q.Split(' ', StringSplitOptions.RemoveEmptyEntries)
                 .All(w => r.Items.Any(m => Cmp.IndexOf(m.Name, w, CmpOpts) >= 0) || Cmp.IndexOf(r.Name, w, CmpOpts) >= 0));
+        if (_managerBySize) rows = rows.OrderByDescending(r => r.SizeBytes).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase);
         var list = rows.ToList();
         ManagerList.ItemsSource = list;
         ManagerEmpty.Text = _managerObsolete ? Loc.T("Manager.NoOutdatedAppsPc") : Loc.T("Manager.NoAppMatchesSearch");
@@ -104,6 +165,7 @@ public partial class MainWindow
     private void ManagerFilter_Changed(object sender, RoutedEventArgs e)
     {
         _managerObsolete = sender == ManagerObsoleteChip;
+        _managerBySize = sender == ManagerSizeChip;
         FilterManager();
     }
 
@@ -111,17 +173,48 @@ public partial class MainWindow
     {
         if (!IsLoaded) return;
         // Une recherche porte sur toutes les applications
-        if (ManagerSearch.Text.Trim().Length > 0 && _managerObsolete) ManagerAllChip.IsChecked = true;
+        if (ManagerSearch.Text.Trim().Length > 0 && _managerObsolete) ManagerAllChip.IsChecked = true;  // « Par taille » garde son ordre
         FilterManager();
     }
 
-    private void CloseManager_Click(object sender, RoutedEventArgs e) => ManagerOverlay.Visibility = Visibility.Collapsed;
+    private void CloseManager_Click(object sender, RoutedEventArgs e)
+    {
+        _managerMeasure?.Cancel();
+        ManagerOverlay.Visibility = Visibility.Collapsed;
+    }
 
     private void ManagerWindowsSettings_Click(object sender, RoutedEventArgs e) => AppUninstaller.OpenWindowsSettings();
 
+    private List<StartupEntry> _managerStartupEntries;
+
+    /// <summary>Application réglée pour une ligne (suite : sa première application).</summary>
+    private static AppItem StartupApp(ManagedAppRow r) => r.App.IsSuite && r.Items.Count > 0 ? r.Items[0] : r.App;
+
+    /// <summary>Bouton « Au démarrage : … » d'une ligne : menu des choix d'ouverture avec Windows.</summary>
+    private void ManagerStartup_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement b || b.Tag is not ManagedAppRow row) return;
+        var app = StartupApp(row);
+        var menu = AppStartupMenu(app, _managerStartupEntries, () =>
+        {
+            // Entrées de Windows relues (une a pu être désactivée), puis libellé à jour
+            try { _managerStartupEntries = StartupPrograms.List(); } catch { }
+            row.StartupText = StartupLabel(app, _managerStartupEntries);
+        });
+        menu.PlacementTarget = b;
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        menu.IsOpen = true;
+    }
+
     private async void ManagerUninstall_Click(object sender, RoutedEventArgs e)
     {
-        if ((sender as FrameworkElement)?.Tag is not ManagedAppRow row || !row.CanAct) return;
+        if ((sender as FrameworkElement)?.Tag is ManagedAppRow row) await UninstallRowAsync(row);
+    }
+
+    /// <summary>Désinstallation d'une ligne, après confirmation ; true si elle a abouti.</summary>
+    private async Task<bool> UninstallRowAsync(ManagedAppRow row)
+    {
+        if (!row.CanAct) return false;
         var plan = row.Plan;
         var what = row.App.IsSuite ? Loc.F("Manager.SuiteApps", row.Name, row.Items.Count) : $"« {row.Name} »";
         var how = plan.Kind switch
@@ -133,8 +226,8 @@ public partial class MainWindow
             _ => Loc.T("Manager.PublisherUninstallerWillOpen")
         };
         var name = plan.Kind == UninstallKind.Program && plan.Entry.DisplayName != row.Name ? Loc.F("Manager.ProgramConcerned", plan.Entry.DisplayName) : "";
-        if (MessageBox.Show(Loc.F("Manager.Uninstall2", what, name, how), "Centre PC", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK)
-            return;
+        if (MessageBox.Show(Loc.F("Manager.Uninstall2", what, name, how), Loc.T("App.Name"), MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK)
+            return false;
 
         row.Busy = true;
         row.Status = plan.Kind switch
@@ -148,7 +241,7 @@ public partial class MainWindow
         if (error != null)
         {
             row.Status = error;
-            return;
+            return false;
         }
         row.Done = true;
         row.Status = Loc.T("Manager.Uninstalled");
@@ -163,5 +256,6 @@ public partial class MainWindow
         AppUninstaller.ForgetInstalled();
         await Task.Run(() => ShortcutGuard.RemoveOrphans());
         await ReloadAsync();
+        return true;
     }
 }

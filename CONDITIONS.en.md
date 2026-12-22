@@ -1,6 +1,6 @@
 # PC Center Terms of Use
 
-*Version of December 11, 2026.*
+*Version of December 21, 2026.*
 
 *This is an English translation of the French terms (`CONDITIONS.md`), which are the reference text.*
 
@@ -54,4 +54,4 @@ PC Center is free for professionals too. What you need to have in order (third-p
 
 These terms may change along with the software; the version in force is the one published with the source code, and any new version is presented to you for acceptance before you continue using PC Center. Questions and reports: the “Issues” page of the project's GitHub repository. For your personal data: centrepc.confidentialite@gmail.com.
 
-Governing law: French law.
+Governing law: French law. If you live outside France, this choice does not deprive you of the protections that the law of your country makes mandatory.

@@ -398,6 +398,7 @@ public partial class MainWindow
             report.Measure(Loc.T("Checkup.Stability30Days"), Loc.T("Checkup.WheaHardwareErrors"), Loc.F("Checkup.ErrorCorrected", h.WheaErrors, h.WheaWarnings));
             report.Measure(Loc.T("Checkup.Stability30Days"), Loc.T("Checkup.GraphicsDriverResetsDisplay"), h.GpuDriverResets.ToString());
             report.Measure(Loc.T("Checkup.Stability30Days"), Loc.T("Checkup.DiskErrorsDiskNtfs"), h.DiskErrors.ToString());
+            AddStorageToReport(report);
             if (h.AppCrashes.Count > 0) report.Measure(Loc.T("Checkup.Stability30Days"), Loc.T("Checkup.AppsCrash"), string.Join(", ", h.AppCrashes.Select(a => $"{a.App} ({a.Count})")));
             var hl = DeviceStatus.Ok;
             if (h.BlueScreens.Count > 0)

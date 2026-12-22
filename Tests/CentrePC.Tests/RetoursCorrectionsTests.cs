@@ -149,4 +149,28 @@ public class RetoursCorrectionsTests
     [InlineData("1.148.0", "1.148", 0)]
     public void Comparaison_de_versions(string a, string b, int sign) =>
         Assert.Equal(sign, Math.Sign(Updates.CompareVersions(a, b)));
+
+    [Fact]
+    public void Erreur_de_tache_en_arriere_plan_rapportee_avec_sa_vraie_cause()
+    {
+        // Retour du 13 au 16/12 (1.2.21) : « AggregateException » sans pile, impossible à localiser
+        Exception inner;
+        try { throw new ArgumentNullException("key"); } catch (Exception e) { inner = e; }
+        var unwrapped = Feedback.Unwrap(new AggregateException(new AggregateException(inner)));
+        Assert.Same(inner, unwrapped);
+        Assert.Contains("RetoursCorrectionsTests", inner.StackTrace);
+        Assert.Equal(Feedback.ShortStack(inner), Feedback.ShortStack(new AggregateException(inner)));
+        // Plusieurs erreurs à la fois : l'ensemble est gardé tel quel
+        var many = new AggregateException(new InvalidOperationException(), new ArgumentException());
+        Assert.Same(many, Feedback.Unwrap(many));
+    }
+
+    [Fact]
+    public void Lecture_WMI_annulee_par_Windows_n_est_pas_une_erreur()
+    {
+        // Retour du 15/12 (1.2.21, Windows 10) : RPC_E_CALL_CANCELED pendant la lecture des périphériques
+        Assert.True(DeviceHealth.IsInterruptedRead(new System.Runtime.InteropServices.COMException("annulé", unchecked((int)0x80010002))));
+        Assert.False(DeviceHealth.IsInterruptedRead(new System.Runtime.InteropServices.COMException("autre", unchecked((int)0x80004005))));
+        Assert.False(DeviceHealth.IsInterruptedRead(new InvalidOperationException()));
+    }
 }

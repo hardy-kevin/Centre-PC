@@ -89,6 +89,8 @@ public partial class MainWindow : Window
         // La liste s'affiche d'abord ; l'entretien du bureau se fait ensuite, sans faire attendre
         var sw = Stopwatch.StartNew();
         await ReloadAsync();
+        // Ouverture de session : applications choisies ouvertes et placées (Gérer les applications › Démarrage)
+        if (App.StartedAtLogon) _ = RunAppStartupAsync();
         StartAppWatch();
         MaybeOfferQuickAccess();
         _ = ScanDevicesLaterAsync();   // pastille « Périphériques », sans faire attendre
@@ -98,6 +100,7 @@ public partial class MainWindow : Window
         Accessibility.DumpIfRequested(this);
         CaptureWelcomeIfRequested();   // contrôle visuel de l'accueil, seulement si demandé (Outils\capture-accueil.ps1)
         CaptureScreensIfRequested();   // photographie de tous les écrans, seulement si demandé (Outils\capture-ecrans.ps1)
+        VerifyStorageIfRequested();    // vérification des calculs de place occupée, seulement si demandé (Outils\verifier-stockage.ps1)
         // Retours d'expérience (sans effet sans accord) : au démarrage, puis toutes les heures — l'envoi lui-même reste
         // limité à une fois par jour. Centre PC reste souvent ouvert des jours entiers près de l'horloge.
         Feedback.EnforceRegion();      // pays où les retours ne sont pas proposés : accord retiré, effacement demandé juste après

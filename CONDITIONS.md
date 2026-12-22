@@ -1,6 +1,6 @@
 # Conditions d'utilisation de Centre PC
 
-*Version du 11 décembre 2026.*
+*Version du 21 décembre 2026.*
 
 Centre PC est un logiciel **gratuit et libre**, publié par Kevin Hardy sous licence **GNU GPL version 3** (fichier `LICENSE`).
 
@@ -52,4 +52,4 @@ Centre PC est gratuit aussi pour les professionnels. Ce qu'il faut avoir en règ
 
 Ces conditions peuvent évoluer avec le logiciel ; la version en vigueur est celle publiée avec le code source, et toute nouvelle version vous est présentée pour acceptation avant de continuer à utiliser Centre PC. Questions et signalements : page « Issues » du dépôt GitHub du projet. Pour vos données personnelles : centrepc.confidentialite@gmail.com.
 
-Droit applicable : droit français.
+Droit applicable : droit français. Si vous résidez hors de France, ce choix ne vous prive pas des protections que la loi de votre pays rend obligatoires.

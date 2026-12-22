@@ -288,7 +288,7 @@ public class InfoLine
 public class ManagedAppRow : Observable
 {
     /// <summary>Texte annoncé par les lecteurs d'écran pour cet élément de liste.</summary>
-    public override string ToString() => Name;
+    public override string ToString() => SizeText == null ? Name : $"{Name}, {SizeText}";
 
     public AppItem App { get; set; }
     public string Name => App.Name;
@@ -323,6 +323,42 @@ public class ManagedAppRow : Observable
             return string.Join(" · ", parts.Where(p => !string.IsNullOrEmpty(p)));
         }
     }
+
+    private Footprint _footprint;
+    /// <summary>Place occupée (null : pas encore mesurée, ou inconnue).</summary>
+    public Footprint Footprint
+    {
+        get => _footprint;
+        set { if (Set(ref _footprint, value)) { Raise(nameof(SizeText)); Raise(nameof(SizeTip)); Raise(nameof(HasSize)); Raise(nameof(SizeBytes)); } }
+    }
+    public long SizeBytes => _footprint?.Bytes ?? -1;
+    public bool HasSize => _footprint != null;
+    /// <summary>« 2,4 Go » ; « environ 300 Mo » quand seule la taille déclarée à Windows est connue.</summary>
+    public string SizeText => _footprint == null ? null
+        : _footprint.Estimated ? Loc.F("Models.SizeAbout", AppFootprint.Format(_footprint.Bytes)) : AppFootprint.Format(_footprint.Bytes);
+    /// <summary>D'où vient la taille : dossier mesuré, données gardées, ou taille déclarée.</summary>
+    public string SizeTip
+    {
+        get
+        {
+            if (_footprint == null) return null;
+            if (_footprint.Estimated) return Loc.T("Models.SizeDeclared");
+            var tip = _footprint.Folder != null ? Loc.F("Models.SizeMeasured", _footprint.Folder) : "";
+            if (_footprint.NestedApps > 0)
+                tip += (tip.Length > 0 ? "\n" : "") + Loc.F("Models.SizeNested", _footprint.NestedApps, AppFootprint.Format(_footprint.NestedBytes));
+            if (_footprint.DataBytes > 0) tip += (tip.Length > 0 ? "\n" : "") + Loc.F("Models.SizeData", AppFootprint.Format(_footprint.DataBytes));
+            return tip.Length > 0 ? tip : null;
+        }
+    }
+
+    private string _startupText;
+    /// <summary>Ouverture avec Windows : « Au démarrage : pas d'ouverture », « … en fenêtre (place retenue) »…</summary>
+    public string StartupText { get => _startupText; set => Set(ref _startupText, value); }
+
+    private DateTime? _lastUse;
+    /// <summary>Dernier lancement connu de Windows (null : inconnu, ce qui ne veut pas dire « jamais »).</summary>
+    public DateTime? LastUse { get => _lastUse; set { if (Set(ref _lastUse, value)) Raise(nameof(LastUseText)); } }
+    public string LastUseText => _lastUse is not DateTime d ? null : AppFootprint.LastUseText(d, DateTime.Now);
 
     public bool CanAct => !_busy && !_done && _plan?.CanUninstall == true;
     public string ActionText => _done ? Loc.T("Models.Uninstalled") : _busy ? Loc.T("Models.Progress") : _plan == null ? "…" : _plan.CanUninstall ? Loc.T("Models.Uninstall") : Loc.T("Models.NotAvailable");

@@ -87,8 +87,9 @@ public static partial class DeviceHealth
             }
 
             // RAM plus lente que prévu : profil XMP (Intel) / EXPO (AMD) non activé dans le BIOS
-            long rated = modules.Select(o => Math.Max(Num(o, "Speed"), RatedFromPart(Str(o, "PartNumber")))).DefaultIfEmpty(0).Min();
-            if (configured > 0 && rated > configured + 150 && !InputChecks.IsLaptop())
+            var layout = ReadMemoryLayout();
+            long rated = layout.Rated;
+            if (layout.SlowerThanRated)
                 c.Issues.Add(new DeviceIssue
                 {
                     Text = Loc.F("DeviceMemory.RamRunsMtWhile", configured, rated)
@@ -99,16 +100,14 @@ public static partial class DeviceHealth
                 });
 
             // Canaux : une seule barrette, ou deux barrettes sur le même canal
-            var channels = modules.Select(o => Channel(Str(o, "DeviceLocator"), Str(o, "BankLabel"))).ToList();
-            bool laptopSoldered = slots <= 1;
-            if (modules.Count == 1 && slots >= 2)
+            if (layout.SingleModule)
                 c.Issues.Add(new DeviceIssue
                 {
                     Level = DeviceStatus.Info,
                     Text = Loc.T("DeviceMemory.SingleModuleRamRuns")
                          + Loc.T("DeviceMemory.SecondIdenticalModuleSlot")
                 });
-            else if (modules.Count == 2 && !laptopSoldered && channels.All(ch => ch != null) && channels.Distinct().Count() == 1)
+            else if (layout.SameChannel)
                 c.Issues.Add(new DeviceIssue
                 {
                     Text = Loc.F("DeviceMemory.SameChannel", string.Join(" / ", modules.Select(o => Str(o, "DeviceLocator"))))
@@ -190,6 +189,35 @@ public static partial class DeviceHealth
             if (long.TryParse(m.Groups[1].Value, out var v) && KnownSpeeds.Contains(v)) return v;
         return 0;
     }
+
+    /// <summary>Vitesse et disposition de la mémoire vive, et les deux réglages qui la ralentissent souvent.</summary>
+    public sealed record MemoryLayout(long Configured, long Rated, int Modules, long Slots, bool SlowerThanRated, bool SingleModule, bool SameChannel);
+
+    /// <summary>
+    /// Barrettes lues dans Windows : vitesse réelle et annoncée (profil XMP / EXPO non activé : plus de 150 MT/s d'écart,
+    /// hors portable), une seule barrette alors qu'il y a d'autres emplacements, ou deux barrettes sur le même canal.
+    /// </summary>
+    public static MemoryLayout ReadMemoryLayout()
+    {
+        var modules = CachedQuery("SELECT Capacity, Speed, ConfiguredClockSpeed, Manufacturer, PartNumber, DeviceLocator, BankLabel, SMBIOSMemoryType FROM Win32_PhysicalMemory");
+        long slots = CachedQuery("SELECT MemoryDevices FROM Win32_PhysicalMemoryArray WHERE Use = 3").Sum(o => Num(o, "MemoryDevices"));
+        if (modules.Count == 0) return new MemoryLayout(0, 0, 0, slots, false, false, false);
+        long configured = modules.Select(o => Num(o, "ConfiguredClockSpeed")).Where(v => v > 0).DefaultIfEmpty(0).Min();
+        long rated = modules.Select(o => Math.Max(Num(o, "Speed"), RatedFromPart(Str(o, "PartNumber")))).DefaultIfEmpty(0).Min();
+        var channels = modules.Select(o => Channel(Str(o, "DeviceLocator"), Str(o, "BankLabel"))).ToList();
+        bool soldered = slots <= 1;
+        return new MemoryLayout(configured, rated, modules.Count, slots,
+            configured > 0 && rated > configured + 150 && !InputChecks.IsLaptop(),
+            modules.Count == 1 && slots >= 2,
+            modules.Count == 2 && !soldered && channels.All(ch => ch != null) && channels.Distinct().Count() == 1);
+    }
+
+    /// <summary>Redémarre le PC directement dans le BIOS (autorisation de Windows) ; message de résultat.</summary>
+    public static Task<string> RestartIntoBios() => Elevated("shutdown.exe", "/r /fw /t 5", Loc.T("DeviceMemory.PcRestartsIntoBios"));
+
+    /// <summary>Fabricant de la carte mère, d'après Windows (null s'il est inconnu).</summary>
+    public static string BoardManufacturer() =>
+        CachedQuery("SELECT Manufacturer FROM Win32_BaseBoard").Select(o => Str(o, "Manufacturer")?.Trim()).FirstOrDefault(m => !string.IsNullOrEmpty(m));
 
     /// <summary>Canal d'un emplacement (« DIMM_A2 », « ChannelB-DIMM1 », « P0 CHANNEL A ») ; null si inconnu.</summary>
     private static string Channel(string locator, string bank)

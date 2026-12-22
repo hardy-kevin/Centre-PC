@@ -303,15 +303,15 @@ public partial class MainWindow
             track.Children.Add(new Border { CornerRadius = new CornerRadius(4), Background = BrushOf(GaugeColor(x.Level, color)) });
             row.Children.Add(track);
             if (x.Path == null) { row.Margin = new Thickness(0, 12, 0, 0); sp.Children.Add(row); continue; }
-            // Lecteur : clic pour l'ouvrir, clic droit pour ses options ; survol visible
+            // Lecteur : clic pour voir ce qui prend de la place et en libérer, clic droit pour ses options (Ouvrir…) ; survol visible
             var hit = new ClickBorder { Child = row, Padding = new Thickness(6, 6, 6, 8), Margin = new Thickness(-6, 4, -6, 0), CornerRadius = new CornerRadius(8),
-                                   Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = Loc.T("Devices.ClickOpenDriveRight"),
+                                   Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = Loc.T("Devices.ClickFreeUpDrive"),
                                    ContextMenu = DriveMenu(x) };
             row.Margin = new Thickness(0);
             hit.MouseEnter += (_, _) => hit.Background = new SolidColorBrush(Color.FromArgb(0x1A, 0x80, 0x80, 0x80));
             hit.MouseLeave += (_, _) => hit.Background = Brushes.Transparent;
             var path = x.Path;
-            hit.MouseLeftButtonUp += (_, _) => OpenDrive(path);
+            hit.MouseLeftButtonUp += (_, _) => OpenDeviceTest("space");
             sp.Children.Add(hit);
         }
         var tile = new Border
@@ -340,8 +340,7 @@ public partial class MainWindow
         open.FontWeight = FontWeights.SemiBold;
         menu.Items.Add(open);
         menu.Items.Add(new Separator());
-        if (x.IsSystem)
-            menu.Items.Add(MakeItem(Loc.T("Devices.SeeWhatTakesUp"), "\uEDA2", () => OpenTarget("ms-settings:storagesense")));
+        menu.Items.Add(MakeItem(Loc.T("Devices.SeeWhatTakesUp"), "\uEDA2", () => OpenDeviceTest("space")));
         menu.Items.Add(MakeItem(Loc.T("Devices.CleanUpUnnecessaryFiles"), "\uE74D", () => OpenTarget($"cleanmgr.exe /d {letter[0]}")));
         menu.Items.Add(MakeItem(Loc.T("Devices.OptimizeDrive"), "\uE9D9", () => OpenTarget("dfrgui.exe")));
         menu.Items.Add(MakeItem(Loc.T("Devices.CheckErrors"), "\uE9F5", () => _ = CheckDriveAsync(letter)));

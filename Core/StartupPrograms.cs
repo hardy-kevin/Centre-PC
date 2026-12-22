@@ -20,7 +20,15 @@ public sealed class StartupEntry
     public string ApprovedKey { get; set; }
     /// <summary>Le programme n'existe plus sur le disque (entrée laissée par une désinstallation).</summary>
     public bool Missing { get; set; }
+    /// <summary>Démarrage d'une application du Microsoft Store (ou empaquetée) : famille du paquet ; se règle dans les paramètres de Windows.</summary>
+    public string PackageFamily { get; set; }
+    public bool Packaged => PackageFamily != null;
+    /// <summary>Façon de s'ouvrir demandée par la ligne de commande (« -silent », « --minimized »…).</summary>
+    public OwnStartStyle Style => StartupPrograms.StyleOf(Command);
 }
+
+/// <summary>Façon dont une application qui démarre d'elle-même s'ouvre, d'après ses paramètres de lancement.</summary>
+public enum OwnStartStyle { Unknown, Minimized, Tray }
 
 /// <summary>
 /// Programmes au démarrage de Windows : mêmes sources et même mécanisme que l'onglet « Démarrage » du Gestionnaire des tâches
@@ -73,6 +81,7 @@ public static class StartupPrograms
         FromRun(Registry.LocalMachine, Run32, "Run32", true);
         FromFolder(Environment.SpecialFolder.Startup, Registry.CurrentUser, false);
         FromFolder(Environment.SpecialFolder.CommonStartup, Registry.LocalMachine, true);
+        list.AddRange(PackagedTasks());
         return list.OrderByDescending(e => e.Enabled).ThenBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
@@ -112,6 +121,68 @@ public static class StartupPrograms
         return space > 0 ? c[..space] : c;
     }
 
+    /// <summary>
+    /// Façon de s'ouvrir d'après les paramètres de la ligne de commande : réduite (« --minimized », « /min »…), ou cachée près
+    /// de l'horloge (« -silent », « --hidden », « /tray », « --background »…). Sans paramètre reconnu : inconnue (l'application
+    /// peut avoir son propre réglage interne).
+    /// </summary>
+    public static OwnStartStyle StyleOf(string command)
+    {
+        var exe = ExePath(command);
+        if (string.IsNullOrEmpty(command) || exe == null) return OwnStartStyle.Unknown;
+        var c = Environment.ExpandEnvironmentVariables(command.Trim());
+        int at = c.IndexOf(exe, StringComparison.OrdinalIgnoreCase);
+        var args = (at >= 0 ? c[(at + exe.Length)..] : c).Trim('"', ' ').ToLowerInvariant();
+        if (System.Text.RegularExpressions.Regex.IsMatch(args, @"(^|[\s""])(--?|/)(start-?)?(minimi[sz]ed?|min)\b")) return OwnStartStyle.Minimized;
+        if (System.Text.RegularExpressions.Regex.IsMatch(args, @"(^|[\s""])(--?|/)(silent|hidden|hide|background|tray|systray|start-?in-?tray|quiet|autostart|autorun|startup|boot)\b"))
+            return OwnStartStyle.Tray;
+        return OwnStartStyle.Unknown;
+    }
+
+    private const string PackagedRoot = @"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData";
+
+    /// <summary>
+    /// Démarrages déclarés par les applications du Microsoft Store (et empaquetées) : même liste que les paramètres de
+    /// Windows (« Applications › Démarrage »). État : 2 ou 4 = activé. Lecture seule ici ; ils se règlent dans Windows.
+    /// </summary>
+    private static IEnumerable<StartupEntry> PackagedTasks()
+    {
+        var found = new List<StartupEntry>();
+        try
+        {
+            using var root = Registry.CurrentUser.OpenSubKey(PackagedRoot);
+            if (root == null) return found;
+            foreach (var family in root.GetSubKeyNames())
+            {
+                using var fk = root.OpenSubKey(family);
+                if (fk == null) continue;
+                foreach (var task in fk.GetSubKeyNames())
+                {
+                    using var tk = fk.OpenSubKey(task);
+                    if (tk?.GetValue("State") is not int state) continue;
+                    found.Add(new StartupEntry
+                    {
+                        Key = task, Name = PackageName(family) ?? family.Split('_')[0], PackageFamily = family,
+                        Enabled = state is 2 or 4, Machine = state is 3 or 4, ApprovedKey = "Packaged"
+                    });
+                }
+            }
+        }
+        catch (Exception ex) { Log.Error("Démarrage : applications du Store", ex); }
+        return found;
+    }
+
+    private static string PackageName(string family)
+    {
+        try
+        {
+            foreach (var p in new Windows.Management.Deployment.PackageManager().FindPackagesForUser(string.Empty, family))
+                try { if (!string.IsNullOrWhiteSpace(p.DisplayName)) return p.DisplayName; } catch { }
+        }
+        catch { }
+        return null;
+    }
+
     /// <summary>État noté par Windows : absent ou premier octet pair = activé ; impair (3, 7…) = désactivé.</summary>
     public static bool IsEnabled(byte[] state) => state == null || state.Length == 0 || (state[0] & 1) == 0;
 
@@ -135,6 +206,7 @@ public static class StartupPrograms
     /// </summary>
     public static string SetEnabled(StartupEntry e, bool enabled)
     {
+        if (e.Packaged) return Loc.T("StartupPrograms.PackagedInSettings");
         if (e.Machine) return Loc.T("StartupPrograms.EntryConcernsAllUsers");
         try
         {

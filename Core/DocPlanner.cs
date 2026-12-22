@@ -89,37 +89,41 @@ public static class DocPlanner
     private static readonly Rule[] Rules =
     {
         // Administratif (papiers à conserver)
-        new("documents", @"Administratif\Identité", "Pièces d'identité, permis, actes", new[] { "identité", "papiers", "papiers d'identité" },
-            Rx(@"carte d.identit|\bcni\b|passeport|passport|permis de conduire|acte de naissance|livret de famille|justificatif de domicile"), DocExt, "pièce d'identité"),
-        new("documents", @"Administratif\Impôts", "Déclarations et avis d'imposition", new[] { "impôts", "impots", "fiscalité", "taxes" },
-            Rx(@"imp[oô]ts?\b|avis d.imposition|d[ée]claration (de )?revenus|taxe fonci[eè]re|taxe d.habitation|tax return"), DocExt, "impôts"),
-        new("documents", @"Administratif\Banque", "Relevés, RIB, prêts, épargne", new[] { "banque", "bancaire", "comptes", "finances" },
-            Rx(@"relev[ée]s? (de )?(compte|bancaire)|\brib\b|\biban\b|bank statement|tableau d.amortissement|offre de pr[eê]t|livret a\b|assurance.vie|investissement|placements?\b|\bcrypto"), DocExt, "banque"),
-        new("documents", @"Administratif\Factures", "Factures, devis, abonnements", new[] { "factures", "invoices", "achats" },
-            Rx(@"factur|invoice|\bdevis\b|bon de commande|re[çc]u\b|receipt|ticket de caisse|[ée]ch[ée]ancier"), DocExt, "facture"),
-        new("documents", @"Administratif\Emploi et salaires", "Fiches de paie, contrats, CV", new[] { "emploi", "salaires", "paie", "travail", "carrière", "cv" },
-            Rx(@"bulletin de (paie|salaire)|fiche de paie|payslip|pay ?slip|contrat de travail|attestation (employeur|pole emploi|france travail)|\bcv\b|curriculum|lettre de motivation|cover letter|"
+        new("documents", @"Administratif\Identité", "Pièces d'identité, permis, actes", new[] { "identité", "papiers", "papiers d'identité", "identity", "id documents", "personal documents" },
+            Rx(@"carte d.identit|\bcni\b|passeport|passport|permis de conduire|acte de naissance|livret de famille|justificatif de domicile|"
+               + @"identity card|\bid card|driver.?s? licen[cs]e|driving licen[cs]e|birth certificate|marriage certificate|social security card|proof of address"), DocExt, "pièce d'identité"),
+        new("documents", @"Administratif\Impôts", "Déclarations et avis d'imposition", new[] { "impôts", "impots", "fiscalité", "taxes", "tax" },
+            Rx(@"imp[oô]ts?\b|avis d.imposition|d[ée]claration (de )?revenus|taxe fonci[eè]re|taxe d.habitation|tax return|tax (bill|assessment|statement|refund)|form (1099|w-?2)|1099-(misc|nec|int|div)|w-?2 form|self.assessment|property tax|council tax"), DocExt, "impôts"),
+        new("documents", @"Administratif\Banque", "Relevés, RIB, prêts, épargne", new[] { "banque", "bancaire", "comptes", "finances", "bank", "banking", "finance" },
+            Rx(@"relev[ée]s? (de )?(compte|bancaire)|\brib\b|\biban\b|bank statement|account statement|credit card statement|loan (agreement|statement)|mortgage|savings (account|statement)|\b401k\b|pension statement|tableau d.amortissement|offre de pr[eê]t|livret a\b|assurance.vie|investissement|placements?\b|\bcrypto"), DocExt, "banque"),
+        new("documents", @"Administratif\Factures", "Factures, devis, abonnements", new[] { "factures", "invoices", "achats", "bills", "receipts", "purchases" },
+            Rx(@"factur|invoice|\bdevis\b|bon de commande|re[çc]u\b|receipt|ticket de caisse|[ée]ch[ée]ancier|\bquote\b|\bestimate\b|purchase order|order confirmation|(utility|phone|electric(ity)?|water|gas) bill"), DocExt, "facture"),
+        new("documents", @"Administratif\Emploi et salaires", "Fiches de paie, contrats, CV", new[] { "emploi", "salaires", "paie", "travail", "carrière", "cv", "work", "job", "jobs", "career", "payslips", "employment" },
+            Rx(@"bulletin de (paie|salaire)|fiche de paie|payslip|pay ?slip|pay ?stub|paycheck|contrat de travail|employment (contract|agreement)|offer letter|attestation (employeur|pole emploi|france travail)|\bcv\b|curriculum|r[ée]sum[ée]\b|lettre de motivation|cover letter|"
                + @"ordre de mission|^om\s|(^|[\W_])(bp|bs)[\W_]+(janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[uû]t|septembre|octobre|novembre|d[ée]cembre)"), DocExt, "emploi"),
-        new("documents", @"Administratif\Logement", "Bail, quittances, assurance habitation", new[] { "logement", "maison", "appartement", "habitation" },
-            Rx(@"\bbail\b|quittance|loyer|[ée]tat des lieux|copropri[ée]t[ée]|syndic|acte de vente|compromis de vente|assurance habitation"), DocExt, "logement"),
-        new("documents", @"Administratif\Santé", "Ordonnances, mutuelle, comptes rendus", new[] { "santé", "sante", "médical", "medical" },
-            Rx(@"ordonnance|mutuelle|\bameli\b|\bcpam\b|assurance maladie|carte vitale|compte.rendu (m[ée]dical|d.examen)|vaccin|certificat m[ée]dical|remboursement(s)? (de )?soins|r[ée]sultats? d.analyse"), DocExt, "santé"),
-        new("documents", @"Administratif\Véhicule", "Carte grise, contrôle technique, entretien", new[] { "véhicule", "vehicule", "voiture", "auto", "moto" },
-            Rx(@"carte grise|certificat d.immatriculation|contr[ôo]le technique|entretien (voiture|v[ée]hicule)|avis de contravention|certificat de cession|d[ée]claration de cession"), DocExt, "véhicule"),
-        new("documents", "Voyages", "Billets, réservations, itinéraires", new[] { "voyages", "vacances", "billets", "travel" },
-            Rx(@"\bbillets?\b|e-?billet|\bm-?ticket|\be-?ticket|boarding pass|carte d.embarquement|r[ée]servation|itin[ée]raire|\bsncf\b|\bouigo\b|booking\.com|airbnb"), DocExt, "voyage"),
-        new("documents", @"Administratif\Assurances", "Contrats et attestations d'assurance", new[] { "assurances", "assurance" },
-            Rx(@"assurance|sinistre|attestation d.assurance"), DocExt, "assurance"),
+        new("documents", @"Administratif\Logement", "Bail, quittances, assurance habitation", new[] { "logement", "maison", "appartement", "habitation", "housing", "home", "house", "apartment" },
+            Rx(@"\bbail\b|quittance|loyer|[ée]tat des lieux|copropri[ée]t[ée]|syndic|acte de vente|compromis de vente|assurance habitation|"
+               + @"\blease\b|tenancy|rental agreement|rent receipt|\bhoa\b|home insurance|homeowners|title deed"), DocExt, "logement"),
+        new("documents", @"Administratif\Santé", "Ordonnances, mutuelle, comptes rendus", new[] { "santé", "sante", "médical", "medical", "health" },
+            Rx(@"ordonnance|mutuelle|\bameli\b|\bcpam\b|assurance maladie|carte vitale|compte.rendu (m[ée]dical|d.examen)|vaccin|certificat m[ée]dical|remboursement(s)? (de )?soins|r[ée]sultats? d.analyse|"
+               + @"prescription|medical (report|record|certificate)|lab results|blood test|health insurance|explanation of benefits|\bnhs\b"), DocExt, "santé"),
+        new("documents", @"Administratif\Véhicule", "Carte grise, contrôle technique, entretien", new[] { "véhicule", "vehicule", "voiture", "auto", "moto", "car", "vehicle", "motorbike" },
+            Rx(@"carte grise|certificat d.immatriculation|contr[ôo]le technique|entretien (voiture|v[ée]hicule)|avis de contravention|certificat de cession|d[ée]claration de cession|"
+               + @"vehicle registration|\bv5c\b|\bmot (certificate|test)|car (insurance|service)|parking (ticket|fine)|speeding ticket"), DocExt, "véhicule"),
+        new("documents", "Voyages", "Billets, réservations, itinéraires", new[] { "voyages", "vacances", "billets", "travel", "trips", "holidays", "vacation", "tickets" },
+            Rx(@"\bbillets?\b|e-?billet|\bm-?ticket|\be-?ticket|boarding pass|carte d.embarquement|r[ée]servation|itin[ée]raire|\bsncf\b|\bouigo\b|booking\.com|airbnb|itinerary|booking confirmation"), DocExt, "voyage"),
+        new("documents", @"Administratif\Assurances", "Contrats et attestations d'assurance", new[] { "assurances", "assurance", "insurance" },
+            Rx(@"assurance|sinistre|attestation d.assurance|insurance|\bclaim form\b|policy (document|schedule)"), DocExt, "assurance"),
         // Études, lecture, créations
-        new("documents", "Études et formations", "Cours, diplômes, exercices", new[] { "études", "etudes", "cours", "école", "ecole", "formation", "formations", "fac", "université" },
-            Rx(@"\bcours\b|\btd\s?\d|\btp\s?\d|examen|partiel|relev[ée] de notes|bulletin (de notes|scolaire|trimestriel)|dipl[ôo]me|certificat de scolarit|m[ée]moire de|th[èe]se|exercices?\b|homework|syllabus"), DocExt, "études"),
-        new("documents", "Livres et BD", "Livres numériques et bandes dessinées", new[] { "livres", "ebooks", "bd", "lectures", "bibliothèque" },
+        new("documents", "Études et formations", "Cours, diplômes, exercices", new[] { "études", "etudes", "cours", "école", "ecole", "formation", "formations", "fac", "université", "school", "studies", "courses", "college", "university", "training" },
+            Rx(@"\bcours\b|\btd\s?\d|\btp\s?\d|examen|partiel|relev[ée] de notes|bulletin (de notes|scolaire|trimestriel)|dipl[ôo]me|certificat de scolarit|m[ée]moire de|th[èe]se|exercices?\b|homework|syllabus|assignment|lecture notes|academic transcript|report card|diploma|certificate of completion"), DocExt, "études"),
+        new("documents", "Livres et BD", "Livres numériques et bandes dessinées", new[] { "livres", "ebooks", "bd", "lectures", "bibliothèque", "books", "comics", "library" },
             null, new[] { ".epub", ".mobi", ".azw", ".azw3", ".cbz", ".cbr", ".djvu", ".fb2" }, "livre numérique"),
-        new("documents", "Modèles 3D", "Fichiers pour l'impression 3D et la modélisation", new[] { "3d", "impression 3d", "modèles 3d", "stl" },
+        new("documents", "Modèles 3D", "Fichiers pour l'impression 3D et la modélisation", new[] { "3d", "impression 3d", "modèles 3d", "stl", "3d printing", "3d models" },
             null, new[] { ".stl", ".3mf", ".obj", ".gcode", ".step", ".stp", ".f3d", ".blend", ".fbx" }, "fichier 3D"),
-        new("documents", "Programmation", "Scripts et petits projets de code", new[] { "programmation", "code", "dev", "développement", "scripts" },
+        new("documents", "Programmation", "Scripts et petits projets de code", new[] { "programmation", "code", "dev", "développement", "scripts", "programming", "development", "projects" },
             null, new[] { ".py", ".js", ".ts", ".cs", ".java", ".cpp", ".c", ".h", ".html", ".css", ".php", ".sql", ".ipynb", ".ps1", ".bat", ".sh" }, "code"),
-        new("documents", "Cartes et traces GPS", "Parcours, randonnées, sorties sportives", new[] { "gps", "traces gps", "parcours", "randonnées" },
+        new("documents", "Cartes et traces GPS", "Parcours, randonnées, sorties sportives", new[] { "gps", "traces gps", "parcours", "randonnées", "maps", "tracks", "hiking", "routes" },
             null, new[] { ".gpx", ".kml", ".kmz", ".fit", ".tcx" }, "trace GPS"),
         new("documents", "Polices", "Polices de caractères", new[] { "polices", "fonts" },
             null, new[] { ".ttf", ".otf", ".woff", ".woff2" }, "police de caractères"),
@@ -128,26 +132,26 @@ public static class DocPlanner
             Rx(@"capture d.[ée]cran|screenshot|screen ?shot|\bsnip|clipboard|image \(\d+\)"), ImgExt, "capture d'écran"),
         new("images", "Photos", "Photos d'appareil et de téléphone", new[] { "photos", "pellicule", "camera roll", "appareil photo" },
             Rx(@"^(img|dsc|dscn|dscf|pxl|mvimg|photo|whatsapp image|p\d{7}|\d{8}[_-]\d{6})"), ImgExt.Concat(RawExt).ToArray(), "photo d'appareil"),
-        new("images", "Créations IA", "Images générées par une intelligence artificielle", new[] { "créations ia", "ia", "ai", "images ia" },
+        new("images", "Créations IA", "Images générées par une intelligence artificielle", new[] { "créations ia", "ia", "ai", "images ia", "ai images", "ai art" },
             Rx(@"chatgpt image|dall.?e|midjourney|gemini_generated|copilot|firefly|stable.?diffusion|leonardo"), ImgExt, "image générée par IA"),
         new("images", "Fonds d'écran", "Images pour le bureau", new[] { "fonds d'écran", "fond d'écran", "wallpapers", "wallpaper" },
             Rx(@"wallpaper|fond d.[ée]cran|background|\b(3840|2560|1920)x(2160|1440|1080)\b|\b4k\b"), ImgExt, "fond d'écran"),
         new("images", "Icônes et logos", "Icônes, logos, pictogrammes", new[] { "icônes", "icones", "icons", "logos", "logo" },
             Rx(@"\bic[oô]ne|\bicon|\blogo"), ImgExt.Concat(new[] { ".ico", ".svg" }).ToArray(), "icône"),
-        new("images", "Numérisations", "Documents et photos numérisés", new[] { "numérisations", "scans", "scan", "numérisation" },
+        new("images", "Numérisations", "Documents et photos numérisés", new[] { "numérisations", "scans", "scan", "numérisation", "scanned" },
             Rx(@"\bscan|num[ée]ris|^\d{14}$"), ImgExt.Concat(new[] { ".pdf" }).ToArray(), "numérisation"),
         // Vidéos
-        new("videos", "Films et séries", "Films et épisodes", new[] { "films", "séries", "series", "movies" },
+        new("videos", "Films et séries", "Films et épisodes", new[] { "films", "séries", "series", "movies", "tv shows", "shows" },
             Rx(@"s\d{1,2}e\d{1,2}|\b(1080p|720p|2160p|x264|x265|hevc|bluray|web-?rip|web-?dl)\b"), VidExt, "film ou épisode"),
-        new("videos", "Enregistrements de jeu", "Clips et captures de parties", new[] { "enregistrements de jeu", "clips", "captures", "gaming", "replays" },
+        new("videos", "Enregistrements de jeu", "Clips et captures de parties", new[] { "enregistrements de jeu", "clips", "captures", "gaming", "replays", "game recordings", "game clips" },
             Rx(@"\d{4}-\d{2}-\d{2} \d{2}-\d{2}-\d{2}|replay|highlight|\bclip\b|game ?bar"), VidExt, "enregistrement de jeu"),
-        new("videos", "Vidéos personnelles", "Vidéos de téléphone et d'appareil photo", new[] { "vidéos personnelles", "souvenirs", "famille" },
+        new("videos", "Vidéos personnelles", "Vidéos de téléphone et d'appareil photo", new[] { "vidéos personnelles", "souvenirs", "famille", "home videos", "family", "memories" },
             Rx(@"^(vid|pxl|mvi|mov|dji|gopr|gh\d{2})[_-]?\d"), VidExt, "vidéo d'appareil"),
         // Musique
         new("musique", "Enregistrements", "Mémos vocaux et enregistrements", new[] { "enregistrements", "enregistrements audio", "mémos vocaux", "recordings" },
             Rx(@"enregistrement|recording|m[ée]mo vocal|voice|rec_\d|audio \d"), AudExt, "enregistrement"),
         new("musique", "Podcasts", "Émissions et podcasts", new[] { "podcasts", "émissions" }, Rx(@"podcast|[ée]pisode|episode"), AudExt, "podcast"),
-        new("musique", "Livres audio", "Livres audio", new[] { "livres audio", "audiobooks", "audible" }, null, new[] { ".m4b", ".aax", ".aa" }, "livre audio"),
+        new("musique", "Livres audio", "Livres audio", new[] { "livres audio", "audiobooks", "audible", "audio books" }, null, new[] { ".m4b", ".aax", ".aa" }, "livre audio"),
         new("musique", "Enregistrements", "Mémos vocaux et enregistrements", new[] { "enregistrements", "enregistrements audio", "mémos vocaux", "recordings" },
             null, new[] { ".amr", ".3ga", ".m4r" }, "mémo vocal"),
         // Tout autre fichier audio va dans Musique, où l'utilisateur classe ensuite par artiste ou album comme il l'entend
@@ -159,8 +163,8 @@ public static class DocPlanner
             Rx(@"setup|install"), new[] { ".bat", ".cmd", ".ps1", ".vbs", ".sh" }, "programme d'installation"),
         new("telechargements", "Programmes d'installation", "Installateurs à garder ou supprimer plus tard", new[] { "programmes d'installation", "installateurs", "setups", "logiciels", "programmes" },
             null, new[] { ".exe", ".msi", ".msix", ".msixbundle", ".appx", ".appinstaller" }, "programme d'installation"),
-        new("telechargements", "Images disque", "Fichiers ISO et images disque", new[] { "iso", "images disque" }, null, new[] { ".iso", ".img", ".vhd", ".vhdx" }, "image disque"),
-        new("telechargements", "Archives", "Fichiers compressés", new[] { "archives", "zip", "compressés" }, null, new[] { ".zip", ".rar", ".7z", ".tar", ".gz", ".tgz", ".bz2", ".xz" }, "fichier compressé"),
+        new("telechargements", "Images disque", "Fichiers ISO et images disque", new[] { "iso", "images disque", "disk images" }, null, new[] { ".iso", ".img", ".vhd", ".vhdx" }, "image disque"),
+        new("telechargements", "Archives", "Fichiers compressés", new[] { "archives", "zip", "compressés", "compressed" }, null, new[] { ".zip", ".rar", ".7z", ".tar", ".gz", ".tgz", ".bz2", ".xz" }, "fichier compressé"),
         new("telechargements", "Torrents", "Fichiers .torrent", new[] { "torrents" }, null, new[] { ".torrent" }, "fichier torrent"),
     };
 
@@ -516,6 +520,9 @@ public static class DocPlanner
     }
 
     // ------------------------------------------------------------------ proposition
+    /// <summary>Dossier (chemin de la règle, en français) proposé pour un fichier d'après son nom (essais).</summary>
+    internal static string RulePathFor(string fileName) => Match(fileName, false).rule?.Path;
+
     /// <summary>Règle qui correspond à l'élément (nom d'abord, type ensuite), ou null.</summary>
     private static (Rule rule, string why) Match(string path, bool isFolder)
     {

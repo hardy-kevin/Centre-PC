@@ -122,6 +122,8 @@ public static class SelfInstall
                                     Environment.GetFolderPath(Environment.SpecialFolder.Programs) })
             try { File.Delete(Path.Combine(dir, "Centre PC.lnk")); } catch { }
         try { Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, false); } catch { }
+        // Identité des notifications de Windows (posée à la première notification)
+        try { Registry.CurrentUser.DeleteSubKeyTree(@"Software\Classes\AppUserModelId\KevinHardy.CentrePC", false); } catch { }
 
         bool keepData = MessageBox.Show(Loc.T("SelfInstall.KeepSettingsCustomCategories"),
             "Centre PC", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;

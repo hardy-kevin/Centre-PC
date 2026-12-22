@@ -8,17 +8,12 @@ namespace CentrePC.Core;
 public static class Terms
 {
     /// <summary>Version des conditions (date de CONDITIONS.md). La changer redemande l'accord à tous les utilisateurs.</summary>
-    public const string Version = "2026-12-11";
+    public const string Version = "2026-12-21";
 
     /// <summary>Résumé des changements depuis la version précédente, montré aux utilisateurs qui avaient déjà accepté.</summary>
     public static readonly string[] Changes =
     {
-        Loc.T("Terms.OnlineSearchUnknownApps")
-            + Loc.T("Terms.WithoutConsentNoApp"),
-        Loc.T("Terms.AnonymousFeedbackWithdrawingConsent")
-            + Loc.T("Terms.ReligionPrivateLifeNever"),
-        Loc.T("Terms.PrivacyPageSpecifiesWho")
-            + Loc.T("Terms.DedicatedAddressReceivesRequests"),
+        Loc.T("Terms.ForeignResidents"),
     };
 
     /// <summary>Vrai si l'utilisateur doit (encore) accepter les conditions : jamais acceptées, ou version différente.</summary>

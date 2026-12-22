@@ -24,6 +24,9 @@ public sealed class GpuReading
     public double? Usage { get; set; }
     /// <summary>Point le plus chaud de la puce (HWiNFO).</summary>
     public double? Hotspot { get; set; }
+    /// <summary>Mémoire vidéo dédiée utilisée et totale (octets), d'après Windows.</summary>
+    public double? VramUsed { get; set; }
+    public double? VramTotal { get; set; }
 }
 
 /// <summary>Un ventilateur ou une pompe (programme de surveillance installé par l'utilisateur).</summary>
@@ -57,8 +60,31 @@ public sealed class SensorSnapshot
     public Dictionary<int, double> CoreMHz { get; } = new();
     public List<FanReading> Fans { get; } = new();
     public List<GpuReading> Gpus { get; } = new();
+    /// <summary>Décodage vidéo (%, moteur le plus occupé, toutes cartes) : lecture d'une vidéo ou d'un stream.</summary>
+    public double? VideoDecode { get; set; }
     /// <summary>Mesures de carte graphique lues dans HWiNFO (fusionnées avec celles de Windows).</summary>
     internal GpuReading ExternalGpu { get; set; }
+
+    // Goulots d'étranglement (compteurs de performance de Windows, sans outil ajouté)
+    /// <summary>Charge du processeur logique le plus occupé (%) : un jeu limité par un seul fil le montre à 100 %.</summary>
+    public double? CpuMaxCore { get; set; }
+    /// <summary>Mémoire vive utilisée (%).</summary>
+    public double? MemUsedPct { get; set; }
+    /// <summary>Lectures dans le fichier d'échange par seconde (défauts de page matériels) : signe d'une mémoire insuffisante.</summary>
+    public double? PageReads { get; set; }
+    /// <summary>Disque le plus occupé : temps d'activité (%) et file d'attente moyenne.</summary>
+    public double? DiskActivePct { get; set; }
+    public double? DiskQueue { get; set; }
+    /// <summary>Lecture et écriture, tous disques (octets par seconde).</summary>
+    public double? DiskReadBps { get; set; }
+    public double? DiskWriteBps { get; set; }
+    /// <summary>Temps pris par les pilotes (appels différés + interruptions, %) sur le processeur logique le plus touché.</summary>
+    public double? DriverLatencyPct { get; set; }
+    /// <summary>
+    /// Tâches de Windows en arrière-plan (catégorie fixe : mises à jour, antivirus, indexation, synchronisation OneDrive) :
+    /// processeur (% d'un cœur) et lecture-écriture (octets par seconde). Aucun autre programme n'est regardé.
+    /// </summary>
+    public Dictionary<string, (double Cpu, double Io)> Background { get; } = new();
 }
 
 /// <summary>
@@ -77,11 +103,22 @@ public sealed class Sensors : IDisposable
     private readonly Dictionary<long, (double? max, double? warn)> _caps = new();
     private readonly Nvml _nvml = Nvml.TryOpen();
     private readonly List<double> _zoneHistory = new();
+    private readonly Dictionary<long, long> _vramTotal = new();
+
+    /// <summary>Programmes de Windows suivis pour les tâches de fond, et leur catégorie. Liste fixe, rien d'autre n'est lu.</summary>
+    public static readonly (string Process, string Category)[] BackgroundProcesses =
+    {
+        ("MsMpEng", UsageAnalysis.BgAntivirus), ("MpDefenderCoreService", UsageAnalysis.BgAntivirus),
+        ("TiWorker", UsageAnalysis.BgUpdates), ("TrustedInstaller", UsageAnalysis.BgUpdates), ("MoUsoCoreWorker", UsageAnalysis.BgUpdates), ("wuauclt", UsageAnalysis.BgUpdates),
+        ("SearchIndexer", UsageAnalysis.BgIndexing), ("SearchProtocolHost", UsageAnalysis.BgIndexing), ("SearchFilterHost", UsageAnalysis.BgIndexing),
+        ("OneDrive", UsageAnalysis.BgSync)
+    };
 
     public Sensors()
     {
         foreach (var a in Gpu.Adapters())
         {
+            _vramTotal[a.Luid] = a.DedicatedMemory;
             var h = Kmt.Open(a.Luid);
             if (h == 0) continue;
             _adapters.Add((a.Name, a.Luid, h));
@@ -111,11 +148,13 @@ public sealed class Sensors : IDisposable
                 if (_zoneHistory.Count > 600) _zoneHistory.RemoveAt(0);
                 if (_zoneHistory.Max() - _zoneHistory.Min() >= 1 && z > 20 && z < 120) s.SystemTemp = z;
             }
+            ReadBottlenecks(s);
         }
         catch { }
 
-        Dictionary<long, double> usage = null;
-        try { usage = _pdh.GpuUsage(); } catch { }
+        Dictionary<long, double> usage = null, vram = null;
+        try { usage = _pdh.GpuUsage(); s.VideoDecode = _pdh.VideoDecode; } catch { }
+        try { vram = _pdh.VramUsage(); } catch { }
         foreach (var (name, luid, handle) in _adapters)
         {
             var g = new GpuReading { Name = name, Luid = luid };
@@ -127,6 +166,7 @@ public sealed class Sensors : IDisposable
             if (_caps.TryGetValue(luid, out var caps)) { g.TempMax = caps.max; g.TempWarning = caps.warn; }
             _nvml?.Fill(g);
             if (usage != null && usage.TryGetValue(luid, out var u)) g.Usage = u;
+            if (vram != null && vram.TryGetValue(luid, out var vu) && _vramTotal.TryGetValue(luid, out var vt) && vt > 0) { g.VramUsed = vu; g.VramTotal = vt; }
             s.Gpus.Add(g);
         }
 
@@ -169,6 +209,44 @@ public sealed class Sensors : IDisposable
         _nvml?.Dispose();
     }
 
+    /// <summary>Mesures des goulots d'étranglement : processeur logique le plus chargé, mémoire, disques, pilotes.</summary>
+    private void ReadBottlenecks(SensorSnapshot s)
+    {
+        static bool IsCore(string name) => System.Text.RegularExpressions.Regex.IsMatch(name, @"^\d+(,\d+)?$");
+        var cores = _pdh.Instances(Pdh.CoreUtility).Where(kv => IsCore(kv.Key)).Select(kv => kv.Value).ToList();
+        if (cores.Count == 0) cores = _pdh.Instances(Pdh.CoreTime).Where(kv => IsCore(kv.Key)).Select(kv => kv.Value).ToList();
+        if (cores.Count > 0) s.CpuMaxCore = Math.Clamp(cores.Max(), 0, 100);
+
+        var mem = new MEMORYSTATUSEX { Length = (uint)Marshal.SizeOf<MEMORYSTATUSEX>() };
+        if (GlobalMemoryStatusEx(ref mem) && mem.TotalPhys > 0) s.MemUsedPct = (mem.TotalPhys - mem.AvailPhys) * 100.0 / mem.TotalPhys;
+        s.PageReads = _pdh.Get(Pdh.PageReads);
+
+        var idle = _pdh.Instances(Pdh.DiskIdle).Where(kv => !kv.Key.Equals("_Total", StringComparison.OrdinalIgnoreCase)).Select(kv => kv.Value).ToList();
+        if (idle.Count > 0) s.DiskActivePct = Math.Clamp(100 - idle.Min(), 0, 100);
+        var queue = _pdh.Instances(Pdh.DiskQueue).Where(kv => !kv.Key.Equals("_Total", StringComparison.OrdinalIgnoreCase)).Select(kv => kv.Value).ToList();
+        if (queue.Count > 0) s.DiskQueue = queue.Max();
+        s.DiskReadBps = _pdh.Get(Pdh.DiskRead);
+        s.DiskWriteBps = _pdh.Get(Pdh.DiskWrite);
+
+        var dpc = _pdh.Instances(Pdh.Dpc);
+        var irq = _pdh.Instances(Pdh.Interrupt);
+        var drivers = dpc.Keys.Where(IsCore).Select(k => dpc[k] + irq.GetValueOrDefault(k)).ToList();
+        if (drivers.Count > 0) s.DriverLatencyPct = Math.Clamp(drivers.Max(), 0, 100);
+
+        foreach (var (process, category) in BackgroundProcesses)
+        {
+            var cpu = _pdh.Get(@"\Process(" + process + @")\% Processor Time");
+            var io = _pdh.Get(@"\Process(" + process + @")\IO Data Bytes/sec");
+            if (cpu == null && io == null) continue;
+            var (c, i) = s.Background.GetValueOrDefault(category);
+            s.Background[category] = (c + (cpu ?? 0), i + (io ?? 0));
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MEMORYSTATUSEX { public uint Length, MemoryLoad; public ulong TotalPhys, AvailPhys, TotalPageFile, AvailPageFile, TotalVirtual, AvailVirtual, AvailExtendedVirtual; }
+    [DllImport("kernel32.dll", SetLastError = true)] private static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX buffer);
+
     // ================================================================== compteurs de performance (pdh.dll)
     private sealed class Pdh : IDisposable
     {
@@ -179,14 +257,26 @@ public sealed class Sensors : IDisposable
                             Limit = @"\Processor Information(_Total)\% Performance Limit",
                             Zones = @"\Thermal Zone Information(*)\High Precision Temperature",
                             GpuEngines = @"\GPU Engine(*)\Utilization Percentage",
-                            PerCore = @"\Processor Information(*)\% Processor Performance";
+                            PerCore = @"\Processor Information(*)\% Processor Performance",
+                            CoreUtility = @"\Processor Information(*)\% Processor Utility",
+                            CoreTime = @"\Processor Information(*)\% Processor Time",
+                            PageReads = @"\Memory\Page Reads/sec",
+                            DiskIdle = @"\PhysicalDisk(*)\% Idle Time",
+                            DiskQueue = @"\PhysicalDisk(*)\Avg. Disk Queue Length",
+                            DiskRead = @"\PhysicalDisk(_Total)\Disk Read Bytes/sec",
+                            DiskWrite = @"\PhysicalDisk(_Total)\Disk Write Bytes/sec",
+                            Dpc = @"\Processor(*)\% DPC Time",
+                            Interrupt = @"\Processor(*)\% Interrupt Time",
+                            Vram = @"\GPU Adapter Memory(*)\Dedicated Usage";
         private readonly IntPtr _query;
         private readonly Dictionary<string, IntPtr> _counters = new();
 
         public Pdh()
         {
             if (PdhOpenQuery(null, IntPtr.Zero, out _query) != 0) return;
-            foreach (var path in new[] { Utility, Time, Performance, Frequency, Limit, Zones, GpuEngines, PerCore })
+            foreach (var path in new[] { Utility, Time, Performance, Frequency, Limit, Zones, GpuEngines, PerCore,
+                                         CoreUtility, CoreTime, PageReads, DiskIdle, DiskQueue, DiskRead, DiskWrite, Dpc, Interrupt, Vram }
+                                 .Concat(BackgroundProcesses.SelectMany(b => new[] { @"\Process(" + b.Process + @")\% Processor Time", @"\Process(" + b.Process + @")\IO Data Bytes/sec" })))
                 if (PdhAddEnglishCounter(_query, path, IntPtr.Zero, out var c) == 0) _counters[path] = c;
             PdhCollectQueryData(_query);
         }
@@ -229,9 +319,13 @@ public sealed class Sensors : IDisposable
         /// Charge de chaque carte graphique : moteur le plus occupé (3D, calcul, copie…), toutes applications additionnées —
         /// comme le Gestionnaire des tâches. Instances « pid_…_luid_0x…_0x…_phys_0_eng_N_engtype_X ».
         /// </summary>
+        /// <summary>Décodage vidéo lu lors du dernier <see cref="GpuUsage"/> (moteur « VideoDecode » le plus occupé).</summary>
+        public double? VideoDecode { get; private set; }
+
         public Dictionary<long, double> GpuUsage()
         {
             var res = new Dictionary<long, double>();
+            VideoDecode = null;
             if (!_counters.TryGetValue(GpuEngines, out var c)) return res;
             uint size = 0;
             PdhGetFormattedCounterArray(c, 0x200, ref size, out _, IntPtr.Zero);
@@ -241,6 +335,7 @@ public sealed class Sensors : IDisposable
             {
                 if (PdhGetFormattedCounterArray(c, 0x200, ref size, out var count, buf) != 0) return res;
                 var engines = new Dictionary<(long, string), double>();
+                var video = new Dictionary<(long, string), double>();
                 int item = IntPtr.Size + 16;
                 for (int i = 0; i < count; i++)
                 {
@@ -252,8 +347,10 @@ public sealed class Sensors : IDisposable
                     long luid = (Convert.ToInt64(m.Groups[1].Value, 16) << 32) | Convert.ToInt64(m.Groups[2].Value, 16);
                     var key = (luid, m.Groups[3].Value);
                     engines[key] = engines.GetValueOrDefault(key) + value;
+                    if (name.Contains("engtype_VideoDecode", StringComparison.OrdinalIgnoreCase)) video[key] = video.GetValueOrDefault(key) + value;
                 }
                 foreach (var ((luid, _), v) in engines) res[luid] = Math.Min(100, Math.Max(res.GetValueOrDefault(luid), v));
+                VideoDecode = video.Count > 0 ? Math.Min(100, video.Values.Max()) : 0;
             }
             finally { Marshal.FreeHGlobal(buf); }
             return res;
@@ -281,6 +378,45 @@ public sealed class Sensors : IDisposable
                 }
             }
             finally { Marshal.FreeHGlobal(buf); }
+            return res;
+        }
+
+        /// <summary>Toutes les instances d'un compteur (nom → valeur), sans plafond à 100.</summary>
+        public Dictionary<string, double> Instances(string path)
+        {
+            var res = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            if (!_counters.TryGetValue(path, out var c)) return res;
+            uint size = 0;
+            PdhGetFormattedCounterArray(c, 0x200 | 0x8000, ref size, out _, IntPtr.Zero);
+            if (size == 0) return res;
+            var buf = Marshal.AllocHGlobal((int)size);
+            try
+            {
+                if (PdhGetFormattedCounterArray(c, 0x200 | 0x8000, ref size, out var count, buf) != 0) return res;
+                int item = IntPtr.Size + 16;
+                for (int i = 0; i < count; i++)
+                {
+                    var name = Marshal.PtrToStringUni(Marshal.ReadIntPtr(buf, i * item)) ?? "";
+                    if (Marshal.ReadInt32(buf, i * item + IntPtr.Size) != 0) continue;
+                    var value = BitConverter.Int64BitsToDouble(Marshal.ReadInt64(buf, i * item + IntPtr.Size + 8));
+                    res[name] = res.GetValueOrDefault(name) + value;
+                }
+            }
+            finally { Marshal.FreeHGlobal(buf); }
+            return res;
+        }
+
+        /// <summary>Mémoire vidéo dédiée utilisée par carte (octets), instances « luid_0x…_0x…_phys_N ».</summary>
+        public Dictionary<long, double> VramUsage()
+        {
+            var res = new Dictionary<long, double>();
+            foreach (var (name, value) in Instances(Vram))
+            {
+                var m = System.Text.RegularExpressions.Regex.Match(name, @"luid_0x([0-9a-f]+)_0x([0-9a-f]+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                if (!m.Success) continue;
+                long luid = (Convert.ToInt64(m.Groups[1].Value, 16) << 32) | Convert.ToInt64(m.Groups[2].Value, 16);
+                res[luid] = res.GetValueOrDefault(luid) + value;
+            }
             return res;
         }
 

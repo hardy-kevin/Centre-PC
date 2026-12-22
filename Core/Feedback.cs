@@ -238,6 +238,7 @@ public static partial class Feedback
     /// <summary>Pile d'appels réduite aux méthodes de Centre PC (sans chemins de fichiers ni numéros de ligne).</summary>
     public static string ShortStack(Exception ex)
     {
+        ex = Unwrap(ex);
         if (ex?.StackTrace == null) return "";
         var frames = ex.StackTrace.Split('\n')
             .Select(l => Regex.Match(l, @"(CentrePC\.[\w.<>`]+)\(").Groups[1].Value)
@@ -246,8 +247,19 @@ public static partial class Feedback
     }
 
     // ------------------------------------------------------------------ enregistrement
+    /// <summary>
+    /// Erreur réelle derrière une AggregateException (tâche en arrière-plan) : sans cela, le retour ne contient ni le vrai
+    /// type, ni la pile, et l'erreur est impossible à localiser.
+    /// </summary>
+    public static Exception Unwrap(Exception ex)
+    {
+        while (ex is AggregateException ag && ag.InnerExceptions.Count == 1) ex = ag.InnerExceptions[0];
+        return ex;
+    }
+
     public static void RecordError(string context, Exception ex)
     {
+        ex = Unwrap(ex);
         if (!Enabled || ex == null || ex is OperationCanceledException) return;
         Record("erreur", new()
         {

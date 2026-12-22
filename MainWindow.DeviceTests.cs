@@ -31,6 +31,7 @@ public partial class MainWindow
         ("gamepad", Loc.T("DeviceTests.Controller"), "", "#64748B", Loc.T("DeviceTests.ButtonsSticksTriggersVibration")),
         ("startup", Loc.T("DeviceTests.WindowsStartup"), "\uE7E8", "#F59E0B", Loc.T("DeviceTests.WhatStartsOwnWhen")),
         ("space", Loc.T("DeviceTests.DiskSpace"), "\uEDA2", "#10B981", Loc.T("DeviceTests.WhatTakesUpSpace")),
+        ("usage", Loc.T("Usage.Title"), "\uE9D2", "#EF4444", Loc.T("Usage.TileText")),
         ("bench", Loc.T("DeviceTests.ProcessorMemoryGraphicsCard"), "\uE950", "#8B5CF6", Loc.T("DeviceTests.BenchmarkEnduranceStabilityTemperatures")),
         ("disk", Loc.T("DeviceTests.DiskSpeed"), "", "#10B981", Loc.T("DeviceTests.RealReadWriteSpeed")),
         ("net", Loc.T("DeviceTests.InternetSpeed"), "", "#3B82F6", Loc.T("DeviceTests.LatencyDownloadUpload")),
@@ -146,7 +147,7 @@ public partial class MainWindow
         _testKind = kind;
         DeviceTestHost.Children.Clear();
         var tool = TestTools.First(t => t.key == kind);
-        DeviceTestTitle.Text = kind is "startup" or "space" ? tool.title : Loc.F("DeviceTests.TitleTest", tool.title);
+        DeviceTestTitle.Text = kind is "startup" or "space" or "usage" ? tool.title : Loc.F("DeviceTests.TitleTest", tool.title);
         switch (kind)
         {
             case "keyboard": BuildKeyboardTest(); break;
@@ -160,6 +161,7 @@ public partial class MainWindow
             case "checkup": BuildCheckupTest(); break;
             case "startup": BuildStartupTool(); break;
             case "space": BuildDiskUsageTool(); break;
+            case "usage": BuildUsageTool(); break;
         }
         DeviceTestOverlay.Visibility = Visibility.Visible;
         Focus();
@@ -189,6 +191,8 @@ public partial class MainWindow
 
     private bool DeviceTestKey(KeyEventArgs e, bool down)
     {
+        // Aperçu agrandi de « Libérer de l'espace » : Échap ou Espace le referme, sans fermer l'outil
+        if (_storageZoom != null && down && e.Key is Key.Escape or Key.Space) { CloseStorageZoom(); return true; }
         if (_testKind == "keyboard")
         {
             // Échap est une touche à tester : deux appuis rapprochés ferment le test (sans souris)

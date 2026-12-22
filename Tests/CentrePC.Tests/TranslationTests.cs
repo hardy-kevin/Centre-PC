@@ -24,7 +24,7 @@ public class TranslationTests
         "MainWindow.Documents.cs", "MainWindow.GraphicsStress.cs", "MainWindow.Groups.cs", "MainWindow.KeyboardNav.cs", "MainWindow.Manager.cs",
         "MainWindow.Modal.cs", "MainWindow.QuickAccess.cs", "MainWindow.Screenshot.cs", "MainWindow.Settings.cs", "MainWindow.Stability.cs",
         "MainWindow.Startup.cs", "MainWindow.Welcome.cs",
-        "Core/AppUpdater.cs", "Core/AudioDevices.cs", "Core/Converters.cs", "Core/DataLocation.cs", "Core/DesktopManager.cs",
+        "Core/AppFootprint.cs", "Core/AppUpdater.cs", "Core/AudioDevices.cs", "Core/Converters.cs", "Core/DataLocation.cs", "Core/DesktopManager.cs",
         "Core/DeviceHealth.Windows.cs", "Core/DeviceTests.cs", "Core/DiskUsage.cs", "Core/GpuRender.cs", "Core/History.cs", "Core/HotkeyCombo.cs",
         "Core/HotkeyProbe.cs", "Core/HwinfoSession.cs", "Core/LauncherActions.cs", "Core/MarkdownLite.cs", "Core/PackagedStartup.cs",
         "Core/Recommend.cs", "Core/StartupPrograms.cs", "Core/StoreUpdater.cs", "Core/Terms.cs", "Core/ToolSession.cs", "Core/TrayHost.cs",
@@ -36,6 +36,8 @@ public class TranslationTests
         "Centre PC", " · Microsoft Store",
         // Noms des catégories par défaut : données enregistrées dans les réglages, traduites avec leur identifiant stable (étape à part)
         "Outils Windows",
+        // Chemin du Registre (jamais affiché)
+        @"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData",
     };
 
     public static IEnumerable<object[]> Translations => Loc.Available.Where(l => l != Loc.Reference).Select(l => new object[] { l });

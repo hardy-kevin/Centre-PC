@@ -38,8 +38,10 @@ public partial class MainWindow
                     _tray.Hotkey += () => _launcher.Toggle(nearTray: false);
                     _tray.OpenMain += ShowMainWindow;
                     _tray.Quit += QuitApp;
+                    _tray.BalloonClick += OnBalloonClick;
                     _tray.Add();
                 }
+                StartDownloadWatch();
                 var hk = CurrentHotkey;
                 bool ok = _tray.SetHotkey(hk);
                 _launcher.HotkeyLabel = ok && !hk.IsNone ? hk.Label : null;
@@ -49,6 +51,7 @@ public partial class MainWindow
         }
         else
         {
+            StopDownloadWatch();
             _tray?.Dispose();
             _tray = null;
             _launcher?.Close();
@@ -152,6 +155,7 @@ public partial class MainWindow
 
     protected override void OnClosed(EventArgs e)
     {
+        StopDownloadWatch();
         _tray?.Dispose();
         _tray = null;
         base.OnClosed(e);

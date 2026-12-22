@@ -1,6 +1,6 @@
 # Confidentialité
 
-*Version du 15 décembre 2026 (tranche d'âge indiquée par Windows, gardée en mémoire seulement ; liste des pays des retours corrigée). Version précédente, 13 décembre 2026 : noms de lieux et noms de personnes dans toutes les écritures jamais envoyés, durées de conservation des copies précisées.*
+*Version du 21 décembre 2026 (comportement du PC, ouverture des applications au démarrage et libération d'espace : ce qui est gardé sur le PC). Version précédente, 15 décembre 2026 : tranche d'âge indiquée par Windows, gardée en mémoire seulement ; liste des pays des retours corrigée.*
 
 **Centre PC ne collecte aucune donnée personnelle.** Vos réglages, l'historique, les journaux et les rapports restent sur votre PC. Deux choses sont proposées **uniquement si vous l'acceptez** : la recherche en ligne des applications inconnues et les retours anonymes (voir plus bas). Les deux questions sont posées à la première ouverture, rien n'est coché d'avance, et refuser ne retire aucune fonction.
 
@@ -16,7 +16,7 @@
 | Vérification de la connexion | Microsoft (adresse de test de Windows) | Aucune donnée | — |
 | Test « Vitesse d'Internet » | Cloudflare | Données de test sans contenu | Ne pas lancer ce test |
 | Liens vers le support d'un fabricant | Site du fabricant, dans votre navigateur | Le modèle de la carte mère ; pour Dell et Lenovo, le numéro de série du PC | Ne pas cliquer sur le lien |
-| Installation d'un outil à votre demande (HWiNFO, LibreHardwareMonitor et son pilote PawnIO, CPU-Z…) | winget, GitHub et l'éditeur de l'outil | Téléchargement du logiciel | Ne pas cocher la mesure de la température du processeur ; ne pas utiliser les outils d'expert |
+| Installation d'un outil à votre demande, le temps d'un test ou d'une surveillance du comportement du PC (HWiNFO, LibreHardwareMonitor et son pilote PawnIO, CPU-Z…) ; version GitHub seulement | winget, GitHub et l'éditeur de l'outil | Téléchargement du logiciel | Ne pas cocher la mesure de la température du processeur ; ne pas utiliser les outils d'expert |
 
 Comme pour tout accès à Internet, ces services voient votre adresse IP.
 
@@ -29,6 +29,9 @@ Comme pour tout accès à Internet, ces services voient votre adresse IP.
 - Lecture des documents pour proposer un nom (plan de rangement) : le texte est lu sur votre PC par la reconnaissance de texte de Windows ; il n'est ni enregistré ni envoyé.
 - Rapports de bilan et instantanés : `Documents\Centre PC\Bilans`. Ils contiennent le nom du PC, le matériel, la liste des logiciels et des mises à jour installés : **relisez-les avant de les transmettre**.
 - Captures d'écran : `Images\Captures d'écran` et presse-papiers.
+- Comportement du PC, seulement pendant une surveillance que vous lancez : un résumé par jour et par activité (nom de l'application au premier plan, températures, vitesse des ventilateurs, charge du processeur, de la mémoire, des disques et de la carte graphique, temps pris par les pilotes, température des disques, tâches de Windows en arrière-plan (mises à jour, antivirus, indexation, synchronisation OneDrive : seulement ces catégories, aucun autre programme), ralentissements, secteur ou batterie et mode d'alimentation de Windows, et pour chaque session de 10 minutes ou plus : température atteinte, temps de montée et de retour au calme), et une frise (un point toutes les 10 secondes : heure, activité, températures, ventilateurs, charge, puissance, bridage), ainsi que vos choix pour la courbe de ventilation proposée (ressenti, date d'application), dans `%LOCALAPPDATA%\CentrePC\Comportement`. Ni contenu, ni frappe au clavier, ni capture d'écran. Gardé 60 jours au plus ; « Effacer les mesures » supprime tout.
+- Ouverture des applications au démarrage de Windows, si vous la réglez : les applications choisies, et la position et la taille de leur fenêtre, dans `config.json`.
+- Libérer de l'espace : rien n'est supprimé sans votre confirmation. Les fichiers que vous choisissez vont à la Corbeille (récupérables) ; les fichiers temporaires inutiles que vous acceptez de vider sont supprimés définitivement. Pour les fichiers en double que vous décidez de tous garder, seule une empreinte de leur contenu est notée dans `config.json` (jamais leur nom), pour ne plus vous les proposer. Pour un programme d'installation téléchargé, Centre PC lit sur le PC le site d'origine (marque posée par Windows) et la signature, pour vous les montrer ; rien n'est gardé ni envoyé (« Me prévenir quand un programme d'installation est téléchargé » se décoche). Centre PC garde aussi un historique de la place de vos disques (place libre une fois par jour, et taille de chaque famille et de vos dossiers quand vous ouvrez « Libérer de l'espace » ; jamais de nom de fichier ni de chemin) dans `%LOCALAPPDATA%\CentrePC\Stockage`, 400 jours au plus, pour vous dire ce qui a grossi et quand le disque sera plein à ce rythme.
 
 La désinstallation de Centre PC ne supprime ni vos documents, ni vos rapports, ni vos captures.
 

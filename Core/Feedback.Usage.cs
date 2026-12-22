@@ -94,7 +94,16 @@ public static partial class Feedback
         "Manuels", "Documentation", "Formations", "Diplômes", "CV", "Courriers", "Lettres", "Comptes", "Budget", "Retraite", "Enfants", "Bébé",
         "Mariage", "Anniversaires", "Noël", "Fêtes", "Souvenirs", "Scans", "Numérisations", "Téléchargements", "Downloads", "Installateurs", "ISO",
         "Fonds d'écran", "Icônes", "Logos", "Polices", "Fonts", "Code", "Dev", "Développement", "Programmation", "Streaming", "Montage", "Clips",
-        "Enregistrements", "Audio", "Sons", "Samples", "Partitions", "Cartes", "GPS", "Randonnées", "Vélo", "Course", "Running", "Fitness", "Musculation"
+        "Enregistrements", "Audio", "Sons", "Samples", "Partitions", "Cartes", "GPS", "Randonnées", "Vélo", "Course", "Running", "Fitness", "Musculation",
+        // Anglais
+        "Games", "Work", "Personal", "Private", "Projects", "School", "College", "University", "Classes", "Courses", "Recipes", "Cooking", "Home",
+        "House", "Garden", "DIY", "Car", "Cars", "Pets", "Sports", "Music", "Videos", "Pictures", "Family", "Holidays", "Vacation", "Travel", "Trips",
+        "Misc", "Other", "Old", "To sort", "Temporary", "Hobbies", "Books", "Comics", "Movies", "TV Shows", "Shows", "Tools", "Software", "Programs",
+        "Saves", "Templates", "Graphics", "Drawing", "Art", "3D Printing", "Electronics", "Smart Home", "Paperwork", "Documents", "Admin", "Bank",
+        "Banking", "Taxes", "Bills", "Invoices", "Receipts", "Quotes", "Insurance", "Housing", "Health", "Medical", "Jobs", "Career", "Payslips",
+        "Contracts", "Purchases", "Warranties", "Manuals", "Training", "Certificates", "Resume", "Letters", "Accounts", "Budget", "Finances",
+        "Retirement", "Kids", "Children", "Baby", "Wedding", "Birthdays", "Christmas", "Memories", "Scans", "Installers", "Wallpapers", "Icons",
+        "Fonts", "Programming", "Recordings", "Sounds", "Sheet Music", "Maps", "Hiking", "Cycling", "Workouts", "Gym"
     };
 
     private static readonly Lazy<HashSet<string>> FolderLexicon = new(() =>

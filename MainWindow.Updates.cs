@@ -301,7 +301,7 @@ public partial class MainWindow
         _manual.Clear();
         _report.Clear();
         _appSteps.Clear();
-        var names = _winget.GroupBy(u => u.Id, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        var names = _winget.Where(u => u.Id != null).GroupBy(u => u.Id, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
         foreach (var pk in opt.Packages)
             _appSteps.Add(new AppStep
             {

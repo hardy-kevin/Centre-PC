@@ -154,7 +154,7 @@ public static partial class DeviceHealth
                 using var s = scope == null ? new ManagementObjectSearcher(wql) : new ManagementObjectSearcher(new ManagementScope(scope), new ObjectQuery(wql));
                 return s.Get().Cast<ManagementBaseObject>().ToList();
             }
-            catch (ManagementException ex) when (ex.ErrorCode == ManagementStatus.CallCanceled)
+            catch (Exception ex) when (IsInterruptedRead(ex))
             {
                 // « Appel annulé » : Windows a interrompu la lecture (service redémarré, mise en veille, fermeture de session).
                 // Un nouvel essai ; si Windows refuse encore, la carte s'affiche sans ces données, sans erreur à signaler.
@@ -164,6 +164,17 @@ public static partial class DeviceHealth
             }
             catch (Exception ex) { Log.Error("Périphériques : " + wql, ex); return new(); }
     }
+
+    /// <summary>
+    /// Lecture interrompue ou refusée par Windows, et non erreur de Centre PC : « Appel annulé », fournisseur WMI qui ne se
+    /// charge pas, ou appel annulé par le filtre de messages de COM (RPC_E_CALL_CANCELED, PC occupé ou session qui se ferme).
+    /// </summary>
+    internal static bool IsInterruptedRead(Exception ex) => ex switch
+    {
+        ManagementException m => m.ErrorCode is ManagementStatus.CallCanceled or ManagementStatus.ProviderLoadFailure,
+        System.Runtime.InteropServices.COMException c => c.HResult == unchecked((int)0x80010002),
+        _ => false
+    };
 
     private static string Str(ManagementBaseObject o, string p) { try { return o[p]?.ToString(); } catch { return null; } }
     private static long Num(ManagementBaseObject o, string p) { try { return Convert.ToInt64(o[p] ?? 0); } catch { return 0; } }
@@ -583,7 +594,7 @@ public static partial class DeviceHealth
                 {
                     Level = level,
                     Text = Loc.F("DeviceHealth.AlmostFullFree", label, Size(free)) + (system ? Loc.T("DeviceHealth.WindowsSlowsDownUpdates") : Loc.T("DeviceHealth.LlSoonUnableSave")),
-                    Actions = { new DeviceAction { Label = Loc.T("DeviceHealth.FreeUpSpace"), Glyph = "\uE74D", Uri = "ms-settings:storagesense", Primary = system } }
+                    Actions = { new DeviceAction { Label = Loc.T("DeviceHealth.FreeUpSpace"), Glyph = "\uE74D", Goto = "test:space", Primary = system } }
                 });
         }
         // Disque système en premier, puis par lettre

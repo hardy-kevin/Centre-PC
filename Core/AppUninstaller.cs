@@ -20,6 +20,8 @@ public class ArpEntry
     public string Comments { get; set; }
     public string UrlInfoAbout { get; set; }
     public string HelpLink { get; set; }
+    /// <summary>Taille déclarée par le programme d'installation, en Ko (0 : inconnue). Indicative : rarement à jour.</summary>
+    public long EstimatedKb { get; set; }
     /// <summary>Dossiers qui identifient le programme (calculés une fois).</summary>
     internal string[] Dirs;
 }
@@ -86,7 +88,8 @@ public static class AppUninstaller
                             InstallLocation = e.GetValue("InstallLocation") as string, DisplayIcon = e.GetValue("DisplayIcon") as string,
                             UninstallString = us.Trim(), SystemComponent = (e.GetValue("SystemComponent") as int?) == 1,
                             Comments = e.GetValue("Comments") as string, UrlInfoAbout = Url(e.GetValue("URLInfoAbout") as string),
-                            HelpLink = Url(e.GetValue("HelpLink") as string)
+                            HelpLink = Url(e.GetValue("HelpLink") as string),
+                            EstimatedKb = e.GetValue("EstimatedSize") is int kb && kb > 0 ? kb : 0
                         });
                     }
                     catch { }
@@ -169,6 +172,13 @@ public static class AppUninstaller
         if (!string.IsNullOrEmpty(local)) set.Add(Path.Combine(local, "Programs"));
         return set;
     });
+
+    /// <summary>Dossier d'installation déclaré, s'il est propre au programme (pas « Program Files » entier), sinon null.</summary>
+    internal static string InstallDir(ArpEntry e)
+    {
+        var d = Dir(e?.InstallLocation);
+        return d != null && d.Length >= 6 && !TooBroad.Value.Contains(d) ? d : null;
+    }
 
     private static bool IsUnder(string file, string dir) =>
         dir != null && file != null && file.StartsWith(dir.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase);

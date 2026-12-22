@@ -1543,6 +1543,10 @@
                                         <RadioButton x:Name="ManagerAllChip" Style="{StaticResource Chip}" Checked="ManagerFilter_Changed">
                                             <TextBlock x:Name="ManagerAllText" Text="{local:Tr Manager.All}"/>
                                         </RadioButton>
+                                        <RadioButton x:Name="ManagerSizeChip" Style="{StaticResource Chip}" Checked="ManagerFilter_Changed"
+                                                     ToolTip="{local:Tr Manager.BySizeTip}">
+                                            <TextBlock x:Name="ManagerSizeText" Text="{local:Tr Manager.BySize}"/>
+                                        </RadioButton>
                                     </StackPanel>
                                     <TextBox x:Name="ManagerSearch" Grid.Column="1" Width="300" Style="{StaticResource SearchBox}" Tag="{local:Tr Common.SearchApp}"
                                              TextChanged="ManagerSearch_TextChanged"/>
@@ -1557,6 +1561,7 @@
                                                             <Grid.ColumnDefinitions>
                                                                 <ColumnDefinition Width="Auto"/>
                                                                 <ColumnDefinition Width="*"/>
+                                                                <ColumnDefinition Width="Auto"/>
                                                                 <ColumnDefinition Width="Auto"/>
                                                             </Grid.ColumnDefinitions>
                                                             <Grid Width="34" Height="34">
@@ -1578,8 +1583,22 @@
                                                                 <TextBlock Text="{Binding Detail}" Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"/>
                                                                 <TextBlock Text="{Binding Status}" Foreground="{StaticResource Accent}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
                                                                            Visibility="{Binding HasStatus, Converter={StaticResource BoolToVis}}"/>
+                                                                <!-- Ouverture avec Windows : pas d'ouverture, en fenêtre (place retenue) ou réduite -->
+                                                                <Button Style="{StaticResource BaseButton}" Tag="{Binding}" Click="ManagerStartup_Click" HorizontalAlignment="Left"
+                                                                        Padding="9,3" Margin="0,6,0,0" FontSize="12" ToolTip="{local:Tr AppStartup.ButtonTip}"
+                                                                        AutomationProperties.Name="{Binding StartupText}">
+                                                                    <StackPanel Orientation="Horizontal">
+                                                                        <TextBlock Text="&#xE7E8;" Style="{StaticResource Glyph}" FontSize="11" VerticalAlignment="Center"/>
+                                                                        <TextBlock Text="{Binding StartupText}" Margin="7,0,0,0" VerticalAlignment="Center"/>
+                                                                        <TextBlock Text="&#xE70D;" Style="{StaticResource Glyph}" FontSize="9" Margin="7,0,0,0" VerticalAlignment="Center"/>
+                                                                    </StackPanel>
+                                                                </Button>
                                                             </StackPanel>
-                                                            <Button Grid.Column="2" Style="{StaticResource BaseButton}" Content="{Binding ActionText}" Tag="{Binding}"
+                                                            <StackPanel Grid.Column="2" Margin="0,0,14,0" VerticalAlignment="Center" MinWidth="90" ToolTip="{Binding SizeTip}">
+                                                                <TextBlock Text="{Binding SizeText}" FontWeight="SemiBold" FontSize="13" HorizontalAlignment="Right"/>
+                                                                <TextBlock Text="{Binding LastUseText}" Style="{StaticResource Subtle}" FontSize="11.5" HorizontalAlignment="Right"/>
+                                                            </StackPanel>
+                                                            <Button Grid.Column="3" Style="{StaticResource BaseButton}" Content="{Binding ActionText}" Tag="{Binding}"
                                                                     IsEnabled="{Binding CanAct}" Click="ManagerUninstall_Click" VerticalAlignment="Center" MinWidth="130"/>
                                                         </Grid>
                                                     </Border>

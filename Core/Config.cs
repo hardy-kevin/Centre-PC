@@ -57,6 +57,10 @@ public class Config
     public List<string> SortSkipped { get; set; } = new();
     /// <summary>Applications obsolètes que l'utilisateur garde : plus signalées par le bandeau.</summary>
     public List<string> ObsoleteKept { get; set; } = new();
+    /// <summary>Fichiers en double que l'utilisateur garde tous (empreinte du contenu) : plus proposés.</summary>
+    public List<string> KeptDuplicates { get; set; } = new();
+    /// <summary>Applications ouvertes par Centre PC à l'ouverture de Windows (en fenêtre à une place retenue, ou réduites).</summary>
+    public List<AppStartupSetting> AppStartups { get; set; } = new();
     /// <summary>Catégories proposées par Centre PC que l'utilisateur a supprimées : elles ne sont plus recréées automatiquement.</summary>
     public List<string> DeclinedThemes { get; set; } = new();
     /// <summary>Dossiers d'applications créés par l'utilisateur (glisser-déposer) : nom → applications.</summary>
@@ -128,6 +132,8 @@ public class Config
     /// <summary>L'utilisateur a accepté la licence de HWiNFO (logiciel tiers installé le temps des tests).</summary>
     public bool HwinfoAccepted { get; set; }
     public bool TrayHintShown { get; set; }
+    /// <summary>Prévenir (bulle près de l'horloge) quand un programme d'installation vient d'être téléchargé.</summary>
+    public bool InstallerNotices { get; set; } = true;
     /// <summary>Applications lancées récemment (les plus récentes d'abord).</summary>
     public List<string> RecentApps { get; set; } = new();
     /// <summary>Vérifier au démarrage si une nouvelle version de Centre PC est publiée.</summary>

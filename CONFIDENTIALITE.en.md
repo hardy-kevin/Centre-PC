@@ -1,6 +1,6 @@
 # Privacy
 
-*Version of December 15, 2026 (age range reported by Windows, kept in memory only; list of feedback countries corrected). Previous version, December 13, 2026: place names and personal names in every writing system never sent, retention periods of copies specified. English translation of `CONFIDENTIALITE.md`, which is the reference text.*
+*Version of December 21, 2026 (PC behavior, opening apps at startup and freeing up space: what is kept on the PC). Previous version, December 15, 2026: age range reported by Windows, kept in memory only; list of feedback countries corrected. English translation of `CONFIDENTIALITE.md`, which is the reference text.*
 
 **PC Center collects no personal data.** Your settings, history, logs and reports stay on your PC. Two things are offered **only if you accept**: online search for unknown apps and anonymous feedback (see below). Both questions are asked the first time PC Center opens, nothing is checked in advance, and declining removes no feature.
 
@@ -16,7 +16,7 @@
 | Connection check | Microsoft (Windows test address) | No data | — |
 | “Internet speed” test | Cloudflare | Test data without content | Do not run this test |
 | Links to a manufacturer's support | The manufacturer's website, in your browser | The motherboard model; for Dell and Lenovo, the PC's serial number | Do not click the link |
-| Installing a tool at your request (HWiNFO, LibreHardwareMonitor and its PawnIO driver, CPU-Z…) | winget, GitHub and the tool's publisher | Downloading the software | Do not check processor temperature measurement; do not use the expert tools |
+| Installing a tool at your request, for a test or a PC behavior watch (HWiNFO, LibreHardwareMonitor and its PawnIO driver, CPU-Z…); GitHub version only | winget, GitHub and the tool's publisher | Downloading the software | Do not check processor temperature measurement; do not use the expert tools |
 
 As with any Internet access, these services see your IP address.
 
@@ -29,6 +29,9 @@ As with any Internet access, these services see your IP address.
 - Reading documents to suggest a name (tidying plan): the text is read on your PC by Windows text recognition; it is neither saved nor sent.
 - Checkup reports and snapshots: `Documents\Centre PC\Bilans`. They contain the PC name, the hardware, the list of installed software and updates: **read them again before passing them on**.
 - Screenshots: your Pictures screenshots folder and the clipboard.
+- PC behavior, only during a watch you start: a summary per day and per activity (name of the app in the foreground, temperatures, fan speed, processor, memory, disk and graphics card load, time taken by drivers, drive temperature, Windows background tasks (updates, antivirus, indexing, OneDrive sync: only these categories, no other program), slowdowns, mains or battery and Windows power mode, and for each session of 10 minutes or more: temperature reached, time to warm up and to cool down), and a timeline (one point every 10 seconds: time, activity, temperatures, fans, load, power, throttling), as well as your choices for the suggested fan curve (feedback, date applied), in `%LOCALAPPDATA%\CentrePC\Comportement`. No content, no keystrokes, no screenshots. Kept 60 days at most; "Erase measurements" deletes everything.
+- Opening apps when Windows starts, if you set it up: the chosen apps, and the position and size of their window, in `config.json`.
+- Free up space: nothing is deleted without your confirmation. Files you choose go to the Recycle Bin (recoverable); useless temporary files you agree to clean are permanently deleted. For duplicate files you decide to keep all copies of, only a fingerprint of their content is noted in `config.json` (never their name), so they are no longer suggested. For a downloaded installer, PC Center reads on the PC the source site (mark set by Windows) and the signature, to show them to you; nothing is kept or sent ("Let me know when an installer is downloaded" can be unchecked). PC Center also keeps a history of your drives' space (free space once a day, and the size of each category and of your folders when you open "Free up space"; never a file name or path) in `%LOCALAPPDATA%\CentrePC\Stockage`, 400 days at most, to tell you what grew and when the drive will be full at this rate.
 
 Uninstalling PC Center deletes neither your documents, nor your reports, nor your screenshots.
 
