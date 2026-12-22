@@ -67,9 +67,11 @@ public class AnglaisTests
     {
         try
         {
-            DocNaming.MonthFirst = true;    // États-Unis
+            DocNaming.MonthFirst = true;    // région des États-Unis
             Assert.Equal("2024-03-12", DocNaming.Suggest("Invoice\nDate: 03/12/2024").Date);
             Assert.Equal("2024-03-13", DocNaming.Suggest("Invoice\nDate: 13/03/2024").Date);   // 13 ne peut être qu'un jour
+            Assert.Equal("2024-12-03", DocNaming.Suggest("Facture\nDate : 03/12/2024").Date);  // document français : jour d'abord
+            Assert.Equal("2024-01-02", DocNaming.Suggest("Amazon\nFacture\nBon de commande n° 405-1234 du 02/01/2024").Date);
             DocNaming.MonthFirst = false;   // France, Royaume-Uni
             Assert.Equal("2024-12-03", DocNaming.Suggest("Facture\nDate : 03/12/2024").Date);
             Assert.Equal("2024-03-12", DocNaming.Suggest("Invoice\nDate: 12/03/2024").Date);

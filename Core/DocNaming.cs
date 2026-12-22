@@ -335,11 +335,13 @@ public static class DocNaming
             if (y < 1980 || y > maxYear || m < 1 || m > 12 || d < 1 || d > DateTime.DaysInMonth(y, m)) return;
             found.Add((index, new DateTime(y, m, d), dayKnown));
         }
+        bool french = LooksFrench.IsMatch(t);
         foreach (Match m in NumericDate.Matches(t))
         {
-            // 03/12/2024 : jour d'abord, sauf si la région de Windows met le mois d'abord (États-Unis) ; un nombre au-delà de 12 tranche
+            // 03/12/2024 : jour d'abord, sauf document non français avec une région de Windows qui met le mois d'abord (États-Unis) ;
+            // un nombre au-delà de 12 tranche
             int a = int.Parse(m.Groups[1].Value), b = int.Parse(m.Groups[2].Value);
-            bool monthFirst = a <= 12 && (b > 12 || (b <= 12 && (MonthFirst ?? RegionMonthFirst())));
+            bool monthFirst = a <= 12 && (b > 12 || (MonthFirst ?? RegionMonthFirst()) && !french);
             Add(m.Index, int.Parse(m.Groups[3].Value), monthFirst ? a : b, monthFirst ? b : a, true);
         }
         foreach (Match m in IsoDate.Matches(t)) Add(m.Index, int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value), int.Parse(m.Groups[3].Value), true);
@@ -377,8 +379,12 @@ public static class DocNaming
         return 0;
     }
 
-    /// <summary>Ordre des dates en chiffres imposé (essais) ; null : celui de la région de Windows.</summary>
+    /// <summary>Région « mois d'abord » imposée (essais) ; null : celle de Windows.</summary>
     internal static bool? MonthFirst;
+
+    /// <summary>Document écrit en français : ses dates en chiffres sont toujours jour/mois, quelle que soit la région.</summary>
+    private static readonly Regex LooksFrench = Rx(@"\b(facture|montant|relev[ée]|bulletin|madame|monsieur|euros?|du\s+\d|le\s+\d|ttc|tva)\b|date\s+:|n°|€|"
+        + @"\b(janvier|f[ée]vrier|mars|avril|juin|juillet|ao[uû]t|septembre|octobre|novembre|d[ée]cembre)\b");
 
     /// <summary>Vrai si la région de Windows écrit le mois avant le jour (3/12/2024 = 12 mars, aux États-Unis).</summary>
     private static bool RegionMonthFirst()

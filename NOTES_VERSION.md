@@ -1,4 +1,4 @@
-## Centre PC 1.2.24
+## Centre PC 1.2.25
 
 - Améliorations et corrections.
 
