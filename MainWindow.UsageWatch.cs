@@ -21,6 +21,7 @@ public partial class MainWindow
     /// <summary>Journée en cours, tenue en mémoire par la mesure (écrite sur le disque toutes les 30 secondes).</summary>
     private UsageDay _usageDay;
     private int _usagePeriod = 1;
+    private bool _usagePeriodChosen;
     private DateTime? _usageWatchSince;
     /// <summary>
     /// Édition GitHub : HWiNFO (ou LibreHardwareMonitor) installé pour la durée de la surveillance, puis fermé et retiré à
@@ -264,12 +265,15 @@ public partial class MainWindow
 
     // ---------------------------------------------------------------- écran « Comportement du PC »
 
+    /// <summary>Une phrase, puis le détail (ce qui est mesuré, comment) dans la pastille « i ».</summary>
+    private TextBlock UsageIntro() =>
+        TestText(Loc.T("Usage.IntroShort") + "\n" + Loc.T("Usage.Intro") + "\n\n" + Loc.T("Usage.HowItWorks"), 13.5, subtle: false);
+
     private void BuildUsageTool()
     {
-        DeviceTestHost.Children.Add(TestText(Loc.T("Usage.Intro"), 13.5, subtle: false));
+        DeviceTestHost.Children.Add(UsageIntro());
         if (!UsageWatching)
         {
-            DeviceTestHost.Children.Add(TestText(Loc.T("Usage.HowItWorks"), 12.5));
             if (ThirdPartyTools && Sensors.MonitorRunning() == null) DeviceTestHost.Children.Add(ManagedSensorsChoice());
             var start = TestButton("\uE768", Loc.T("Usage.Start"), () =>
             {
@@ -369,8 +373,12 @@ public partial class MainWindow
         DeviceTestHost.Children.Add(_timelineHost);
         DeviceTestHost.Children.Add(Section(Loc.T("Usage.ByActivity")));
         var report = new StackPanel();
+        // Rien aujourd'hui : la période qui contient des mesures est montrée d'office (tant que l'utilisateur n'a pas choisi)
+        if (!_usagePeriodChosen)
+            try { _usagePeriod = new[] { 1, 7, 30 }.FirstOrDefault(d => UsageWatch.Period(DateTime.Today, d).Any(kv => kv.Value.Seconds >= 60), 1); }
+            catch { _usagePeriod = 1; }
         DeviceTestHost.Children.Add(Choices(new List<(string, object)> { (Loc.T("Usage.Today"), 1), (Loc.T("Usage.Days7"), 7), (Loc.T("Usage.Days30"), 30) },
-            _usagePeriod, v => { _usagePeriod = (int)v; FillUsageReport(report); }));
+            _usagePeriod, v => { _usagePeriod = (int)v; _usagePeriodChosen = true; FillUsageReport(report); }));
         DeviceTestHost.Children.Add(report);
         FillUsageReport(report);
         return report;
@@ -585,8 +593,9 @@ public partial class MainWindow
     /// </summary>
     private FrameworkElement TimelineChart(List<TimelinePoint> pts)
     {
-        const double W = 840, L = 44, R = 10, Band = 14, Gap = 10, Ht = 200, Hf = 70, Labels = 18;
-        double top = Band + Gap, fanTop = top + Ht + Gap, height = fanTop + Hf + Labels;
+        // Températures graduées à gauche, ventilateurs (tr/min) à droite : les deux échelles ne se touchent jamais
+        const double W = 840, L = 44, R = 74, Band = 14, Gap = 10, GapFans = 22, Ht = 200, Hf = 70, Labels = 18;
+        double top = Band + Gap, fanTop = top + Ht + GapFans, height = fanTop + Hf + Labels;
         DateTime t0 = pts[0].Time, t1 = pts[^1].Time;
         double span = Math.Max(60, (t1 - t0).TotalSeconds);
         double X(DateTime t) => L + (t - t0).TotalSeconds / span * (W - L - R);
@@ -609,8 +618,8 @@ public partial class MainWindow
         if (UsageAnalysis.CpuTarget >= lo && UsageAnalysis.CpuTarget <= hi)
             canvas.Children.Add(new System.Windows.Shapes.Line { X1 = L, X2 = W - R, Y1 = Y(UsageAnalysis.CpuTarget), Y2 = Y(UsageAnalysis.CpuTarget), Stroke = B("#EF4444"), StrokeThickness = 1, StrokeDashArray = new DoubleCollection { 4, 4 }, Opacity = 0.7 });
         canvas.Children.Add(new System.Windows.Shapes.Line { X1 = L, X2 = W - R, Y1 = fanTop + Hf, Y2 = fanTop + Hf, Stroke = Brushes.Gray, StrokeThickness = 0.5, Opacity = 0.35 });
-        Add(Tick((Math.Round(fanMax / 1.15 / 100) * 100).ToString("N0", Loc.Culture)), 0, YF(fanMax / 1.15) - 7);
-        Add(Tick(Loc.T("Usage.Timeline.Rpm")), 0, fanTop + Hf - 14);
+        Add(Tick((Math.Round(fanMax / 1.15 / 100) * 100).ToString("N0", Loc.Culture) + " " + Loc.T("Usage.Timeline.Rpm")), W - R + 6, YF(fanMax / 1.15) - 7);
+        Add(Tick("0"), W - R + 6, fanTop + Hf - 14);
 
         // Bande des activités (couleur par activité) et bridage
         var keys = pts.Select(p => p.Key).Distinct().ToList();
@@ -625,7 +634,7 @@ public partial class MainWindow
             Add(new System.Windows.Shapes.Rectangle { Width = 3, Height = 5, Fill = B("#EF4444") }, X(p.Time) - 1.5, Band + 2);
 
         // Courbes (coupées aux trous de mesure)
-        void Curve(Func<TimelinePoint, double?> value, Func<double, double> y, string color, double thickness)
+        void Curve(Func<TimelinePoint, double?> value, Func<double, double> y, string color, double thickness, DoubleCollection dash = null)
         {
             System.Windows.Shapes.Polyline line = null;
             TimelinePoint prev = null;
@@ -635,13 +644,14 @@ public partial class MainWindow
                 if (v == null || prev == null || (p.Time - prev.Time).TotalSeconds > TimelineWriter.MaxGap) line = null;
                 if (v is double d)
                 {
-                    if (line == null) { line = new System.Windows.Shapes.Polyline { Stroke = B(color), StrokeThickness = thickness, StrokeLineJoin = PenLineJoin.Round }; canvas.Children.Add(line); }
+                    if (line == null) { line = new System.Windows.Shapes.Polyline { Stroke = B(color), StrokeThickness = thickness, StrokeLineJoin = PenLineJoin.Round, StrokeDashArray = dash }; canvas.Children.Add(line); }
                     line.Points.Add(new Point(X(p.Time), y(d)));
                 }
                 prev = p;
             }
         }
-        Curve(p => p.GpuTemp, Y, "#F59E0B", 1.6);
+        // Carte graphique en tirets : processeur et carte se distinguent sans la couleur (daltonisme)
+        Curve(p => p.GpuTemp, Y, "#F59E0B", 1.6, new DoubleCollection { 5, 3 });
         Curve(p => p.CpuTemp, Y, "#EF4444", 1.8);
         Curve(p => p.FanAvg, YF, "#3B82F6", 1.6);
 
@@ -670,15 +680,16 @@ public partial class MainWindow
 
         // Légende
         var legend = new WrapPanel { Margin = new Thickness(L, 4, 0, 0) };
-        void Legend(string color, string text, bool dashed = false)
+        void Legend(string color, string text, bool dashed = false, bool longDash = false)
         {
             var item = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 14, 2) };
-            item.Children.Add(new System.Windows.Shapes.Line { X1 = 0, X2 = 16, Y1 = 8, Y2 = 8, Stroke = B(color), StrokeThickness = dashed ? 1 : 2.5, StrokeDashArray = dashed ? new DoubleCollection { 3, 3 } : null, Margin = new Thickness(0, 0, 5, 0) });
+            item.Children.Add(new System.Windows.Shapes.Line { X1 = 0, X2 = 20, Y1 = 8, Y2 = 8, Stroke = B(color), StrokeThickness = dashed ? 1 : 2.5,
+                StrokeDashArray = dashed ? new DoubleCollection { 3, 3 } : longDash ? new DoubleCollection { 2, 1.2 } : null, Margin = new Thickness(0, 0, 5, 0) });
             item.Children.Add(new TextBlock { Text = text, FontSize = 11.5 });
             legend.Children.Add(item);
         }
         Legend("#EF4444", Loc.T("Usage.Timeline.Cpu"));
-        Legend("#F59E0B", Loc.T("Usage.Timeline.Gpu"));
+        Legend("#F59E0B", Loc.T("Usage.Timeline.Gpu"), longDash: true);
         Legend("#3B82F6", Loc.T("Usage.Timeline.Fans"));
         Legend("#EF4444", Loc.F("Usage.Timeline.Target", UsageAnalysis.CpuTarget.ToString("0")), dashed: true);
         foreach (var k in keys.Where(HoldTracker.IsBusy))

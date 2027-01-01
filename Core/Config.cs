@@ -124,6 +124,12 @@ public class Config
     public List<string> FeedbackPastIds { get; set; } = new();
     /// <summary>Identifiants dont l'effacement a été demandé (accord retiré) et pas encore confirmé par le service.</summary>
     public List<string> FeedbackEraseIds { get; set; } = new();
+    /// <summary>« Votre avis » : fonction préférée (identifiant de <see cref="Evolutions.Favorites"/>), gardée sur le PC.</summary>
+    public string OpinionFavorite { get; set; }
+    /// <summary>« Votre avis » : améliorations prévues qui intéressent l'utilisateur (identifiants de la liste).</summary>
+    public List<string> OpinionInterests { get; set; } = new();
+    /// <summary>Mois (AAAA-MM) où l'avis a été renvoyé : l'identifiant des retours change chaque mois, l'avis aussi.</summary>
+    public string OpinionSentMonth { get; set; }
     /// <summary>Mode technicien : nom et coordonnées repris dans chaque rapport de bilan.</summary>
     public string TechnicianName { get; set; }
     public string TechnicianContact { get; set; }

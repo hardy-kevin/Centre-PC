@@ -208,6 +208,99 @@ public class StockageTests
         Assert.True(File.Exists(outside));
     }
 
+    // ----- Nettoyage des fichiers temporaires : ce qui n'est jamais supprimé
+    private static (string Temp, DateTime Now, Func<string, int, string> Make) TempSandbox()
+    {
+        var temp = Path.Combine(Sandbox.Root, "Jamais-" + Guid.NewGuid().ToString("N")[..6], "Temp");
+        Directory.CreateDirectory(temp);
+        var now = new DateTime(2026, 12, 20, 12, 0, 0);
+        string Make(string path, int daysOld)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            File.WriteAllBytes(path, new byte[100]);
+            File.SetCreationTime(path, now.AddDays(-daysOld));
+            File.SetLastWriteTime(path, now.AddDays(-daysOld));
+            return path;
+        }
+        return (temp, now, Make);
+    }
+
+    [Fact]
+    public void Nettoyage_jamais_un_fichier_redevenu_recent_depuis_l_analyse()
+    {
+        var (temp, now, make) = TempSandbox();
+        var file = make(Path.Combine(temp, "a.tmp"), 30);
+        var sources = new List<(string, string, TimeSpan)> { ("Storage.Temp.Apps", temp, TempCleanup.MinAge) };
+        var groups = TempCleanup.Scan(now, default, sources);
+        Assert.Single(groups);
+        File.SetLastWriteTime(file, now.AddHours(-1));   // une application s'en sert de nouveau
+        var (freed, kept) = TempCleanup.Clean(groups, now, default, sources);
+        Assert.Equal(0, freed);
+        Assert.Equal(1, kept);
+        Assert.True(File.Exists(file));
+    }
+
+    [Fact]
+    public void Nettoyage_jamais_un_fichier_d_un_autre_groupe_ou_d_un_autre_dossier()
+    {
+        var (temp, now, make) = TempSandbox();
+        var dumps = Path.Combine(Path.GetDirectoryName(temp), "CrashDumps");
+        var dump = make(Path.Combine(dumps, "app.dmp"), 30);
+        var sibling = make(Path.Combine(Path.GetDirectoryName(temp), "TempAutre", "b.tmp"), 30);   // nom qui commence pareil
+        var sources = new List<(string, string, TimeSpan)> { ("Storage.Temp.Apps", temp, TempCleanup.MinAge), ("Storage.Temp.CrashDumps", dumps, TimeSpan.Zero) };
+        var forged = new TempGroup { Key = "Storage.Temp.Apps", Folder = temp };
+        forged.Files.Add((dump, 100));      // fichier d'un autre dossier glissé dans le groupe
+        forged.Files.Add((sibling, 100));
+        forged.Files.Add((Path.Combine(temp, "..", "CrashDumps", "app.dmp"), 100));   // remontée par « .. »
+        var (freed, kept) = TempCleanup.Clean(new[] { forged }, now, default, sources);
+        Assert.Equal(0, freed);
+        Assert.Equal(3, kept);
+        Assert.True(File.Exists(dump));
+        Assert.True(File.Exists(sibling));
+    }
+
+    [Fact]
+    public void Nettoyage_jamais_a_travers_une_jonction()
+    {
+        var (temp, now, make) = TempSandbox();
+        var outside = Path.Combine(Sandbox.Root, "Precieux-" + Guid.NewGuid().ToString("N")[..6]);
+        var precious = make(Path.Combine(outside, "photo.jpg"), 400);
+        var link = Path.Combine(temp, "lien");
+        var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/d /c mklink /J \"{link}\" \"{outside}\"") { CreateNoWindow = true, UseShellExecute = false });
+        p.WaitForExit();
+        Assert.True(Directory.Exists(link), "jonction non créée");
+        var sources = new List<(string, string, TimeSpan)> { ("Storage.Temp.Apps", temp, TempCleanup.MinAge) };
+        // L'analyse ne descend pas dans la jonction
+        Assert.DoesNotContain(TempCleanup.Scan(now, default, sources).SelectMany(g => g.Files), f => f.Path.Contains("photo.jpg"));
+        // Et même glissé dans la liste, le fichier vu à travers la jonction n'est pas supprimé
+        var forged = new TempGroup { Key = "Storage.Temp.Apps", Folder = temp };
+        forged.Files.Add((Path.Combine(link, "photo.jpg"), 100));
+        var (freed, _) = TempCleanup.Clean(new[] { forged }, now, default, sources);
+        Assert.Equal(0, freed);
+        Assert.True(File.Exists(precious));
+        Directory.Delete(link);   // retire la jonction seulement
+    }
+
+    [Fact]
+    public void Nettoyage_ne_retire_que_les_dossiers_vides_et_anciens()
+    {
+        var (temp, now, make) = TempSandbox();
+        var oldEmpty = Path.Combine(temp, "vieux-vide");
+        var recentEmpty = Path.Combine(temp, "recent-vide");
+        var full = Path.Combine(temp, "plein");
+        Directory.CreateDirectory(oldEmpty); Directory.CreateDirectory(recentEmpty);
+        var kept = make(Path.Combine(full, "en-cours.tmp"), 1);
+        Directory.SetLastWriteTime(oldEmpty, now.AddDays(-30));
+        Directory.SetLastWriteTime(recentEmpty, now.AddDays(-1));
+        Directory.SetLastWriteTime(full, now.AddDays(-30));
+        var sources = new List<(string, string, TimeSpan)> { ("Storage.Temp.Apps", temp, TempCleanup.MinAge) };
+        TempCleanup.Clean(Array.Empty<TempGroup>(), now, default, sources);
+        Assert.False(Directory.Exists(oldEmpty));
+        Assert.True(Directory.Exists(recentEmpty));
+        Assert.True(File.Exists(kept));
+        Assert.True(Directory.Exists(temp));   // le dossier prévu lui-même n'est jamais retiré
+    }
+
     [Theory]
     [InlineData(@"C:\Users\A\AppData\Local\Temp", true)]
     [InlineData(@"C:\Temp", false)]                  // trop large

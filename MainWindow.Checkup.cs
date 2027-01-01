@@ -800,15 +800,18 @@ public partial class MainWindow
         {
             snap.Findings = report.Findings.Select(f => $"{f.Level}|{f.Area} : {f.Client}").ToList();
             snap.Verdict = report.VerdictTitle;
+            // Visite de photographie des écrans : bilan fait sur un PC occupé, ni gardé ni comparé plus tard
+            bool tour = _tourDir != null;
             if (facts != null)
             {
                 snap.CompareTo(MachineSnapshot.Latest(report.Machine), report);
-                if (!report.Interrupted) report.Op(Loc.T("Checkup.Snapshot"), Loc.T("Checkup.SystemStateSaved") + Path.GetFileName(snap.Save()));
+                if (!report.Interrupted && !tour) report.Op(Loc.T("Checkup.Snapshot"), Loc.T("Checkup.SystemStateSaved") + Path.GetFileName(snap.Save()));
             }
             snap.Verdict = report.VerdictTitle;
             var version = typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "";
             htmlPath = Path.Combine(MachineSnapshot.Folder, $"Bilan {report.Machine} {report.Start:yyyy-MM-dd HH-mm}.html");
-            File.WriteAllText(htmlPath, report.Html(version), new System.Text.UTF8Encoding(true));
+            if (tour) htmlPath = null;
+            else File.WriteAllText(htmlPath, report.Html(version), new System.Text.UTF8Encoding(true));
         }
         catch (Exception ex) { Log.Error("Rapport du bilan", ex); }
         _ = UpdateCheckupTileAsync();

@@ -1,15 +1,19 @@
 {
-  "Version": 7,
-  "Date": "2026-12-11",
+  "Version": 8,
+  "Date": "2027-01-01",
   "Classement": {
     "Acer Jumpstart": "Matériel et pilotes",
+    "adb wifi connector": "Développement",
     "Adobe Redeem Launcher": "Photo et graphisme",
     "Aplikacja Łącze z telefonem": "Communication",
     "Assistenza rapida": "Outils Windows",
+    "Boom 3D": "Musique et audio",
     "Candy Crush Friends": "Jeux",
+    "checkmynet": "Internet",
     "Chess Solitairen": "Jeux",
     "Collegamento al telefono": "Communication",
     "Cortana": "Outils Windows",
+    "draw.io Diagrams": "Bureautique",
     "Flashscore.fr": "Santé et sport",
     "GoTrust ID": "Sécurité",
     "Groove 음악": "Musique et audio",
@@ -17,7 +21,10 @@
     "HP": "Matériel et pilotes",
     "HP Inc. Energy Star": "Matériel et pilotes",
     "HP QuickDrop": "Utilitaires",
+    "iRadio Free": "Musique et audio",
+    "Journal": "Bureautique",
     "Lettore multimediale": "Musique et audio",
+    "Microsoft Forms": "Bureautique",
     "Microsoft Whiteboard": "Bureautique",
     "Mixed Reality 포털": "Outils Windows",
     "MobiDrive": "Cloud et sauvegarde",
@@ -44,7 +51,12 @@
     "RTF Viewer Free": "Bureautique",
     "SafeNet FIDO Key Manager": "Sécurité",
     "Samsung Knox Manage": "Sécurité",
+    "Se connecter": "Outils Windows",
     "Sherlock : Objets cachés et jeux de match 3": "Jeux",
+    "SiteForge": "Développement",
+    "Solitaire !": "Jeux",
+    "Solitaire & Casual Games": "Jeux",
+    "Space Commander: War and Trade": "Jeux",
     "spacedesk VIEWER": "Utilitaires",
     "Streamix IPTV": "Vidéo et streaming",
     "Strumento di cattura": "Outils Windows",
@@ -52,14 +64,22 @@
     "SysTools Duplicates Finder": "Utilitaires",
     "Szybka pomoc": "Outils Windows",
     "TapTap": "Lanceurs de jeux",
+    "TOTP Manager": "Sécurité",
+    "TPM 2.0 Parser": "Utilitaires",
     "Transitions DJ": "Musique et audio",
     "Ui Midi mixer": "Musique et audio",
     "Universal File Opener & Editor": "Bureautique",
     "Update Manager for Windows": "Outils Windows",
     "Uzyskaj pomoc": "Outils Windows",
+    "Vcreate Website Sandbox": "Développement",
     "Web Explorer": "Internet",
+    "WebDAV Drive": "Cloud et sauvegarde",
+    "WebWeaver": "Développement",
+    "Whois Ultra": "Internet",
     "Wiadomości": "Internet",
     "Wintoys": "Utilitaires",
+    "Zattoo": "Vidéo et streaming",
+    "Zeichentabelle UWP": "Utilitaires",
     "Zenchat": "Communication",
     "그림판 3D": "Photo et graphisme",
     "도움말": "Outils Windows",
@@ -71,5 +91,103 @@
     "영화 및 TV": "Vidéo et streaming",
     "캡처 및 스케치": "Outils Windows"
   },
-  "Desactive": []
+  "Desactive": [],
+  "Evolutions": [
+    {
+      "Id": "recherche-fichiers",
+      "Etat": "prevu",
+      "Titre": {
+        "fr": "Retrouver n'importe quel fichier",
+        "en": "Find any file"
+      },
+      "Detail": {
+        "fr": "Tapez quelques mots, par exemple « facture d'électricité de mars », et Centre PC retrouve le document, même si vous ne savez plus où il est rangé ni comment il s'appelle.",
+        "en": "Type a few words, for example \"March electricity bill\", and PC Center finds the document, even if you no longer know where it is or what it is called."
+      }
+    },
+    {
+      "Id": "imprimantes-scanners",
+      "Etat": "prevu",
+      "Titre": {
+        "fr": "Imprimantes et scanners en un coup d'œil",
+        "en": "Printers and scanners at a glance"
+      },
+      "Detail": {
+        "fr": "Voir si l'imprimante est prête, débloquer une impression qui ne sort pas, scanner un document ou choisir l'imprimante utilisée, sans chercher dans les réglages de Windows.",
+        "en": "See whether the printer is ready, unblock a print job that won't come out, scan a document or choose which printer to use, without digging through Windows settings."
+      }
+    },
+    {
+      "Id": "appli-plus-simple",
+      "Etat": "prevu",
+      "Titre": {
+        "fr": "Une appli encore plus simple",
+        "en": "An even simpler app"
+      },
+      "Detail": {
+        "fr": "Moins de menus et moins de texte : les actions les plus utiles tout de suite, le reste rangé à part.",
+        "en": "Fewer menus and less text: the most useful actions right away, everything else tucked away."
+      }
+    },
+    {
+      "Id": "mode-perso-pro",
+      "Etat": "prevu",
+      "Titre": {
+        "fr": "Un mode maison et un mode travail",
+        "en": "A home mode and a work mode"
+      },
+      "Detail": {
+        "fr": "Passer en un clic d'un usage personnel à un usage professionnel : le bureau, la barre des tâches et les notifications des applications changent selon le mode choisi.",
+        "en": "Switch between personal and work use in one click: the desktop, the taskbar and app notifications change with the mode you choose."
+      }
+    },
+    {
+      "Id": "entretien",
+      "Etat": "prevu",
+      "Titre": {
+        "fr": "Tout l'entretien du PC au même endroit",
+        "en": "All PC maintenance in one place"
+      },
+      "Detail": {
+        "fr": "Le bilan, la place sur le disque, le démarrage de Windows et la température réunis dans une seule rubrique, plus facile à trouver.",
+        "en": "The checkup, disk space, Windows startup and temperature gathered in a single section that is easier to find."
+      }
+    },
+    {
+      "Id": "ventilateurs",
+      "Etat": "prevu",
+      "Titre": {
+        "fr": "Un PC plus silencieux",
+        "en": "A quieter PC"
+      },
+      "Detail": {
+        "fr": "Régler les ventilateurs pour que le PC reste calme quand vous travaillez et se refroidisse bien quand vous jouez.",
+        "en": "Adjust the fans so the PC stays quiet while you work and cools down properly while you play."
+      }
+    },
+    {
+      "Id": "fluidite-jeux",
+      "Etat": "prevu",
+      "Titre": {
+        "fr": "Savoir si vos jeux tournent bien",
+        "en": "Know whether your games run smoothly"
+      },
+      "Detail": {
+        "fr": "Mesurer la fluidité de vos jeux, repérer les saccades et savoir ce qui les ralentit.",
+        "en": "Measure how smoothly your games run, spot stutters and find out what slows them down."
+      }
+    },
+    {
+      "Id": "reglages-demarrage",
+      "Etat": "prevu",
+      "Titre": {
+        "fr": "Réglages avancés expliqués pas à pas",
+        "en": "Advanced settings explained step by step"
+      },
+      "Detail": {
+        "fr": "Être guidé, avec des mots simples, pour activer les réglages qui se font au démarrage du PC : mémoire plus rapide, sécurité demandée par Windows 11.",
+        "en": "Get guided, in plain words, through the settings made when the PC starts: faster memory, security required by Windows 11."
+      }
+    }
+  ]
 }

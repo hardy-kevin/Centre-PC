@@ -17,7 +17,7 @@
     <Company>Kevin Hardy</Company>
     <Copyright>© 2026 Kevin Hardy</Copyright>
     <Description>Applications, bureau et mises à jour de Windows en un seul endroit.</Description>
-    <Version>1.2.25</Version>
+    <Version>1.2.26</Version>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
@@ -41,6 +41,8 @@
     <EmbeddedResource Include="Catalogue\noms.gz" LogicalName="noms.gz" Condition="Exists('Catalogue\noms.gz')" />
     <!-- Communes et grandes villes (même protection), fabriquées par Outils\listes-lieux.ps1 -->
     <EmbeddedResource Include="Catalogue\lieux.gz" LogicalName="lieux.gz" Condition="Exists('Catalogue\lieux.gz')" />
+    <!-- Catalogue au moment de la compilation : liste des améliorations prévues montrée tant qu'aucun catalogue n'est reçu -->
+    <EmbeddedResource Include="Catalogue\catalogue.json" LogicalName="catalogue-integre.json" />
     <!-- Conditions (confidentialité et usage professionnel compris) affichées en entier à l'acceptation : les mêmes fichiers que le dépôt -->
     <EmbeddedResource Include="CONDITIONS.md" LogicalName="CONDITIONS.md" />
     <EmbeddedResource Include="CONFIDENTIALITE.md" LogicalName="CONFIDENTIALITE.md" />

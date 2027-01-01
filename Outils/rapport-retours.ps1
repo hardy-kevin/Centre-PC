@@ -96,6 +96,19 @@ Table @('Catégorie', 'Mot', 'Inst.') (Q "SELECT $(J 'categorie') AS c, $(J 'mot
 $md.Add('## Raccourci du lanceur'); $md.Add('')
 Table @('Touches', 'Conflit', 'Inst.') (Q "SELECT $(J 'touches') AS t, $(J 'conflit') AS c, COUNT(DISTINCT installation) AS inst FROM retours WHERE type = 'raccourci' AND $periode GROUP BY 1, 2 ORDER BY inst DESC") { param($l) $l.t, $l.c, $l.inst }
 
+# ------------------------------------------------------------------ votre avis
+$md.Add('## Votre avis'); $md.Add('')
+$md.Add('Dernier choix de chaque installation sur la période (un avis retiré ne compte plus).'); $md.Add('')
+$md.Add('### Fonction préférée'); $md.Add('')
+Table @('Fonction', 'Inst.') (Q "SELECT prefere AS p, COUNT(*) AS inst FROM (SELECT installation, $(J 'prefere') AS prefere, ROW_NUMBER() OVER (PARTITION BY installation ORDER BY jour DESC, recu DESC) AS rang FROM retours WHERE type = 'avis' AND $periode) WHERE rang = 1 GROUP BY 1 ORDER BY inst DESC") { param($l) $l.p, $l.inst }
+$titres = @{}
+try {
+    $cat = Get-Content -Raw -Encoding UTF8 (Join-Path $racine 'Catalogue\catalogue.json') | ConvertFrom-Json
+    foreach ($e in @($cat.Evolutions)) { if ($e.Id) { $titres[$e.Id] = $e.Titre.fr } }
+} catch { }
+$md.Add('### Améliorations prévues qui intéressent'); $md.Add('')
+Table @('Amélioration', 'Identifiant', 'Inst.') (Q "SELECT evolution AS e, COUNT(*) AS inst FROM (SELECT installation, $(J 'evolution') AS evolution, $(J 'interet') AS interet, ROW_NUMBER() OVER (PARTITION BY installation, $(J 'evolution') ORDER BY jour DESC, recu DESC) AS rang FROM retours WHERE type = 'vote' AND $periode) WHERE rang = 1 AND interet = 'oui' GROUP BY 1 ORDER BY inst DESC") { param($l) $(if ($titres.ContainsKey("$($l.e)")) { $titres["$($l.e)"] } else { '(plus dans la liste)' }), $l.e, $l.inst }
+
 $texte = ($md -join "`n") + "`n"
 $utf8 = New-Object Text.UTF8Encoding($false)
 [IO.File]::WriteAllText((Join-Path $sortie 'rapport.md'), $texte, $utf8)

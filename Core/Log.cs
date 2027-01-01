@@ -19,6 +19,19 @@ public static class Log
         Feedback.RecordError(context, ex);   // seulement si l'utilisateur a donné son accord (voir Feedback)
     }
 
+    /// <summary>
+    /// Erreur avec la pile d'appels de l'exception d'origine (journal local seulement, rien n'est envoyé) : pour les
+    /// erreurs qui ne disent pas d'où elles viennent, comme celles des tâches en arrière-plan.
+    /// </summary>
+    public static void ErrorWithStack(string context, Exception ex)
+    {
+        var origin = ex is AggregateException ag ? ag.Flatten().InnerExceptions.FirstOrDefault() ?? ex : ex;
+        var stack = origin?.ToString() ?? "";
+        if (stack.Length > 3000) stack = stack[..3000] + "…";
+        Write("ERREUR", $"{context} : {origin?.GetType().Name} {origin?.Message}\n{stack}");
+        Feedback.RecordError(context, ex);
+    }
+
     /// <summary>Erreur détaillée (pile d'appels) : pour les plantages.</summary>
     public static void Crash(string context, Exception ex)
     {

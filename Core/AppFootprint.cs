@@ -12,8 +12,11 @@ public sealed record Footprint(long Bytes, long DataBytes, bool Estimated, strin
 {
     public long NestedBytes { get; init; }
     public int NestedApps { get; init; }
-    /// <summary>Taille du dossier entier, applications imbriquées comprises.</summary>
-    public long FolderBytes => Bytes + NestedBytes;
+    /// <summary>Bibliothèque de jeux d'un lanceur (Steam : « steamapps ») : tous ses jeux, listés ou non, comptés à part.</summary>
+    public string Library { get; init; }
+    public long LibraryBytes { get; init; }
+    /// <summary>Taille du dossier entier, applications imbriquées et bibliothèque de jeux comprises.</summary>
+    public long FolderBytes => Bytes + NestedBytes + LibraryBytes;
 }
 
 /// <summary>
@@ -37,13 +40,16 @@ public static class AppFootprint
             var f = list[i];
             result[i] = f;
             if (f is not { Estimated: false, Folder: not null }) continue;
-            var inside = measured.Where(g => Under(g.Folder, f.Folder)).ToList();
+            // Les jeux de la bibliothèque du lanceur sont déjà retirés de sa taille : pas une seconde fois
+            var inside = measured.Where(g => Under(g.Folder, f.Folder)
+                                            && !(f.Library != null && (Under(g.Folder, f.Library) || g.Folder.TrimEnd('\\').Equals(f.Library.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))))
+                .ToList();
             if (inside.Count == 0) continue;
             // Dossiers imbriqués les plus hauts seulement (un dossier compte déjà ce qu'il contient), chacun une fois
             long nested = inside.Where(g => !inside.Any(h => Under(g.Folder, h.Folder)))
                 .GroupBy(g => g.Folder.TrimEnd('\\'), StringComparer.OrdinalIgnoreCase).Sum(grp => grp.First().FolderBytes);
-            nested = Math.Min(nested, f.FolderBytes);
-            result[i] = f with { Bytes = f.FolderBytes - nested, NestedBytes = nested, NestedApps = inside.Count };
+            nested = Math.Min(nested, f.Bytes + f.NestedBytes);
+            result[i] = f with { Bytes = f.Bytes + f.NestedBytes - nested, NestedBytes = nested, NestedApps = inside.Count };
         }
         return result;
     }
@@ -104,8 +110,31 @@ public static class AppFootprint
         // désinstalleur (souvent un cache d'installation, qui donnerait une taille fausse)
         var folder = items.Select(i => i.InstallRoot).FirstOrDefault(d => d != null && Directory.Exists(d))
                      ?? new[] { AppUninstaller.InstallDir(plan?.Entry) }.FirstOrDefault(d => d != null && Directory.Exists(d));
-        if (folder != null) return new Footprint(FolderSize(folder, ct), 0, false, folder);
+        if (folder != null)
+        {
+            long total = FolderSize(folder, ct);
+            // Lanceur de jeux : sa bibliothèque contient tous les jeux installés (des centaines de Go) ; seul le lanceur est compté
+            var lib = GameLibrary(folder);
+            if (lib == null) return new Footprint(total, 0, false, folder);
+            long games = Math.Min(FolderSize(lib, ct), total);
+            return new Footprint(total - games, 0, false, folder) { Library = lib, LibraryBytes = games };
+        }
         if (plan?.Entry?.EstimatedKb > 0) return new Footprint(plan.Entry.EstimatedKb * 1024, 0, true, null);
+        return null;
+    }
+
+    /// <summary>Bibliothèque de jeux rangée dans le dossier d'un lanceur (Steam : « steamapps »), ou null.</summary>
+    internal static string GameLibrary(string folder)
+    {
+        if (string.IsNullOrEmpty(folder)) return null;
+        try
+        {
+            var steam = Path.Combine(folder, "steamapps");
+            if (Directory.Exists(steam) && File.Exists(Path.Combine(folder, "steam.exe"))) return steam;
+            var ubisoft = Path.Combine(folder, "games");
+            if (Directory.Exists(ubisoft) && File.Exists(Path.Combine(folder, "UbisoftConnect.exe"))) return ubisoft;
+        }
+        catch { }
         return null;
     }
 

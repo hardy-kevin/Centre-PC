@@ -4,7 +4,9 @@
 #            et un bilan Express (rapport rangé avec les autres bilans), pour photographier progression et résultats.
 # -Langue en|qps : affiche Centre PC dans cette langue pour la séance (qps = pseudo-langue), sans changer le réglage.
 # Résultat : Retours\Ecrans (local, ignoré par git) : images, galerie index.html, relevé ecrans.txt (textes coupés).
-param([switch]$Complet, [string]$Langue)
+# -Dossier : autre dossier de résultat dans le projet (ex. Retours\Ecrans-en) ; -SansGalerie : la galerie n'est pas ouverte
+# (vérification lancée sans personne devant l'écran).
+param([switch]$Complet, [string]$Langue, [string]$Dossier, [switch]$SansGalerie)
 $ErrorActionPreference = 'Continue'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $racine = Split-Path $PSScriptRoot -Parent
@@ -13,6 +15,10 @@ $cache = Join-Path $env:LOCALAPPDATA 'CentrePC\Cache'
 $sortie = Join-Path $cache 'CapturesEcrans'
 $releve = Join-Path $sortie 'ecrans.txt'
 $dest = Join-Path $racine 'Retours\Ecrans'
+if ($Dossier) {
+    if ($Dossier -notmatch '^Retours\\[\w\-\\]+$') { Write-Host "  Dossier invalide : $Dossier (ex. Retours\Ecrans-en)." -ForegroundColor Red; exit 1 }
+    $dest = Join-Path $racine $Dossier
+}
 
 if (-not (Test-Path $exe)) { Write-Host "  Centre PC n'est pas installé sur ce PC (lancer d'abord « Installer la version de travail »)." -ForegroundColor Red; exit 1 }
 
@@ -53,7 +59,7 @@ Copy-Item (Join-Path $sortie '*') $dest -Force
 Write-Host ""
 Get-Content (Join-Path $dest 'ecrans.txt') -Encoding UTF8 | Where-Object { $_ -match '^==|texte coupé|non photographié|non affiché|introuvable|Erreur' } | ForEach-Object { Write-Host "  $_" }
 Write-Host "`n  Galerie : $(Join-Path $dest 'index.html')" -ForegroundColor Green
-Start-Process (Join-Path $dest 'index.html')
+if (-not $SansGalerie) { Start-Process (Join-Path $dest 'index.html') }
 
 if ($ouvert -and -not (Get-Process CentrePC -ErrorAction SilentlyContinue)) {
     Start-Sleep -Seconds 2

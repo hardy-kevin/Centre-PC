@@ -35,6 +35,9 @@ public class UninstallPlan
     public ArpEntry Entry { get; set; }
     /// <summary>Paquet du Microsoft Store (nom de famille, ex. Microsoft.WindowsMaps_8wekyb3d8bbwe).</summary>
     public string PackageFamily { get; set; }
+    /// <summary>Jeu Steam : numéro du jeu, et son manifeste quand Steam ne l'a pas inscrit dans les applications de Windows.</summary>
+    public string SteamAppId { get; set; }
+    public string SteamManifest { get; set; }
     /// <summary>Fonctionnalité facultative de Windows (début du nom de la capacité, ex. App.StepsRecorder).</summary>
     public string Capability { get; set; }
     /// <summary>Pourquoi l'application ne peut pas être désinstallée ici (outil intégré à Windows…).</summary>
@@ -200,7 +203,9 @@ public static class AppUninstaller
             {
                 if (e.Dirs == null)
                 {
-                    var uninstallerExe = UninstallExe(e.UninstallString);
+                    // Désinstallation confiée à un lanceur (« steam.exe steam://uninstall/… ») : le dossier du lanceur n'identifie pas
+                    // le jeu, sinon Steam lui-même serait pris pour un de ses jeux
+                    var uninstallerExe = (e.UninstallString ?? "").Contains("://") ? null : UninstallExe(e.UninstallString);
                     e.Dirs = new[] { Dir(e.InstallLocation), Dir(e.DisplayIcon), uninstallerExe == null ? null : Dir(uninstallerExe) }
                         .Where(d => d != null && d.Length >= 6 && !TooBroad.Value.Contains(d)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
                 }
@@ -275,16 +280,19 @@ public static class AppUninstaller
                 return new UninstallPlan { Reason = Loc.T("Uninstaller.BuiltIntoWindows") };
             return new UninstallPlan { Kind = UninstallKind.Store, PackageFamily = family };
         }
-        // Jeu Steam : « steam://rungameid/1091500 » → entrée « Steam App 1091500 »
+        // Jeu Steam : « steam://rungameid/1091500 » → entrée « Steam App 1091500 », sinon manifeste de la bibliothèque Steam
         var steam = Regex.Match(a.Target ?? "", @"steam://rungameid/(\d+)", RegexOptions.IgnoreCase);
         if (steam.Success)
-        {
-            var e = installed.FirstOrDefault(x => x.KeyName.Equals("Steam App " + steam.Groups[1].Value, StringComparison.OrdinalIgnoreCase));
-            return e != null ? new UninstallPlan { Kind = UninstallKind.Steam, Entry = e } : new UninstallPlan { Reason = Loc.T("Uninstaller.SteamGameUninstallSteam") };
-        }
+            return SteamPlan(steam.Groups[1].Value, null, installed) ?? new UninstallPlan { Reason = Loc.T("Uninstaller.SteamGameUninstallSteam") };
         var exe = a.FilePath != null && a.FilePath.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) ? Shortcuts.GetTargetPath(a.FilePath)
                 : AppScanner.ResolveAppsFolderPath(aumid) ?? a.Target;
         var full = AppScanner.NormalizePath(exe);
+        // Raccourci vers le programme du jeu (« …\steamapps\common\Jeu\jeu.exe ») : c'est Steam qui le désinstalle
+        if (full != null && full.Contains(@"\steamapps\common\", StringComparison.OrdinalIgnoreCase))
+        {
+            var found = SteamLibrary.FindByPath(full);
+            if (found.Id != null && SteamPlan(found.Id, found.Manifest, installed) is { } sp) return sp;
+        }
         var win = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
         if (full != null && !string.IsNullOrEmpty(win) && IsUnder(full, win))
         {
@@ -297,6 +305,15 @@ public static class AppUninstaller
         var match = Match(installed, full, a.Name);
         return match != null ? new UninstallPlan { Kind = UninstallKind.Program, Entry = match }
                              : new UninstallPlan { Reason = Loc.T("Uninstaller.UninstallerNotFound") };
+    }
+
+    /// <summary>Désinstallation par Steam : entrée « Steam App N » de Windows si elle existe, sinon le manifeste du jeu.</summary>
+    private static UninstallPlan SteamPlan(string id, string manifest, List<ArpEntry> installed)
+    {
+        var e = installed.FirstOrDefault(x => x.KeyName.Equals("Steam App " + id, StringComparison.OrdinalIgnoreCase));
+        manifest ??= e == null ? SteamLibrary.Manifest(id) : null;
+        if (e == null && manifest == null) return null;
+        return new UninstallPlan { Kind = UninstallKind.Steam, Entry = e, SteamAppId = id, SteamManifest = manifest };
     }
 
     /// <summary>
@@ -336,9 +353,15 @@ public static class AppUninstaller
                 return code == 0 ? null : Loc.T("Uninstaller.UninstallFailedDoWindows");
             }
             case UninstallKind.Steam:
-                try { Process.Start(new ProcessStartInfo("steam://uninstall/" + plan.Entry.KeyName.Substring("Steam App ".Length)) { UseShellExecute = true }); }
-                catch (Exception ex) { Log.Error("Désinstallation Steam", ex); return "Steam n'a pas pu être ouvert."; }
-                return await WaitGoneAsync(plan.Entry, ct);
+            {
+                var id = plan.SteamAppId ?? plan.Entry?.KeyName.Substring("Steam App ".Length);
+                if (id == null || !Regex.IsMatch(id, @"^\d{1,10}$")) return Loc.T("Uninstaller.SteamGameUninstallSteam");
+                Log.Info("Désinstallation du jeu Steam " + id);
+                // Steam ouvre sa propre fenêtre de confirmation ; ses fichiers de jeu ne sont jamais supprimés par Centre PC
+                try { Process.Start(new ProcessStartInfo("steam://uninstall/" + id) { UseShellExecute = true }); }
+                catch (Exception ex) { Log.Error("Désinstallation Steam", ex); return Loc.T("Uninstaller.SteamCouldNotOpen"); }
+                return plan.Entry != null ? await WaitGoneAsync(plan.Entry, ct) : await WaitFileGoneAsync(plan.SteamManifest, ct);
+            }
             case UninstallKind.Program:
             {
                 var (exe, args) = ParseCommand(plan.Entry.UninstallString, plan.Entry.KeyName);
@@ -386,6 +409,18 @@ public static class AppUninstaller
         {
             try { await Task.Delay(2000, ct); } catch (TaskCanceledException) { break; }
             if (!StillInstalled(e)) return null;
+        }
+        return Loc.T("Uninstaller.UninstallIsnTFinished");
+    }
+
+    /// <summary>Jeu Steam sans entrée dans Windows : désinstallé quand Steam a retiré son manifeste (15 min au plus).</summary>
+    private static async Task<string> WaitFileGoneAsync(string file, CancellationToken ct)
+    {
+        var until = DateTime.Now.AddMinutes(15);
+        while (DateTime.Now < until && !ct.IsCancellationRequested)
+        {
+            try { await Task.Delay(2000, ct); } catch (TaskCanceledException) { break; }
+            if (file == null || !File.Exists(file)) return null;
         }
         return Loc.T("Uninstaller.UninstallIsnTFinished");
     }

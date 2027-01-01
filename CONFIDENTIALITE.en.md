@@ -1,6 +1,6 @@
 # Privacy
 
-*Version of December 21, 2026 (PC behavior, opening apps at startup and freeing up space: what is kept on the PC). Previous version, December 15, 2026: age range reported by Windows, kept in memory only; list of feedback countries corrected. English translation of `CONFIDENTIALITE.md`, which is the reference text.*
+*Version of January 1, 2027 (“Your opinion”: favorite feature and improvements you are interested in, chosen from lists; errors: names of .NET functions when the error goes through no PC Center function). Previous version, December 21, 2026: PC behavior, opening apps at startup and freeing up space, what is kept on the PC. Before that, December 15, 2026: age range reported by Windows, kept in memory only; list of feedback countries corrected. English translation of `CONFIDENTIALITE.md`, which is the reference text.*
 
 **PC Center collects no personal data.** Your settings, history, logs and reports stay on your PC. Two things are offered **only if you accept**: online search for unknown apps and anonymous feedback (see below). Both questions are asked the first time PC Center opens, nothing is checked in advance, and declining removes no feature.
 
@@ -43,7 +43,7 @@ What is recorded, only after your agreement:
 
 | Feedback | Content |
 |---|---|
-| Error encountered by PC Center | Type of error, current step, message, names of the PC Center functions involved |
+| Error encountered by PC Center | Type of error, current step, message, names of the PC Center functions involved (if the error arises entirely within Windows or .NET: names of the first 4 .NET functions involved, never a file path) |
 | Category corrected by hand | Name of the software and its publisher, category chosen and category suggested before |
 | Installed software left without a category | Name of the software and its publisher, once per software |
 | Software present | Name of the software, publisher and category given by PC Center, once per software (not a daily inventory) |
@@ -52,6 +52,8 @@ What is recorded, only after your agreement:
 | Document renamed in the tidying plan | File or folder, extension, document type before and after (known list: bill, ticket…), suggested name used, corrected or ignored, organization and date kept or not, tidied up or not. **Never the name** |
 | Folder created or added to the tree | Main folder (Documents, Pictures…), depth, common names only (others become “other”), for an added folder: types of files it contains (extensions and counts) |
 | Quick access keyboard shortcut | The keys chosen and whether a shortcut had to be freed |
+| “Your opinion”: favorite feature | The choice from a fixed list (for example “desktop”), sent again once a month while it is kept. **Never any typed text** |
+| “Your opinion”: planned improvement you are interested in | The improvement's identifier in the published list (for example “recherche-fichiers”) and “yes”, or “no” when you untick it, sent again once a month while it is kept |
 
 “Software” means here: a program installed in the Windows program folders or a Microsoft Store app, under the name given by its publisher. Never a script, a document, a shortcut to a website, a web or Android app, a program kept in your personal folders or a shortcut you renamed.
 

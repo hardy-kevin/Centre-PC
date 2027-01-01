@@ -146,11 +146,18 @@ public sealed class CpuLoad : IDisposable
 /// un programme de calcul (multiplications-additions) lancé en continu, découpé en petits lots (jamais plus de quelques
 /// dizaines de millisecondes : Windows réinitialise une carte bloquée plus de 2 secondes).
 /// Les résultats sont relus et comparés à ceux du premier lot : une différence signale une carte instable.
+/// Dans Centre PC, le calcul tourne dans un processus à part (Centre PC relancé avec <see cref="ChildArg"/>) : si le pilote
+/// de la carte plante pendant le test, seul ce processus s'arrête et le test est noté en échec, Centre PC reste ouvert.
 /// </summary>
 public sealed class GpuLoad : IDisposable
 {
+    /// <summary>Argument qui lance Centre PC en simple moteur de charge de la carte graphique (sans fenêtre).</summary>
+    public const string ChildArg = "--charge-carte-graphique";
+
     private readonly CancellationTokenSource _cts = new();
     private readonly Thread _thread;
+    private readonly System.Diagnostics.Process _child;
+    private volatile bool _killed;
     private long _flops, _errors, _computeTicks, _memBytes, _memTicks;
     private double _batchMs;
     /// <summary>Temps passé en calcul (le débit se mesure sur ce temps : les passes mémoire alternent avec le calcul).</summary>
@@ -196,18 +203,109 @@ void main(uint3 id : SV_DispatchThreadID)
     public GpuLoad(Gpu.Adapter adapter)
     {
         Name = adapter.Name;
-        _thread = new Thread(() => Work(adapter)) { IsBackground = true, Name = Loc.T("CoreBench.GraphicsCardTest") };
+        _child = StartChild(adapter.Luid);
+        _thread = _child != null
+            ? new Thread(ReadChild) { IsBackground = true, Name = Loc.T("CoreBench.GraphicsCardTest") }
+            : new Thread(() => Work(adapter.Luid)) { IsBackground = true, Name = Loc.T("CoreBench.GraphicsCardTest") };
         _thread.Start();
     }
 
-    private void Work(Gpu.Adapter target)
+    /// <summary>Charge dans ce processus même (processus enfant, ou hors de Centre PC : tests).</summary>
+    private GpuLoad(long luid)
+    {
+        _thread = new Thread(() => Work(luid)) { IsBackground = true };
+        _thread.Start();
+    }
+
+    /// <summary>Relance Centre PC en moteur de charge ; null hors de Centre PC (tests) ou si le lancement échoue : calcul sur place.</summary>
+    private static System.Diagnostics.Process StartChild(long luid)
+    {
+        try
+        {
+            var exe = Environment.ProcessPath;
+            if (string.IsNullOrEmpty(exe) || !Path.GetFileNameWithoutExtension(exe).Equals("CentrePC", StringComparison.OrdinalIgnoreCase)) return null;
+            var psi = new System.Diagnostics.ProcessStartInfo(exe)
+            {
+                UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true,
+                StandardOutputEncoding = new UTF8Encoding(false)
+            };
+            psi.ArgumentList.Add(ChildArg);
+            psi.ArgumentList.Add(luid.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            return System.Diagnostics.Process.Start(psi);
+        }
+        catch (Exception ex) { Log.Info("Test de la carte graphique dans Centre PC même : " + ex.Message); return null; }
+    }
+
+    /// <summary>Relit l'état envoyé par le processus enfant ; sa fin brutale (pilote planté) devient un échec du test.</summary>
+    private void ReadChild()
+    {
+        try
+        {
+            string line;
+            while ((line = _child.StandardOutput.ReadLine()) != null) ApplyState(line);
+            _child.WaitForExit();
+            if (_child.ExitCode != 0 && !_killed && Failure == null)
+            {
+                Failure = Loc.T("CoreBench.GpuDriverCrashed");
+                Interlocked.Increment(ref _errors);
+                Log.Info($"Test de la carte graphique : processus arrêté brutalement (code 0x{_child.ExitCode:X8})");
+            }
+        }
+        catch (Exception ex) { Failure ??= ex.Message; }
+    }
+
+    /// <summary>« S flops erreurs ticksCalcul octetsMémoire ticksMémoire » ou « X message d'échec ».</summary>
+    private void ApplyState(string line)
+    {
+        if (line.StartsWith("X ")) { Failure = line[2..]; return; }
+        if (ParseState(line) is not long[] v) return;
+        Interlocked.Exchange(ref _flops, v[0]); Interlocked.Exchange(ref _errors, Math.Max(v[1], Interlocked.Read(ref _errors)));
+        Interlocked.Exchange(ref _computeTicks, v[2]); Interlocked.Exchange(ref _memBytes, v[3]); Interlocked.Exchange(ref _memTicks, v[4]);
+    }
+
+    /// <summary>Les 5 compteurs d'une ligne « S … », ou null si la ligne n'en est pas une (ou contient une valeur négative).</summary>
+    internal static long[] ParseState(string line)
+    {
+        var p = (line ?? "").Split(' ');
+        if (p.Length != 6 || p[0] != "S") return null;
+        var v = new long[5];
+        for (int i = 0; i < 5; i++)
+            if (!long.TryParse(p[i + 1], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out v[i])) return null;
+        return v;
+    }
+
+    private string StateLine() => string.Create(System.Globalization.CultureInfo.InvariantCulture,
+        $"S {Interlocked.Read(ref _flops)} {Interlocked.Read(ref _errors)} {Interlocked.Read(ref _computeTicks)} {Interlocked.Read(ref _memBytes)} {Interlocked.Read(ref _memTicks)}");
+
+    /// <summary>
+    /// Processus enfant : fait la charge et écrit son état 4 fois par seconde. S'arrête quand Centre PC ferme l'entrée
+    /// (fin du test, ou Centre PC fermé, même brutalement).
+    /// </summary>
+    public static int RunChild(string luidText)
+    {
+        if (!long.TryParse(luidText, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var luid)) return 2;
+        var load = new GpuLoad(luid);
+        new Thread(() => { try { while (Console.In.ReadLine() != null) { } } catch { } try { load._cts.Cancel(); } catch { } }) { IsBackground = true }.Start();
+        var output = Console.Out;
+        try
+        {
+            while (load._thread.IsAlive) { output.WriteLine(load.StateLine()); output.Flush(); load._thread.Join(250); }
+            output.WriteLine(load.StateLine());
+            if (load.Failure != null) output.WriteLine("X " + load.Failure.Replace('\n', ' ').Replace('\r', ' '));
+            output.Flush();
+        }
+        catch { /* Centre PC n'écoute plus */ }
+        return 0;
+    }
+
+    private void Work(long luid)
     {
         IntPtr adapter = IntPtr.Zero, device = IntPtr.Zero, ctx = IntPtr.Zero, cs = IntPtr.Zero, buffer = IntPtr.Zero, staging = IntPtr.Zero, uav = IntPtr.Zero, code = IntPtr.Zero,
                memCode = IntPtr.Zero, memCs = IntPtr.Zero, memBuffer = IntPtr.Zero, memUav = IntPtr.Zero;
         var native = Gpu.Adapters(keepNative: true);
         try
         {
-            adapter = native.FirstOrDefault(a => a.Luid == target.Luid)?.Native ?? IntPtr.Zero;
+            adapter = native.FirstOrDefault(a => a.Luid == luid)?.Native ?? IntPtr.Zero;
             if (adapter == IntPtr.Zero) { Failure = Loc.T("CoreBench.GraphicsCardNotFound"); return; }
             if (D3D11CreateDevice(adapter, 0, IntPtr.Zero, 0, null, 0, 7, out device, out var level, out ctx) != 0 || level < 0xb000)
             { Failure = Loc.T("CoreBench.Direct3d11UnavailableCard"); return; }
@@ -313,8 +411,14 @@ void main(uint3 id : SV_DispatchThreadID)
     public void Dispose()
     {
         _cts.Cancel();
+        if (_child != null)
+        {
+            try { _child.StandardInput.Close(); } catch { }
+            try { if (!_child.WaitForExit(3000)) { _killed = true; _child.Kill(); } } catch { }
+        }
         _thread.Join(3000);
         _cts.Dispose();
+        _child?.Dispose();
     }
 
     [StructLayout(LayoutKind.Sequential)] private struct BUFFER_DESC { public uint ByteWidth; public int Usage; public uint BindFlags, CPUAccessFlags, MiscFlags, StructureByteStride; }

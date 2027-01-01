@@ -500,6 +500,28 @@ public static class DocPlanner
         try { return Directory.GetFiles(dir); } catch { return Array.Empty<string>(); }
     }
 
+    /// <summary>
+    /// Fichiers laissés à leur place : fichier de données qu'une application rouvre à cet endroit (coffre de mots de passe,
+    /// base de données, disque virtuel, comptabilité, messagerie) et rapports de bilan de Centre PC lui-même.
+    /// Les déplacer obligerait à les rechercher dans l'application ; dans le doute, on n'y touche pas.
+    /// </summary>
+    private static readonly string[] OpenedInPlaceExt =
+    {
+        ".kdbx", ".kdb", ".1pif", ".opvault", ".psafe3",                 // coffres de mots de passe
+        ".accdb", ".mdb", ".db", ".sqlite", ".sqlite3", ".odb",         // bases de données
+        ".pst", ".ost", ".nsf",                                         // messageries
+        ".vdi", ".vmdk", ".vhd", ".vhdx", ".qcow2",                     // disques de machines virtuelles
+        ".qbw", ".gnucash", ".kmy", ".mny"                               // comptabilité
+    };
+
+    private static readonly Regex CentrePcReport = Rx(@"^(Bilan|Checkup) .+ \d{4}-\d{2}-\d{2} \d{2}-\d{2}\.(html|pdf)$|^Instantané .+\.json$");
+
+    internal static bool LeftInPlace(string file)
+    {
+        var name = Path.GetFileName(file ?? "");
+        return OpenedInPlaceExt.Contains(Path.GetExtension(name).ToLowerInvariant()) || CentrePcReport.IsMatch(name);
+    }
+
     /// <summary>Éléments non rangés : (chemin, dossier ?, origine).</summary>
     public static List<(string path, bool folder, string origin)> Unsorted(IEnumerable<string> installedNames = null)
     {
@@ -508,13 +530,13 @@ public static class DocPlanner
         var desk = AppScanner.UserDesktop;
         if (Directory.Exists(desk))
         {
-            foreach (var f in SafeFiles(desk).Where(f => !IsSkippable(f)))
+            foreach (var f in SafeFiles(desk).Where(f => !IsSkippable(f) && !LeftInPlace(f)))
                 if (!keep.Contains(Path.GetFileName(f), StringComparer.OrdinalIgnoreCase)) res.Add((f, false, "Bureau"));
             foreach (var d in SafeDirs(desk).Where(d => !IsSkippable(d) && !DesktopManager.IsThemeFolder(d)))
                 if (!keep.Contains(Path.GetFileName(d), StringComparer.OrdinalIgnoreCase) && !IsAppFolder(d, installedNames)) res.Add((d, true, "Bureau"));
         }
         foreach (var r in DocumentLibrary.Roots.Where(r => !string.IsNullOrEmpty(r.Path) && Directory.Exists(r.Path)))
-            foreach (var f in SafeFiles(r.Path).Where(f => !IsSkippable(f)))
+            foreach (var f in SafeFiles(r.Path).Where(f => !IsSkippable(f) && !LeftInPlace(f)))
                 res.Add((f, false, r.Name));
         return res.Where(x => !Rejected(x.Item1)).ToList();
     }

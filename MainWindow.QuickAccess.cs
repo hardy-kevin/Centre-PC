@@ -156,6 +156,7 @@ public partial class MainWindow
     protected override void OnClosed(EventArgs e)
     {
         StopDownloadWatch();
+        StopDesktopWatch();
         _tray?.Dispose();
         _tray = null;
         base.OnClosed(e);

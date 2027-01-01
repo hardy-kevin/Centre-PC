@@ -212,6 +212,28 @@ public partial class MainWindow
     }
 
     /// <summary>Désinstallation d'une ligne, après confirmation ; true si elle a abouti.</summary>
+    /// <summary>
+    /// Avertissement quand le programme désinstallé garde une bibliothèque de jeux dans son dossier : les jeux restent sur le
+    /// compte, mais leurs fichiers sont effacés avec le lanceur. Null si ce n'est pas un lanceur de jeux.
+    /// </summary>
+    private static async Task<string> LauncherWarningAsync(ManagedAppRow row, UninstallPlan plan)
+    {
+        var lib = row.Footprint?.Library;
+        long bytes = row.Footprint?.LibraryBytes ?? 0;
+        if (lib == null)
+        {
+            var dir = row.Footprint?.Folder ?? AppUninstaller.InstallDir(plan.Entry);
+            lib = AppFootprint.GameLibrary(dir);
+            if (lib == null) return null;
+            try { bytes = await Task.Run(() => AppFootprint.FolderSize(lib)); } catch { bytes = 0; }
+        }
+        var size = bytes > 0 ? AppFootprint.Format(bytes) : Loc.T("Manager.LauncherWarning.UnknownSize");
+        var folder = System.IO.Path.GetDirectoryName(lib.TrimEnd('\\'));
+        return System.IO.Path.GetFileName(lib.TrimEnd('\\')).Equals("steamapps", StringComparison.OrdinalIgnoreCase)
+            ? Loc.F("Manager.LauncherWarning.Steam", size, folder)
+            : Loc.F("Manager.LauncherWarning.Other", size, folder, System.IO.Path.GetFileName(lib.TrimEnd('\\')));
+    }
+
     private async Task<bool> UninstallRowAsync(ManagedAppRow row)
     {
         if (!row.CanAct) return false;
@@ -226,7 +248,11 @@ public partial class MainWindow
             _ => Loc.T("Manager.PublisherUninstallerWillOpen")
         };
         var name = plan.Kind == UninstallKind.Program && plan.Entry.DisplayName != row.Name ? Loc.F("Manager.ProgramConcerned", plan.Entry.DisplayName) : "";
-        if (MessageBox.Show(Loc.F("Manager.Uninstall2", what, name, how), Loc.T("App.Name"), MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK)
+        // Lanceur de jeux (Steam…) : son désinstalleur efface aussi la bibliothèque de jeux rangée dans son dossier
+        var warning = plan.Kind == UninstallKind.Program ? await LauncherWarningAsync(row, plan) : null;
+        if (MessageBox.Show(Loc.F("Manager.Uninstall2", what, name, how) + (warning ?? ""), Loc.T("App.Name"), MessageBoxButton.OKCancel,
+                warning != null ? MessageBoxImage.Warning : MessageBoxImage.Question,
+                warning != null ? MessageBoxResult.Cancel : MessageBoxResult.OK) != MessageBoxResult.OK)
             return false;
 
         row.Busy = true;

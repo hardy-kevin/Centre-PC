@@ -4,7 +4,7 @@ CREATE TABLE IF NOT EXISTS retours (
   empreinte    TEXT NOT NULL,   -- empreinte du contenu (dédoublonnage)
   jour         TEXT NOT NULL,   -- jour de l'événement sur le PC (AAAA-MM-JJ)
   recu         TEXT NOT NULL,   -- jour de réception (AAAA-MM-JJ)
-  type         TEXT NOT NULL,   -- erreur | classement | non-reconnue | presente | groupe | mot-cle | raccourci | renommage | dossier
+  type         TEXT NOT NULL,   -- erreur | classement | non-reconnue | presente | groupe | mot-cle | raccourci | renommage | dossier | avis | vote
   version      TEXT,
   windows      TEXT,
   donnees      TEXT NOT NULL,   -- JSON
@@ -64,3 +64,19 @@ CREATE VIEW IF NOT EXISTS applications_presentes AS
   SELECT json_extract(donnees, '$.application') AS application, json_extract(donnees, '$.editeur') AS editeur,
          json_extract(donnees, '$.categorie') AS categorie, COUNT(DISTINCT installation) AS installations
   FROM retours WHERE type = 'presente' GROUP BY 1, 2, 3 HAVING installations >= 3 ORDER BY installations DESC;
+
+-- « Votre avis » : fonction préférée, dernier choix de chaque installation.
+CREATE VIEW IF NOT EXISTS avis_preferes AS
+  SELECT prefere, COUNT(*) AS installations FROM (
+    SELECT installation, json_extract(donnees, '$.prefere') AS prefere,
+           ROW_NUMBER() OVER (PARTITION BY installation ORDER BY jour DESC, recu DESC) AS rang
+    FROM retours WHERE type = 'avis')
+  WHERE rang = 1 GROUP BY 1 ORDER BY installations DESC;
+
+-- « Votre avis » : améliorations prévues qui intéressent, dernier choix (oui ou retiré) de chaque installation.
+CREATE VIEW IF NOT EXISTS interets_evolutions AS
+  SELECT evolution, COUNT(*) AS installations FROM (
+    SELECT installation, json_extract(donnees, '$.evolution') AS evolution, json_extract(donnees, '$.interet') AS interet,
+           ROW_NUMBER() OVER (PARTITION BY installation, json_extract(donnees, '$.evolution') ORDER BY jour DESC, recu DESC) AS rang
+    FROM retours WHERE type = 'vote')
+  WHERE rang = 1 AND interet = 'oui' GROUP BY 1 ORDER BY installations DESC;

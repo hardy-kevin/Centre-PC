@@ -1,6 +1,6 @@
 # Confidentialité
 
-*Version du 21 décembre 2026 (comportement du PC, ouverture des applications au démarrage et libération d'espace : ce qui est gardé sur le PC). Version précédente, 15 décembre 2026 : tranche d'âge indiquée par Windows, gardée en mémoire seulement ; liste des pays des retours corrigée.*
+*Version du 1er janvier 2027 (« Votre avis » : fonction préférée et améliorations qui vous intéressent, choisies dans des listes ; erreurs : noms des fonctions de .NET quand l'erreur ne passe par aucune fonction de Centre PC). Version précédente, 21 décembre 2026 : comportement du PC, ouverture des applications au démarrage et libération d'espace, ce qui est gardé sur le PC. Avant, 15 décembre 2026 : tranche d'âge indiquée par Windows, gardée en mémoire seulement ; liste des pays des retours corrigée.*
 
 **Centre PC ne collecte aucune donnée personnelle.** Vos réglages, l'historique, les journaux et les rapports restent sur votre PC. Deux choses sont proposées **uniquement si vous l'acceptez** : la recherche en ligne des applications inconnues et les retours anonymes (voir plus bas). Les deux questions sont posées à la première ouverture, rien n'est coché d'avance, et refuser ne retire aucune fonction.
 
@@ -43,7 +43,7 @@ Ce qui est enregistré, seulement après votre accord :
 
 | Retour | Contenu |
 |---|---|
-| Erreur rencontrée par Centre PC | Type de l'erreur, étape en cours, message, noms des fonctions de Centre PC concernées |
+| Erreur rencontrée par Centre PC | Type de l'erreur, étape en cours, message, noms des fonctions de Centre PC concernées (si l'erreur naît entièrement dans Windows ou .NET : noms des 4 premières fonctions de .NET concernées, jamais de chemin de fichier) |
 | Catégorie corrigée à la main | Nom du logiciel et de son éditeur, catégorie choisie et catégorie proposée avant |
 | Logiciel installé resté sans catégorie | Nom du logiciel et de son éditeur, une seule fois par logiciel |
 | Logiciels présents | Nom du logiciel, éditeur et catégorie donnée par Centre PC, une seule fois par logiciel (pas un inventaire quotidien) |
@@ -52,6 +52,8 @@ Ce qui est enregistré, seulement après votre accord :
 | Document renommé dans le plan de rangement | Fichier ou dossier, extension, type de document avant et après (liste connue : facture, billet…), nom proposé utilisé, corrigé ou ignoré, organisme et date gardés ou non, rangé ou non. **Jamais le nom** |
 | Dossier créé ou ajouté à l'arborescence | Grand dossier (Documents, Images…), profondeur, noms courants seulement (les autres deviennent « autre »), pour un dossier ajouté : types de fichiers qu'il contient (extensions et nombres) |
 | Raccourci clavier de l'accès rapide | Les touches choisies et s'il a fallu libérer un raccourci |
+| « Votre avis » : fonction préférée | Le choix dans une liste fixe (par exemple « bureau »), renvoyé une fois par mois tant qu'il est gardé. **Jamais de texte tapé** |
+| « Votre avis » : amélioration prévue qui vous intéresse | L'identifiant de l'amélioration dans la liste publiée (par exemple « recherche-fichiers ») et « oui » ou « non » quand vous décochez, renvoyé une fois par mois tant qu'il est gardé |
 
 « Logiciel » veut dire ici : un programme installé dans les dossiers de programmes de Windows ou une application du Microsoft Store, sous le nom donné par son éditeur. Jamais un script, un document, un raccourci vers un site, une application web ou Android, un programme rangé dans vos dossiers personnels ni un raccourci que vous avez renommé.
 

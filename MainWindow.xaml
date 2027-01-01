@@ -201,18 +201,26 @@
                                     <TextBlock Text="{local:Tr Nav.Screenshot}" Margin="14,0,0,0" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
+                            <Button x:Name="NavOpinions" Style="{StaticResource NavAction}" Click="Opinions_Click"
+                                    ToolTip="{local:Tr Nav.OpinionsTip}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE939;" Style="{StaticResource Glyph}" FontSize="17" Width="22"/>
+                                    <TextBlock Text="{local:Tr Nav.Opinions}" Margin="14,0,0,0" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
                         </StackPanel>
                     </DockPanel>
                 </Border>
 
-                <!-- Fenêtre ouverte par-dessus : le menu est voilé, bloqué, et la raison est affichée -->
-                <Border x:Name="SidebarShield" Visibility="Collapsed" Background="#D90B0B10" Cursor="No" Panel.ZIndex="5"
+                <!-- Fenêtre ouverte par-dessus : le menu est voilé et bloqué ; la raison est affichée en bas, sous les entrées
+                     du menu (jamais par-dessus : on voit toujours où l'on est) -->
+                <Border x:Name="SidebarShield" Visibility="Collapsed" Background="#B30B0B10" Cursor="No" Panel.ZIndex="5"
                         MouseLeftButtonDown="ModalBackdrop_Click">
-                    <StackPanel VerticalAlignment="Center" Margin="26,0">
-                        <Border Width="40" Height="40" CornerRadius="12" Background="#24242E" HorizontalAlignment="Left">
-                            <TextBlock Text="&#xE72E;" Style="{StaticResource Glyph}" FontSize="17" Foreground="{StaticResource Text2}"/>
-                        </Border>
-                        <TextBlock Text="{local:Tr Nav.MenuPaused}" FontWeight="SemiBold" FontSize="14" Margin="0,12,0,0"/>
+                    <StackPanel VerticalAlignment="Bottom" Margin="22,0,22,52">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE72E;" Style="{StaticResource Glyph}" FontSize="14" Foreground="{StaticResource Text2}" VerticalAlignment="Center"/>
+                            <TextBlock Text="{local:Tr Nav.MenuPaused}" FontWeight="SemiBold" FontSize="13" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
                         <TextBlock x:Name="SidebarShieldText" Foreground="{StaticResource Text2}" TextWrapping="Wrap" FontSize="12.5" Margin="0,4,0,0"
                                    Text="{local:Tr Nav.CloseOpenWindowEsc}"/>
                     </StackPanel>

@@ -121,8 +121,9 @@ public static class DesktopManager
     /// Centre PC ne se relance jamais lui-même en administrateur. Le script est vérifié par empreinte, ne déplace que des
     /// raccourcis (.lnk, .url) posés directement sur le bureau Public, et seulement vers un dossier du profil d'un utilisateur.
     /// Renvoie le nombre de raccourcis déplacés, ou -1 si l'autorisation a été refusée.
+    /// <paramref name="only"/> : noms de fichiers à déplacer (icônes remises par une mise à jour) ; sinon tous les raccourcis.
     /// </summary>
-    public static int MovePublicShortcutsToUser()
+    public static int MovePublicShortcutsToUser(IReadOnlyCollection<string> only = null)
     {
         var pub = AppScanner.PublicDesktop;
         if (string.IsNullOrEmpty(pub) || !Directory.Exists(pub) || !IsPublicDesktop(pub)) return 0;
@@ -132,7 +133,9 @@ public static class DesktopManager
         try
         {
             var script = Path.Combine(Settings.DataDir, "bureau-public.ps1");
-            using var p = Updates.StartVerifiedElevated(script, PublicMoveScript, ("Source", pub), ("Dest", AppScanner.UserDesktop));
+            var names = only == null ? "" : string.Join("|", only.Select(Path.GetFileName).Where(n => !string.IsNullOrEmpty(n)));
+            if (only != null && names.Length == 0) return 0;
+            using var p = Updates.StartVerifiedElevated(script, PublicMoveScript, ("Source", pub), ("Dest", AppScanner.UserDesktop), ("Only", names));
             if (p == null) return -1;
             if (!p.WaitForExit(60_000)) return 0;
             try { if (p.ExitCode != 0) Log.Info($"Bureau Public : le script s'est arrêté (code {p.ExitCode})"); } catch { }
@@ -143,7 +146,7 @@ public static class DesktopManager
     }
 
     private const string PublicMoveScript = @"
-param([string]$Source, [string]$Dest)
+param([string]$Source, [string]$Dest, [string]$Only = '')
 $ErrorActionPreference = 'Stop'
 # Départ : le bureau Public, et lui seul
 $pub = [Environment]::GetFolderPath('CommonDesktopDirectory')
@@ -156,7 +159,8 @@ if (-not $full.StartsWith($users.TrimEnd('\') + '\', [StringComparison]::Ordinal
 $d = Get-Item -LiteralPath $full -Force
 if (-not $d.PSIsContainer -or ($d.Attributes -band [IO.FileAttributes]::ReparsePoint)) { exit 3 }
 foreach ($f in @(Get-ChildItem -LiteralPath $pub -File -Force | Where-Object {
-        $_.Extension -in '.lnk', '.url' -and -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) })) {
+        $_.Extension -in '.lnk', '.url' -and -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -and
+        ($Only -eq '' -or ($Only.Split('|') -contains $_.Name)) })) {
     $to = Join-Path $full $f.Name
     $i = 2
     while (Test-Path -LiteralPath $to) { $to = Join-Path $full (""{0} ({1}){2}"" -f $f.BaseName, $i, $f.Extension); $i++ }

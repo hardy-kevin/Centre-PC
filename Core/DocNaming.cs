@@ -380,7 +380,7 @@ public static class DocNaming
     }
 
     /// <summary>Région « mois d'abord » imposée (essais) ; null : celle de Windows.</summary>
-    internal static bool? MonthFirst;
+    internal static bool? MonthFirst { get; set; }
 
     /// <summary>Document écrit en français : ses dates en chiffres sont toujours jour/mois, quelle que soit la région.</summary>
     private static readonly Regex LooksFrench = Rx(@"\b(facture|montant|relev[ée]|bulletin|madame|monsieur|euros?|du\s+\d|le\s+\d|ttc|tva)\b|date\s+:|n°|€|"

@@ -253,6 +253,14 @@ public partial class MainWindow
                 CloseDeviceTest();
             });
 
+        await TourStepAsync("Votre avis", async () =>
+        {
+            OpenOpinions();
+            await TourSettleAsync(1200);
+            await TourShotScrolledAsync(DeviceTestOverlay, "Votre avis");
+            CloseDeviceTest();
+        });
+
         // Lanceur (fenêtre à part)
         if (withLauncher)
             await TourStepAsync("Lanceur", async () =>
@@ -316,7 +324,7 @@ public partial class MainWindow
             bool done = await TourWaitAsync(() => TourFindButton(DeviceTestHost, "Nouveau bilan") != null, TimeSpan.FromMinutes(30));
             await TourSettleAsync(2000);
             await TourShotScrolledAsync(DeviceTestOverlay, done ? "Bilan · résultat" : "Bilan · toujours en cours après 30 minutes");
-            if (done) _tourReport.AppendLine("  Bilan Express : rapport enregistré dans le dossier des bilans, comme un bilan ordinaire");
+            if (done) _tourReport.AppendLine("  Bilan Express : ni rapport ni instantané gardés (PC occupé par la visite)");
             CloseDeviceTest();
         });
     }
@@ -396,6 +404,15 @@ public partial class MainWindow
         int w = (int)Math.Ceiling(root.ActualWidth * dpi.DpiScaleX), h = (int)Math.Ceiling(root.ActualHeight * dpi.DpiScaleY);
         if (w <= 0 || h <= 0) { _tourReport.AppendLine($"  {title} : rien à photographier"); return; }
         var bmp = new RenderTargetBitmap(w, h, dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
+        // Le fond est porté par la fenêtre, pas par son contenu : sans lui, la capture est transparente et les textes
+        // clairs du thème sombre paraissent invisibles. On peint d'abord ce fond, puis le contenu par-dessus.
+        var back = TourBackground(root);
+        if (back != null)
+        {
+            var under = new DrawingVisual();
+            using (var dc = under.RenderOpen()) dc.DrawRectangle(back, null, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
+            bmp.Render(under);
+        }
         bmp.Render(root);
         var enc = new PngBitmapEncoder();
         enc.Frames.Add(BitmapFrame.Create(bmp));
@@ -404,6 +421,17 @@ public partial class MainWindow
         _tourShots.Add((_tourSize, file, title));
         _tourReport.AppendLine($"  {file}  {title}");
         TourReportClipped(root, title);
+    }
+
+    /// <summary>Fond visible derrière le contenu : celui de la fenêtre, sinon le premier fond opaque trouvé, sinon la couleur du thème.</summary>
+    private Brush TourBackground(FrameworkElement root)
+    {
+        static bool Opaque(Brush b) => b != null && b.Opacity >= 1 && (b is not SolidColorBrush s || s.Color.A == 255);
+        if (Window.GetWindow(root)?.Background is Brush wb && Opaque(wb)) return wb;
+        for (DependencyObject d = root; d != null; d = VisualTreeHelper.GetChildrenCount(d) > 0 ? VisualTreeHelper.GetChild(d, 0) : null)
+            if (d is Border { Background: Brush bb } && Opaque(bb) || d is Panel { Background: Brush pb } && Opaque(pb))
+                return d is Border bd ? bd.Background : ((Panel)d).Background;
+        return TryFindResource("Bg") as Brush;
     }
 
     /// <summary>Textes sur une ligne plus larges que leur place (coupés ou à points de suspension) : utile surtout après traduction.</summary>

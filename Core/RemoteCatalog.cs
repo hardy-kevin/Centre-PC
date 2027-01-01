@@ -21,6 +21,8 @@ public sealed class CatalogData
     public Dictionary<string, List<string>> MotsCles { get; set; } = new();
     /// <summary>Éditeurs et marques connus, à ne jamais prendre pour une personne (retours d'expérience).</summary>
     public List<string> Editeurs { get; set; } = new();
+    /// <summary>Améliorations prévues, montrées dans « Votre avis » (voir <see cref="Evolutions"/>).</summary>
+    public List<EvolutionItem> Evolutions { get; set; } = new();
 }
 
 /// <summary>
@@ -108,6 +110,7 @@ public static class RemoteCatalog
             d.MotsCles = d.MotsCles.Where(kv => !string.IsNullOrWhiteSpace(kv.Key)).Take(200)
                             .ToDictionary(kv => kv.Key.Trim(), kv => Short(kv.Value), StringComparer.OrdinalIgnoreCase);
             d.Editeurs = Short(d.Editeurs.Take(5000));
+            d.Evolutions = CentrePC.Core.Evolutions.Clean(d.Evolutions);
             return d;
         }
         catch { return null; }

@@ -221,6 +221,10 @@ public sealed class MachineSnapshot
 
         // Mesures : évolution (une baisse de performance ou une hausse de température est signalée)
         var perfDrops = new List<string>();
+        // Performances et températures dépendent du niveau du bilan (durée, charge) : comparées seulement à niveau égal.
+        // Les compteurs d'incidents (erreurs, 30 jours) ne dépendent pas du niveau.
+        bool skippedLevel = false;
+        bool sameLevel = string.IsNullOrEmpty(old.Level) || string.IsNullOrEmpty(Level) || string.Equals(old.Level, Level, StringComparison.OrdinalIgnoreCase);
         foreach (var (name, value) in Metrics)
         {
             if (!old.Metrics.TryGetValue(name, out var before) || before == 0) continue;
@@ -232,6 +236,8 @@ public sealed class MachineSnapshot
             bool lowerIsBetter = name.Contains("°C") || name.Contains("erreurs") || name.Contains("(30 j)");
             bool noisy = name.Contains("Internet") || name.Contains("4K");
             if (noisy) continue;
+            bool counter = name.Contains("erreurs") || name.Contains("(30 j)");
+            if (!counter && !sameLevel) { skippedLevel = true; continue; }
             if (lowerIsBetter ? (name.Contains("°C") ? value - before >= 8 : value > before) : change <= -15)
                 perfDrops.Add(name.Contains("°C") ? $"{MetricLabel(name)} : {before:0} → {value:0}" : $"{MetricLabel(name)} : {before:0.##} → {value:0.##} ({change:+0;-0} %)");
         }
@@ -252,6 +258,8 @@ public sealed class MachineSnapshot
             report.Add(DeviceStatus.Warning, Loc.T("Snapshot.Trend"), Loc.F("Snapshot.Down", old.Date, string.Join(" ; ", perfDrops.Take(3))) + (perfDrops.Count > 3 ? "…" : "."),
                 string.Join(" · ", perfDrops),
                 summary.Count > 0 ? Loc.T("Snapshot.OneChangesAboveDriver") : Loc.T("Snapshot.CleanDustCheckPower"));
+        else if (skippedLevel)
+            report.Add(DeviceStatus.Info, Loc.T("Snapshot.Trend"), Loc.F("Snapshot.DifferentLevels", LevelName(old.Level), LevelName(Level)), $"{old.Level} → {Level}");
         // Constats apparus depuis
         var appeared = Findings.Except(old.Findings).Where(f => f.StartsWith("Problem") || f.StartsWith("Warning")).ToList();
         if (appeared.Count > 0 && old.Findings.Count > 0)

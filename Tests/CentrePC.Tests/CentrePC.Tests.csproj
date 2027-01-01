@@ -28,6 +28,7 @@
     <EmbeddedResource Include="..\..\USAGE-PROFESSIONNEL.en.md" LogicalName="USAGE-PROFESSIONNEL.en.md" WithCulture="false" Link="USAGE-PROFESSIONNEL.en.md" />
     <EmbeddedResource Include="..\..\Catalogue\noms.gz" LogicalName="noms.gz" Link="noms.gz" Condition="Exists('..\..\Catalogue\noms.gz')" />
     <EmbeddedResource Include="..\..\Catalogue\lieux.gz" LogicalName="lieux.gz" Link="lieux.gz" Condition="Exists('..\..\Catalogue\lieux.gz')" />
+    <EmbeddedResource Include="..\..\Catalogue\catalogue.json" LogicalName="catalogue-integre.json" Link="catalogue-integre.json" />
     <!-- Cas d'essai communs avec le service des retours (vérifiés aussi par Outils\verifier-filtres.mjs) -->
     <EmbeddedResource Include="..\filtres-communs.json" LogicalName="filtres-communs.json" Link="filtres-communs.json" />
     <EmbeddedResource Include="..\..\Langues\*.json" LogicalName="langue-%(Filename).json" Link="Langues\%(Filename)%(Extension)" />

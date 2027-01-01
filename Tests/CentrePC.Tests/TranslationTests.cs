@@ -23,7 +23,7 @@ public class TranslationTests
         "MainWindow.DeviceTests.cs", "MainWindow.Devices.cs", "MainWindow.DevicesLive.cs", "MainWindow.DiskUsage.cs", "MainWindow.DocPlan.cs",
         "MainWindow.Documents.cs", "MainWindow.GraphicsStress.cs", "MainWindow.Groups.cs", "MainWindow.KeyboardNav.cs", "MainWindow.Manager.cs",
         "MainWindow.Modal.cs", "MainWindow.QuickAccess.cs", "MainWindow.Screenshot.cs", "MainWindow.Settings.cs", "MainWindow.Stability.cs",
-        "MainWindow.Startup.cs", "MainWindow.Welcome.cs",
+        "MainWindow.Startup.cs", "MainWindow.Welcome.cs", "MainWindow.Opinions.cs", "Core/Evolutions.cs",
         "Core/AppFootprint.cs", "Core/AppUpdater.cs", "Core/AudioDevices.cs", "Core/Converters.cs", "Core/DataLocation.cs", "Core/DesktopManager.cs",
         "Core/DeviceHealth.Windows.cs", "Core/DeviceTests.cs", "Core/DiskUsage.cs", "Core/GpuRender.cs", "Core/History.cs", "Core/HotkeyCombo.cs",
         "Core/HotkeyProbe.cs", "Core/HwinfoSession.cs", "Core/LauncherActions.cs", "Core/MarkdownLite.cs", "Core/PackagedStartup.cs",

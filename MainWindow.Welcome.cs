@@ -203,7 +203,8 @@ public partial class MainWindow
 
     private void ScrollViewerTo(string anchor)
     {
-        if (_viewerAnchors == null || !_viewerAnchors.TryGetValue(anchor, out var el)) { TermsViewerScroll.ScrollToTop(); return; }
+        // Ouverture sans ancre (Réglages › Conditions) : début du document
+        if (anchor == null || _viewerAnchors == null || !_viewerAnchors.TryGetValue(anchor, out var el)) { TermsViewerScroll.ScrollToTop(); return; }
         try
         {
             var y = el.TransformToAncestor(TermsViewerDoc).Transform(new Point(0, 0)).Y;

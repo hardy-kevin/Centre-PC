@@ -33,6 +33,8 @@ const KEYS = {
   raccourci: ["touches", "conflit", "defaut"],
   renommage: ["element", "extension", "propose", "type_propose", "type_final", "organisme", "date", "range"],
   dossier: ["action", "racine", "chemin", "profondeur", "vu_comme_appli", "types"],
+  avis: ["prefere"],                  // « Votre avis » : fonction préférée (identifiant fixe)
+  vote: ["evolution", "interet"],     // « Votre avis » : amélioration prévue qui intéresse (identifiant de la liste)
 };
 const TYPES = new Set(Object.keys(KEYS));
 // Champs à valeurs fixes : toute autre valeur est remplacée par une chaîne vide (rien d'inattendu n'est gardé)
@@ -48,7 +50,11 @@ const ENUMS = {
   "dossier.action": ["creation", "ajout"],
   "dossier.racine": ["documents", "images", "musique", "videos", "telechargements", "bureau", "autre"],
   "dossier.vu_comme_appli": ["", "oui", "non"],
+  "avis.prefere": ["applications", "lanceur", "bureau", "documents", "mises-a-jour", "bilan", "espace", "comportement", "peripheriques"],
+  "vote.interet": ["oui", "non"],
 };
+// Identifiant d'une amélioration de la liste du catalogue (jamais de texte)
+const EVOLUTION = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
 /**
  * Effacement demandé par Centre PC quand l'utilisateur retire son accord : tous les retours des identifiants donnés
@@ -113,6 +119,8 @@ export default {
         const allowed = ENUMS[type + "." + k];
         donnees[k] = allowed && !allowed.includes(v) ? "" : v;
       }
+      if (type === "avis" && donnees.prefere === "") continue;
+      if (type === "vote" && (!EVOLUTION.test(donnees.evolution) || donnees.interet === "")) continue;
       if (!protegerNoms(L, type, donnees, P)) continue;   // cite une personne : rien n'est stocké
       batch.push(insert.bind(installation, empreinte, jour, jourServeur, type, text(e?.Version, 20), text(e?.Windows, 30), JSON.stringify(donnees)));
       reste--;

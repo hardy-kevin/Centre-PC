@@ -346,6 +346,8 @@ public class ManagedAppRow : Observable
             var tip = _footprint.Folder != null ? Loc.F("Models.SizeMeasured", _footprint.Folder) : "";
             if (_footprint.NestedApps > 0)
                 tip += (tip.Length > 0 ? "\n" : "") + Loc.F("Models.SizeNested", _footprint.NestedApps, AppFootprint.Format(_footprint.NestedBytes));
+            if (_footprint.LibraryBytes > 0)
+                tip += (tip.Length > 0 ? "\n" : "") + Loc.F("Models.SizeLibrary", AppFootprint.Format(_footprint.LibraryBytes));
             if (_footprint.DataBytes > 0) tip += (tip.Length > 0 ? "\n" : "") + Loc.F("Models.SizeData", AppFootprint.Format(_footprint.DataBytes));
             return tip.Length > 0 ? tip : null;
         }

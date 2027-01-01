@@ -408,6 +408,25 @@ public static class ShortcutGuard
         catch { return Array.Empty<string>(); }
     }
 
+    /// <summary>Le bureau est rangé : au moins un raccourci rangé (dans Centre PC ou dans les dossiers de catégorie).</summary>
+    public static bool HasStored() => StoredShortcuts().Any();
+
+    /// <summary>
+    /// Raccourcis du bureau commun (Public) d'applis déjà rangées : remis par une mise à jour (même nom, même cible,
+    /// ou nouvelle version d'un raccourci rangé cassé). Les autres raccourcis communs ne sont pas concernés.
+    /// </summary>
+    public static List<string> PublicDuplicates()
+    {
+        var pub = AppScanner.PublicDesktop;
+        if (!DesktopManager.IsPublicDesktop(pub)) return new();
+        var stored = StoredShortcuts().Select(Info).ToList();
+        if (stored.Count == 0) return new();
+        return ShortcutsIn(pub).Select(Info)
+            .Where(n => !n.Broken && !IsOwn(n) && !IsKept(n.Name))
+            .Where(n => stored.Any(s => Eq(s.Name, n.Name) || (!s.Broken && SameTarget(s, n)) || (s.Broken && Similar(s, n))))
+            .Select(n => n.Path).ToList();
+    }
+
     private static IEnumerable<string> DesktopShortcuts()
     {
         var dirs = new[] { AppScanner.UserDesktop, AppScanner.PublicDesktop }.Distinct(StringComparer.OrdinalIgnoreCase);

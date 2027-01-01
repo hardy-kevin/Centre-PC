@@ -20,6 +20,28 @@ public class DocPlannerTests
         plan.FirstOrDefault(f => f.Items.Any(i => i.Name == file))?.Path;
 
     [Fact]
+    public void Fichiers_rouverts_par_une_appli_et_bilans_de_Centre_PC_laisses_en_place()
+    {
+        Sandbox.Reset();
+        Touch(Sandbox.Desktop, "Mots de passe.kdbx");
+        Touch(Sandbox.Desktop, "Bilan PC-SALON 2026-12-15 10-30.pdf");
+        Touch(Sandbox.Documents, "Comptes.accdb");
+        Touch(Sandbox.Documents, "Ubuntu.vdi");
+        Touch(Sandbox.Desktop, "Facture EDF mars.pdf");
+        Touch(Sandbox.Desktop, "Bilan comptable 2025.pdf");   // un vrai document qui commence par « Bilan »
+        var names = DocPlanner.Unsorted().Select(u => Path.GetFileName(u.path)).ToList();
+        Assert.DoesNotContain("Mots de passe.kdbx", names);
+        Assert.DoesNotContain("Bilan PC-SALON 2026-12-15 10-30.pdf", names);
+        Assert.DoesNotContain("Comptes.accdb", names);
+        Assert.DoesNotContain("Ubuntu.vdi", names);
+        Assert.Contains("Facture EDF mars.pdf", names);
+        Assert.Contains("Bilan comptable 2025.pdf", names);
+        var plan = DocPlanner.BuildPlan();
+        Assert.Null(Dest(plan, "Mots de passe.kdbx"));
+        Assert.True(File.Exists(Path.Combine(Sandbox.Desktop, "Mots de passe.kdbx")));
+    }
+
+    [Fact]
     public void Propositions_d_apres_le_nom_le_type_et_les_dossiers_existants()
     {
         Sandbox.Reset();

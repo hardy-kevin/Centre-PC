@@ -284,6 +284,28 @@ public class ShortcutGuardTests
     }
 
     [Fact]
+    public void Mise_a_jour_hors_Centre_PC_seules_les_icones_d_applis_rangees_repartent()
+    {
+        Sandbox.Reset();
+        Sandbox.Url(Settings.StoreDir, "Telegram", "https://telegram.org");
+        Assert.True(ShortcutGuard.HasStored());
+        var dup = Sandbox.Url(Sandbox.Desktop, "Telegram", "https://telegram.org");     // remise par la mise à jour
+        var mine = Sandbox.Url(Sandbox.Desktop, "Mon site", "https://exemple.org");    // posée par l'utilisateur
+        var r = ShortcutGuard.CleanDuplicates();
+        Assert.Equal(1, r.Total);
+        Assert.False(File.Exists(dup));
+        Assert.True(File.Exists(mine));
+    }
+
+    [Fact]
+    public void Bureau_jamais_range_rien_a_surveiller()
+    {
+        Sandbox.Reset();
+        Sandbox.Url(Sandbox.Desktop, "Telegram", "https://telegram.org");
+        Assert.False(ShortcutGuard.HasStored());
+    }
+
+    [Fact]
     public void Doublons_anciens_nettoyes_au_demarrage()
     {
         Sandbox.Reset();

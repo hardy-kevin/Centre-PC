@@ -125,7 +125,7 @@ public static partial class Feedback
             if (!string.IsNullOrEmpty(c.FeedbackInstallId)) ids.Add(c.FeedbackInstallId);
             ids.AddRange(c.FeedbackPastIds ?? new());
             if (ids.Count > 0) c.FeedbackEraseIds = (c.FeedbackEraseIds ?? new()).Concat(ids).Distinct().TakeLast(12).ToList();
-            c.FeedbackInstallId = null; c.FeedbackIdMonth = null; c.FeedbackPastIds = new(); c.FeedbackReported?.Clear(); Clear();
+            c.FeedbackInstallId = null; c.FeedbackIdMonth = null; c.FeedbackPastIds = new(); c.FeedbackReported?.Clear(); c.OpinionSentMonth = null; Clear();
         }
         Settings.Save();
         // L'effacement lui-même est demandé par l'appelant (EraseAsync), et refait à chaque démarrage jusqu'à confirmation
@@ -235,14 +235,20 @@ public static partial class Feedback
         return sum % 10 == 0;
     }
 
-    /// <summary>Pile d'appels réduite aux méthodes de Centre PC (sans chemins de fichiers ni numéros de ligne).</summary>
+    /// <summary>
+    /// Pile d'appels réduite aux méthodes de Centre PC (sans chemins de fichiers ni numéros de ligne). Erreur née entièrement
+    /// dans .NET ou WPF (aucune méthode de Centre PC) : les 4 premières méthodes de .NET à la place, sinon l'erreur ne
+    /// peut pas être localisée. Seuls des noms de méthodes publiques de .NET partent, jamais un chemin ni une donnée.
+    /// </summary>
     public static string ShortStack(Exception ex)
     {
         ex = Unwrap(ex);
         if (ex?.StackTrace == null) return "";
-        var frames = ex.StackTrace.Split('\n')
-            .Select(l => Regex.Match(l, @"(CentrePC\.[\w.<>`]+)\(").Groups[1].Value)
-            .Where(f => f.Length > 0).Take(6);
+        var lines = ex.StackTrace.Split('\n');
+        var frames = lines.Select(l => Regex.Match(l, @"(CentrePC\.[\w.<>`]+)\(").Groups[1].Value).Where(f => f.Length > 0).Take(6).ToList();
+        if (frames.Count == 0)
+            frames = lines.Select(l => Regex.Match(l, @"^\s*\S+\s+((?:System|MS|Microsoft)\.[\w.`]+)\(").Groups[1].Value).Where(f => f.Length > 0).Take(4)
+                          .Select(f => "[.NET] " + f).ToList();
         return string.Join(" < ", frames);
     }
 
@@ -401,6 +407,41 @@ public static partial class Feedback
         }
     }
 
+    // ------------------------------------------------------------------ votre avis
+    /// <summary>Fonction préférée (identifiant fixe, jamais de texte tapé) ; rien si l'identifiant n'est pas connu.</summary>
+    public static void RecordFavorite(string id)
+    {
+        if (Evolutions.IsFavorite(id)) Record("avis", new() { ["prefere"] = id });
+    }
+
+    /// <summary>Intérêt pour une amélioration prévue (« oui » ou retiré : « non »), par son identifiant seulement.</summary>
+    public static void RecordInterest(string id, bool interested)
+    {
+        if (id != null && Evolutions.IdRx.IsMatch(id)) Record("vote", new() { ["evolution"] = id, ["interet"] = interested ? "oui" : "non" });
+    }
+
+    /// <summary>
+    /// Une fois par mois, l'avis en cours est renvoyé sous le nouvel identifiant du mois : sans cela, un avis donné une
+    /// seule fois disparaîtrait des comptes au bout de 30 jours. Seules les améliorations encore dans la liste comptent.
+    /// </summary>
+    public static void RefreshOpinions(DateTime now)
+    {
+        if (!Enabled) return;
+        try
+        {
+            var c = Settings.Current;
+            var month = now.ToString("yyyy-MM");
+            if (c.OpinionSentMonth == month) return;
+            if (c.OpinionFavorite == null && (c.OpinionInterests?.Count ?? 0) == 0) return;
+            RecordFavorite(c.OpinionFavorite);
+            var listed = Evolutions.Current.Select(e => e.Id).ToHashSet();
+            foreach (var id in c.OpinionInterests ?? new()) if (listed.Contains(id)) RecordInterest(id, true);
+            c.OpinionSentMonth = month;
+            Settings.Save();
+        }
+        catch { }
+    }
+
     // ------------------------------------------------------------------ envoi
     /// <summary>Résultat du dernier essai d'envoi (affiché dans Réglages), null s'il n'y en a pas eu.</summary>
     public static string LastResult { get; private set; }
@@ -413,6 +454,7 @@ public static partial class Feedback
     public static async Task<int> SendAsync(DateTime now, bool force = false)
     {
         if (!Enabled || !CanSend || RemoteCatalog.IsDisabled("retours")) return 0;
+        RefreshOpinions(now);
         if (!force && Settings.Current.FeedbackLastSent is DateTime last && (now - last).TotalHours < 24) return 0;
         List<FeedbackEvent> queue;
         lock (Gate) queue = LoadLocked();

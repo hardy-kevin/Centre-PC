@@ -31,6 +31,36 @@ public class SnapshotCompareTests
     }
 
     [Fact]
+    public void Test_carte_graphique_etat_du_processus_enfant_lu_strictement()
+    {
+        Assert.Equal(new long[] { 1200, 0, 5000, 300, 40 }, GpuLoad.ParseState("S 1200 0 5000 300 40"));
+        Assert.Null(GpuLoad.ParseState("S 1200 0 5000 300"));        // incomplet
+        Assert.Null(GpuLoad.ParseState("S 1200 -1 5000 300 40"));    // négatif
+        Assert.Null(GpuLoad.ParseState("S 1 2 3 4 5 6"));             // trop de valeurs
+        Assert.Null(GpuLoad.ParseState("bonjour"));
+        Assert.Null(GpuLoad.ParseState(null));
+    }
+
+    [Fact]
+    public void Baisse_signalee_seulement_entre_bilans_de_meme_niveau()
+    {
+        static bool Alert(List<CheckupFinding> f) => f.Any(x => x.Area == "Évolution" && x.Level == DeviceStatus.Warning);
+        var old = Snap(DateTime.Now.AddDays(-30), ("Processeur 1 cœur GFLOPS", 69));
+        var now = Snap(DateTime.Now, ("Processeur 1 cœur GFLOPS", 55));
+        Assert.True(Alert(Compare(old, now)));
+
+        old.Level = "Standard";   // bilan Standard comparé à un Express (plus court, PC parfois occupé) : pas comparable
+        var f = Compare(old, now);
+        Assert.False(Alert(f));
+        Assert.Contains(f, x => x.Area == "Évolution" && x.Level == DeviceStatus.Info);
+
+        // Les compteurs d'incidents restent comparés quel que soit le niveau
+        var o2 = Snap(DateTime.Now.AddDays(-30), ("Arrêts brutaux (30 j)", 1)); o2.Level = "Standard";
+        var n2 = Snap(DateTime.Now, ("Arrêts brutaux (30 j)", 3));
+        Assert.True(Alert(Compare(o2, n2)));
+    }
+
+    [Fact]
     public void Mesures_stables_ou_en_hausse_sans_alerte()
     {
         var old = Snap(DateTime.Now.AddDays(-1), ("Processeur 1 cœur GFLOPS", 30), ("Processeur tous les cœurs GFLOPS", 793), ("Mémoire Go/s", 73), ("Carte graphique TFLOPS", 52.88));
@@ -289,7 +319,9 @@ public class SnapshotChoiceTests
             Assert.Contains("Comparaison", report.Title);
             Assert.InRange(report.Subtitle.IndexOf("niveau Express"), 0, report.Subtitle.IndexOf("niveau Standard"));   // le plus ancien d'abord
             Assert.Contains(report.Findings, f => f.Area == "Depuis le dernier bilan" && f.Client.Contains("BIOS changé"));
-            Assert.Contains(report.Findings, f => f.Area == "Évolution");   // la baisse est lue de l'ancien vers le récent
+            // Niveaux différents : pas d'alerte de baisse, seulement une information
+            Assert.Contains(report.Findings, f => f.Area == "Évolution" && f.Level == DeviceStatus.Info);
+            Assert.DoesNotContain(report.Findings, f => f.Area == "Évolution" && f.Level == DeviceStatus.Warning);
             var html = report.Html("1.0");
             Assert.Contains("Comparaison de deux bilans", html);
             Assert.DoesNotContain("Bilan de la machine", html);

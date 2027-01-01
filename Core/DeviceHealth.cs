@@ -143,6 +143,11 @@ public static partial class DeviceHealth
                 Log.Info($"Périphériques : lecture refusée par Windows ({ex.ErrorCode}) : {wql}");
                 return null;
             }
+            catch (Exception ex) when (IsInterruptedRead(ex))
+            {
+                Log.Info("Périphériques : lecture interrompue par Windows (" + wql + ")");
+                return null;
+            }
             catch (Exception ex) { Log.Error("Périphériques : " + wql, ex); return new(); }
     }
 
@@ -167,12 +172,13 @@ public static partial class DeviceHealth
 
     /// <summary>
     /// Lecture interrompue ou refusée par Windows, et non erreur de Centre PC : « Appel annulé », fournisseur WMI qui ne se
-    /// charge pas, ou appel annulé par le filtre de messages de COM (RPC_E_CALL_CANCELED, PC occupé ou session qui se ferme).
+    /// charge pas, appel annulé par le filtre de messages de COM (RPC_E_CALL_CANCELED, PC occupé ou session qui se ferme),
+    /// ou Windows en train de s'arrêter (ERROR_SHUTDOWN_IN_PROGRESS : toutes les lectures échouent d'un coup).
     /// </summary>
     internal static bool IsInterruptedRead(Exception ex) => ex switch
     {
         ManagementException m => m.ErrorCode is ManagementStatus.CallCanceled or ManagementStatus.ProviderLoadFailure,
-        System.Runtime.InteropServices.COMException c => c.HResult == unchecked((int)0x80010002),
+        System.Runtime.InteropServices.COMException c => c.HResult is unchecked((int)0x80010002) or unchecked((int)0x8007045B),
         _ => false
     };
 

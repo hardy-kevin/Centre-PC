@@ -170,7 +170,31 @@ public class RetoursCorrectionsTests
     {
         // Retour du 15/12 (1.2.21, Windows 10) : RPC_E_CALL_CANCELED pendant la lecture des périphériques
         Assert.True(DeviceHealth.IsInterruptedRead(new System.Runtime.InteropServices.COMException("annulé", unchecked((int)0x80010002))));
+        // Retour du 31/12 (1.2.25, Windows 10) : « Un arrêt système est en cours », toutes les lectures d'un coup
+        Assert.True(DeviceHealth.IsInterruptedRead(new System.Runtime.InteropServices.COMException("arrêt", unchecked((int)0x8007045B))));
         Assert.False(DeviceHealth.IsInterruptedRead(new System.Runtime.InteropServices.COMException("autre", unchecked((int)0x80004005))));
         Assert.False(DeviceHealth.IsInterruptedRead(new InvalidOperationException()));
+    }
+
+    [Fact]
+    public void Erreur_nee_dans_dotnet_rapportee_avec_les_methodes_de_dotnet()
+    {
+        // Retours du 22 au 25/12 : plantages de l'interface avec une pile vide (aucune méthode de Centre PC traversée)
+        Exception ex = null;
+        try { System.IO.File.ReadAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "absent-" + Guid.NewGuid().ToString("N"))); }
+        catch (Exception e) { ex = e; }
+        var stack = Feedback.ShortStack(ex);
+        Assert.Contains("CentrePC.Tests", stack);   // méthode de Centre PC traversée : elle seule est donnée
+        Assert.DoesNotContain("[.NET]", stack);
+
+        var framework = new FrameworkOnly("   at System.IO.FileSystem.Open(String path) in C:\\Users\\Nom\\src\\a.cs:line 3\n   at MS.Internal.Foo.Bar()\n");
+        var s2 = Feedback.ShortStack(framework);
+        Assert.Equal("[.NET] System.IO.FileSystem.Open < [.NET] MS.Internal.Foo.Bar", s2);
+        Assert.DoesNotContain("Users", s2);   // jamais de chemin
+    }
+
+    private sealed class FrameworkOnly(string trace) : Exception("x")
+    {
+        public override string StackTrace => trace;
     }
 }

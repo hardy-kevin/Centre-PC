@@ -26,6 +26,13 @@ public partial class App : Application
             Shutdown();
             return;
         }
+        // Test de charge de la carte graphique, lancé par le bilan dans un processus à part (un pilote qui plante n'emporte
+        // pas Centre PC) : aucune fenêtre, fin quand Centre PC ferme l'entrée
+        if (args.Length >= 2 && args[0] == CentrePC.Core.GpuLoad.ChildArg)
+        {
+            Shutdown(CentrePC.Core.GpuLoad.RunChild(args[1]));
+            return;
+        }
         // Vérification quotidienne (tâche planifiée) : rien à afficher sauf une notification
         if (args.Contains("--check"))
         {
@@ -93,7 +100,7 @@ public partial class App : Application
         if (!Native.IsPackaged) AppUpdater.CleanupOld();
         DispatcherUnhandledException += OnError;
         AppDomain.CurrentDomain.UnhandledException += (_, a) => Log.Crash("Erreur non gérée", a.ExceptionObject as Exception);
-        TaskScheduler.UnobservedTaskException += (_, a) => { Log.Error("Tâche en arrière-plan", a.Exception); a.SetObserved(); };
+        TaskScheduler.UnobservedTaskException += (_, a) => { Log.ErrorWithStack("Tâche en arrière-plan", a.Exception); a.SetObserved(); };
         AppDomain.CurrentDomain.ProcessExit += (_, _) => Settings.Flush();
         base.OnStartup(e);
         Accessibility.Install();   // noms lisibles par les lecteurs d'écran, pour toute l'application
@@ -161,6 +168,14 @@ public partial class App : Application
 
     private void OnError(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
+        // Composition du Bureau désactivée un instant (bureau à distance, changement d'écran, mise en veille) : WPF le
+        // signale en redessinant le cadre de la fenêtre. Sans conséquence : rien à afficher ni à signaler.
+        if (e.Exception is System.Runtime.InteropServices.COMException { HResult: unchecked((int)0x80263001) })
+        {
+            Log.Info("Composition du Bureau désactivée un instant : ignoré");
+            e.Handled = true;
+            return;
+        }
         Log.Crash("Erreur dans l'interface", e.Exception);
         MessageBox.Show(Loc.F("App.Error", e.Exception.Message), "Centre PC", MessageBoxButton.OK, MessageBoxImage.Warning);
         e.Handled = true;

@@ -126,6 +126,8 @@ public partial class MainWindow : Window
                 ShowToast(orphans.Count == 1 ? Loc.F("Apps.Orphan.One", orphans[0]) : Loc.F("Apps.Orphan.Other", orphans.Count));
         }
         catch (Exception ex) { Log.Error("Entretien du bureau au démarrage", ex); }
+        // Ensuite, tant que Centre PC tourne : icônes remises sur un bureau rangé par une mise à jour, rangées de nouveau
+        StartDesktopWatch();
         // Installation précédente reprise au démarrage (ou autre version encore installée) : l'utilisateur sait où sont ses icônes
         var previous = PreviousInstall.ImportedNotice() ?? PreviousInstall.TakeBlockedNotice();
         if (previous != null) ShowToast(previous);
@@ -340,6 +342,11 @@ public partial class MainWindow : Window
         ToastAction.Content = undoLabel ?? Loc.T("Common.Undo");
         ToastAction.Visibility = undo != null ? Visibility.Visible : Visibility.Collapsed;
         Toast.IsHitTestVisible = undo != null;   // sans bouton, le message ne gêne jamais un clic en dessous
+        // Fenêtre ouverte par-dessus (bilan, outil…) : son bas porte des champs et des boutons ; le message passe en haut,
+        // au milieu de la barre de titre de cette fenêtre
+        bool overlay = SidebarShield.Visibility == Visibility.Visible;
+        Toast.VerticalAlignment = overlay ? VerticalAlignment.Top : VerticalAlignment.Bottom;
+        Toast.Margin = overlay ? new Thickness(240, 8, 0, 0) : new Thickness(240, 0, 0, 30);
         Toast.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(150)));
         _toastTimer?.Stop();
         _toastTimer = new DispatcherTimer { Interval = ToastDuration(text, undo != null) };

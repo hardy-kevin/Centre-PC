@@ -141,10 +141,12 @@ public static class TempCleanup
                 ct.ThrowIfCancellationRequested();
                 try
                 {
-                    var src = sources.FirstOrDefault(s => s.Key == g.Key && StorageOverview.Under(path, s.Folder));
-                    var f = new FileInfo(path);
+                    // Chemin normalisé d'abord : « Temp\..\autre » ne doit pas passer pour un fichier de Temp
+                    var full = Path.GetFullPath(path);
+                    var src = sources.FirstOrDefault(s => s.Key == g.Key && StorageOverview.Under(full, Path.GetFullPath(s.Folder)));
+                    var f = new FileInfo(full);
                     // Toujours dans un dossier prévu, pas un lien, et toujours assez ancien
-                    if (src.Folder == null || !f.Exists || (f.Attributes & FileAttributes.ReparsePoint) != 0 || now - Latest(f) < src.MinAge) { kept++; continue; }
+                    if (src.Folder == null || !f.Exists || (f.Attributes & FileAttributes.ReparsePoint) != 0 || ThroughLink(f, src.Folder) || now - Latest(f) < src.MinAge) { kept++; continue; }
                     long len = f.Length;
                     if ((f.Attributes & FileAttributes.ReadOnly) != 0) f.Attributes &= ~FileAttributes.ReadOnly;
                     f.Delete();
@@ -164,6 +166,15 @@ public static class TempCleanup
             }
             catch { }
         return (freed, kept);
+    }
+
+    /// <summary>Un des dossiers entre le dossier prévu et le fichier est un lien ou une jonction (le fichier serait ailleurs en réalité).</summary>
+    private static bool ThroughLink(FileInfo f, string root)
+    {
+        var top = Path.GetFullPath(root).TrimEnd('\\');
+        for (var d = f.Directory; d != null && d.FullName.TrimEnd('\\').Length > top.Length; d = d.Parent)
+            if ((d.Attributes & FileAttributes.ReparsePoint) != 0) return true;
+        return false;
     }
 
     private static DateTime Latest(FileInfo f) => f.LastWriteTime > f.CreationTime ? f.LastWriteTime : f.CreationTime;
